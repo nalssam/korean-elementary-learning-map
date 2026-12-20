@@ -43,7 +43,11 @@ npm test          # 시험을 돌립니다
 
 전체를 만들어 보려면 `npm run build` 를 돌립니다. 사이트, 그림, PDF와 자료 카드의 미리보기 그림, PPTX, 검색 색인을 차례로 만들고 산출물을 검사합니다. PDF를 찍는 데 Chromium(`npx playwright install chromium`), PPTX를 만드는 데 python-pptx가 있는 Python이 필요합니다. 공개용으로 만들 때는 배포 주소를 `SITE_URL` 로 줍니다. 종이에 박히는 QR 주소가 여기에서 나오기 때문입니다.
 
-사이트는 기본 가지(`main`)에 합칠 때 깃허브의 `lessons-deploy` 가 배포합니다. 저장소 변수 `SITE_URL` 을 넣기 전에는 배포를 건너뛰고 실행 요약에 그 까닭을 한 줄 남깁니다. 배포는 날쌤이 `production` 환경에서 승인해야 나갑니다.
+사이트는 Vercel 이 발행합니다. 주소는 <https://nalssam-social-cloud.vercel.app> 입니다. 기본 가지(`main`)에 합치면 공개 빌드(공개한 차시만)가 운영 주소로 나가고, 다른 가지에 올리면 초안까지 실은 미리 보기 배포가 따로 만들어집니다. 미리 보기는 검색에 내놓지 않습니다. 설정은 `vercel.json` 과 `scripts/vercel-install.sh` 에 있고, 순서는 `docs/CONTRACT.md` 10절에 적혀 있습니다.
+
+깃허브의 `lessons-deploy`(GitHub Pages)는 저장소 변수 `SITE_URL` 이 없는 동안 건너뜁니다. 두 곳에 함께 내지 않습니다. 종이에 박히는 QR 주소는 하나여야 하기 때문입니다.
+
+곁의 문서는 셋입니다. 검색과 AI 검색, 방문 수 세기는 `docs/SEO.md`, QR 로 함께하는 실시간 퀴즈·투표는 `docs/LIVE.md`, 구글 드라이브 보관함은 `docs/DRIVE.md` 에 있습니다.
 
 자주 쓰는 도구는 이렇습니다.
 

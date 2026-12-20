@@ -576,6 +576,7 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
 - "서로 다른 두 사람"은 `reviewerKey(by)` 로 견줍니다: 유니코드 정규화(NFKC), 소문자, 빈칸과 보이지 않는 글자를 뺀 값입니다. `ai:검증자A` 와 `AI:검증자a` 는 한 사람입니다. `scripts/sign.mjs` 도 같은 열쇠를 씁니다.
 - 공개한 뒤에 사실을 고치면 `corrections` 에 날짜와 고친 내용을 적습니다. 안내 페이지에 보입니다.
 - 워크플로가 도는 때: `lessons-ci` 는 pull_request, 기본 가지 push, workflow_dispatch 에서만 돕니다 (PR 가지에서 두 번 돌지 않습니다). `npm run typecheck` 는 `npm run check` 와 따로 한 단계입니다. `lessons-deploy` 는 기본 가지에서만 돕니다. SITE_URL 저장소 변수가 없으면 배포 작업은 실패하지 않고 건너뜁니다 (배포 요약에 까닭을 한 줄 적습니다). 빌드의 `SITE_BASE` 는 Pages 가 실제로 내주는 하위 경로(`configure-pages` 의 `base_path`)에서 얻습니다. 저장소 변수 `SITE_BASE` 는 적어 두면 그 값과 같은지만 보고, 다르면 멈춥니다.
+- 지금 사이트를 내는 곳은 Vercel 입니다 (R65. 10절). 운영 주소로 나가는 것은 기본 가지의 공개 빌드이고, 기본 가지에 합치는 일과 `status: published` 는 날쌤만 합니다. `lessons-deploy`(GitHub Pages)는 저장소 변수 `SITE_URL` 이 없는 동안 건너뜁니다. 두 곳에 함께 내지 않습니다 (종이의 QR 주소는 하나입니다). 아래 두 줄은 `lessons-deploy` 를 다시 쓸 때의 약속입니다.
 - 배포 워크플로는 승인자가 날쌤인 `production` 환경을 쓰고, 배포 요약(`checks/deploy-summary.mjs`)에 이번에 새로 공개되는 묶음과 사이트에서 빠지는 묶음의 id(지금 사이트의 `/published.json` 과 새로 빌드한 `/published.json` 을 견준 차이. 둘 다 묶음 id 의 JSON 배열입니다. 3절)를 적습니다. 지금 사이트를 읽지 못하면(첫 배포, 사이트가 내려가 있을 때) 배포를 막지 않고, 견주지 못했다는 까닭과 이번 빌드의 공개 묶음만 적습니다.
 
 ## 13. 베끼기 검사
