@@ -19,8 +19,8 @@ const compact = filled.length > 0 && filled.every((g) => g.items.length <= 2);
 // 학기 고르기에는 자료가 있는 학기만 (차시표 차례)
 const semesters = [...new Set(items.map((i) => i.semester))];
 ---
-<SiteLayout title="자료 유형별" description="실린 수업 자료를 수업 화면, 학습지, 확인 퀴즈처럼 종류별로 모아 봅니다." current="types">
-  <PageHead kicker="모든 차시의 자료" title="자료 유형별">
+<SiteLayout title="자료 종류" description="실린 수업 자료를 수업 화면, 학습지, 확인 퀴즈처럼 종류별로 모아 봅니다." current="types">
+  <PageHead kicker="모든 차시의 자료" title="자료 종류">
     {items.length > 0
       ? <>지금 실린 자료 <span class="cat-num">{items.length}</span>개를 종류별로 모았습니다. 학습지만 모아 뽑거나 웹 활동만 찾을 때 씁니다.</>
       : <>아직 실린 자료가 없습니다. 차시가 공개되면 종류별로 여기에 모입니다.</>}

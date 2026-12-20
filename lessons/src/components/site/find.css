@@ -6,13 +6,13 @@
 .lookup { display: grid; gap: var(--s4); min-width: 0; padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .lookup[hidden] { display: none; }
 .lookup-form { display: grid; align-content: start; gap: var(--s3); min-width: 0; }
-.lookup-title { margin: 0; font-size: var(--fs-md); font-weight: 800; color: var(--navy); }
+.lookup-title { margin: 0; font-size: var(--fs-lg); font-weight: 800; color: var(--navy); }
 .lookup-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); }
 .lookup-field { display: grid; gap: var(--s1); min-width: 0; }
 .lookup-grow { flex: 1 1 9rem; }
-.lookup-label { font-size: var(--fs-xs); font-weight: 700; color: var(--gray); }
+.lookup-label { font-size: var(--fs-sm); font-weight: 700; color: var(--gray); }
 .lookup-input {
-  width: 100%; height: 3rem; padding: 0 var(--s3); border: 1px solid var(--gray); border-radius: var(--radius-sm);
+  width: 100%; height: var(--btn, 3rem); padding: 0 var(--s4); border: 2px solid var(--navy); border-radius: var(--radius-sm);
   background: var(--card); font: inherit; font-size: var(--fs-md); color: var(--navy);
 }
 .lookup-input::placeholder { color: var(--gray); opacity: 0.75; }
@@ -25,11 +25,11 @@
   border-right: 2px solid var(--navy); border-bottom: 2px solid var(--navy); transform: translateY(-70%) rotate(45deg); pointer-events: none;
 }
 .lookup-go {
-  flex: none; min-width: 5.5rem; height: 3rem; padding: 0 var(--s5); border: 1px solid var(--teal); border-radius: var(--radius-sm);
-  background: var(--teal); color: var(--card); font: inherit; font-weight: 700; cursor: pointer;
+  flex: none; min-width: 7rem; height: var(--btn, 3rem); padding: 0 var(--s6); border: 2px solid var(--teal); border-radius: var(--radius-sm);
+  background: var(--teal); color: var(--card); font: inherit; font-size: var(--fs-md); font-weight: 800; cursor: pointer;
 }
 .lookup-go:hover { border-color: var(--navy); background: var(--navy); }
-.lookup-hint { margin: 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--gray); }
+.lookup-hint { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--gray); }
 
 /* 결과 */
 .lookup-results { min-width: 0; padding-top: var(--s4); border-top: 1px solid var(--line); }
@@ -55,7 +55,7 @@ a.lookup-hit .lookup-what { color: var(--teal); }
 .lookup-chip { display: inline-flex; align-items: center; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--paper); font-size: var(--fs-xs); font-weight: 700; line-height: 1.6; color: var(--navy); white-space: nowrap; }
 
 /* 첫 화면: 두 찾기를 한 카드에 */
-.findbox { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding: var(--s5) 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.findbox { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding: var(--s5) 0; border: 3px solid var(--navy); border-radius: var(--radius); background: var(--card); }
 .findbox .lookup { display: contents; }
 .findbox .lookup[hidden] { display: none; }
 .findbox .lookup-form { grid-row: 1; padding-inline: var(--s5); }

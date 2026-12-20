@@ -1,12 +1,14 @@
 ---
-// 사이트 머리 (R40, R42). 왼쪽에 이름표, 가운데 길잡이(NAV), 오른쪽에 찾기와 내 자료함(NAV_TOOLS).
+// 사이트 머리 (R40, R61). 왼쪽에 이름표, 가운데 길잡이(NAV 셋), 오른쪽에 찾기와 내 자료함(NAV_TOOLS).
+//   - 길잡이는 크게 셋뿐이다. '함께하기'는 노란 알약 꼴로 눈에 띄게 둔다. 업데이트·제작 현황·소개는 바닥글에 있다.
+//   - 학기 판의 칸은 학년의 색(GRADE_TONE)을 왼쪽 띠로 보인다. 학년은 늘 글로도 적혀 있다.
 //   - 이름표: 표시 그림 옆에 두 줄. SITE.nameLead(청록, 작게) 위에 SITE.shortName(남색, 굵게).
 //   - '교과서 자료'는 페이지가 아니라 학기 여덟 개를 펼치는 판이다. 차시표가 없는 학기는 링크 없이 '차시표 준비 중'.
 //   - 760px 아래에서는 이름표와 찾기·메뉴 두 단추만 둔다. 메뉴는 폭 전체를 쓰는 판이고 같은 링크를 늘어놓는다.
 // 펼치는 판은 둘 다 <details> 라서 스크립트 없이도 열리고 닫힌다. 스크립트는 Esc·바깥 누르기로 닫고 초점을 단추로 돌려주는 일만 덧붙인다.
 // 넓은 화면의 길잡이와 휴대폰의 메뉴는 같은 링크를 두 번 그린다. 한쪽은 늘 display:none 이라 화면 읽기 프로그램에는 한 번만 읽힌다.
 import { catalog, loadRegistry, semesterLabel, semesterProgress, showDrafts } from '#lib/content.ts';
-import { KIND_ORDER, NAV, NAV_TOOLS, SITE } from '#lib/site.ts';
+import { KIND_ORDER, NAV, NAV_TOOLS, SITE, gradeTone } from '#lib/site.ts';
 import type { NavKey } from '#lib/site.ts';
 import { href } from '#src/lib/url.ts';
 import { encodeKnown } from './collect.ts';
@@ -28,7 +30,7 @@ const semesters = loadRegistry().semesters.map((s) => {
   // 공개 빌드에서는 초안을 세지 않는다 (draft 가 늘 0 이다)
   // 차시표가 없는 학기는 첫 화면의 학기 타일과 같은 말 (맨 '준비 중'은 아직 만들지 않은 차시의 상태다)
   const state = p.total === 0 ? '차시표 준비 중' : `${p.published}/${p.total} 차시 공개`;
-  return { id: s.id, label: semesterLabel(s.id), to, at, state, draft: preview ? p.draft : 0 };
+  return { id: s.id, label: semesterLabel(s.id), to, at, state, draft: preview ? p.draft : 0, tone: gradeTone(s.id) };
 });
 const links = NAV.filter((n) => 'route' in n);
 // 지금 자리는 current 로 받고, 받지 않았으면 주소로 알아낸다 (길잡이의 페이지 주소와 같거나, 학기 아래의 페이지).
@@ -61,7 +63,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
                 <p class="hd-panel-note">학기를 고르면 그 학기의 교과서 목차가 열립니다. 차시 번호와 쪽수는 {textbookLabel()}를 따릅니다.</p>
                 <ul class="hd-sems">
                   {semesters.map((s) => (
-                    <li>
+                    <li data-tone={s.tone}>
                       {s.to ? (
                         <a class="hd-sem" href={s.to} aria-current={s.at}>
                           <span class="hd-sem-name">{s.label}</span>
@@ -80,7 +82,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
             </div>
           </details>
         </li>
-        {links.map((n) => <li><a class="hd-link" href={href(n.route)} aria-current={aria(n.key)}>{n.label}</a></li>)}
+        {links.map((n) => <li><a class="hd-link" href={href(n.route)} aria-current={aria(n.key)} data-key={n.key}>{n.label}</a></li>)}
       </ul>
     </nav>
 
@@ -106,7 +108,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
             <p class="hd-sheet-title" aria-current={textbookHere}>{NAV[0].label}</p>
             <ul class="hd-sems">
               {semesters.map((s) => (
-                <li>
+                <li data-tone={s.tone}>
                   {s.to ? (
                     <a class="hd-sem" href={s.to} aria-current={s.at}>
                       <span class="hd-sem-name">{s.label}</span>
@@ -207,7 +209,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
 <style>
   /* 머리. 그림자 없이 아래 1px 선으로만 나눈다 (R53). 펼치는 판은 이 상자에 맞춰 폭 전체로 놓인다. */
   .hd { position: relative; z-index: 30; border-bottom: 1px solid var(--line); background: var(--bg); }
-  .hd-bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s5); min-height: 4.5rem; }
+  .hd-bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s5); min-height: 5.25rem; }
 
   /* 이름표 */
   .hd-lockup { display: inline-flex; flex: none; align-items: center; gap: 10px; padding-block: var(--s3); color: var(--navy); text-decoration: none; }
@@ -219,16 +221,21 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
 
   /* 길잡이 */
   .hd-nav { margin-right: auto; }
-  .hd-nav-list { display: flex; align-items: center; gap: 2px; }
+  .hd-nav-list { display: flex; align-items: center; gap: var(--s1); }
   .hd-link {
-    position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 2.5rem; padding: 0 var(--s3); border-radius: var(--radius-sm);
-    font-size: var(--fs-sm); font-weight: 700; color: var(--navy); text-decoration: none; cursor: pointer; list-style: none; white-space: nowrap;
+    position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4); border-radius: var(--radius-sm);
+    font-size: var(--fs-md); font-weight: 800; color: var(--navy); text-decoration: none; cursor: pointer; list-style: none; white-space: nowrap;
   }
   .hd-link::-webkit-details-marker { display: none; }
   .hd-link:hover, .hd-drop[open] > .hd-link { background: var(--paper); color: var(--navy); }
   /* 지금 페이지: 청록 글자와 밑줄 막대 */
   .hd-link[aria-current] { color: var(--teal); }
-  .hd-link[aria-current]::after { content: ''; position: absolute; left: var(--s3); right: var(--s3); bottom: 2px; height: 2px; border-radius: 1px; background: var(--teal); }
+  .hd-link[aria-current]::after { content: ''; position: absolute; left: var(--s4); right: var(--s4); bottom: 6px; height: 3px; border-radius: 2px; background: var(--teal); }
+  /* 함께하기: 노란 알약. 수업 중에 가장 자주 누르는 자리라 색으로 먼저 보인다 (글자는 남색 그대로) */
+  .hd-link[data-key='live'] { margin-left: var(--s2); border-radius: var(--radius-pill); background: var(--box-yellow); color: var(--navy); }
+  .hd-link[data-key='live']:hover { background: var(--navy); color: var(--card); }
+  .hd-link[data-key='live'][aria-current] { color: var(--navy); outline: 3px solid var(--navy); outline-offset: -3px; }
+  .hd-link[data-key='live'][aria-current]::after { content: none; }
   .hd-caret { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
   .hd-drop[open] .hd-caret { transform: rotate(180deg); }
 
@@ -238,22 +245,27 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
   .hd-panel-note { margin: 0; font-size: var(--fs-sm); color: var(--gray); }
   /* 학기 여덟 개: 가로는 학년, 세로는 학기 (첫 화면의 타일과 같은 차례) */
   .hd-sems { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; gap: var(--s2); }
-  .hd-sem { display: grid; gap: 2px; height: 100%; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); text-decoration: none; }
+  .hd-sem { display: grid; gap: 2px; height: 100%; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-left: var(--s2) solid var(--tone, var(--line)); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); text-decoration: none; }
+  /* 학년의 색 (R60). 차시표가 없는 학기도 같은 색 띠를 단다 (학년은 글로도 적혀 있다) */
+  .hd-sems > [data-tone='yellow'] { --tone: var(--box-yellow); }
+  .hd-sems > [data-tone='green'] { --tone: var(--box-green); }
+  .hd-sems > [data-tone='blue'] { --tone: var(--box-blue); }
+  .hd-sems > [data-tone='purple'] { --tone: var(--box-purple); }
   a.hd-sem:hover { border-color: var(--teal); }
   .hd-sem[aria-current] { border-color: var(--teal); background: var(--teal-soft); }
-  .hd-sem-name { font-weight: 800; }
+  .hd-sem-name { font-size: var(--fs-md); font-weight: 800; }
   .hd-sem-state { font-size: var(--fs-xs); font-weight: 600; color: var(--teal); font-variant-numeric: tabular-nums; }
   .hd-sem-draft { font-size: var(--fs-xs); color: var(--gray); }
-  .hd-sem.is-off { border-style: dashed; background: none; }
+  .hd-sem.is-off { border-style: dashed; border-left-style: solid; background: none; }
   .hd-sem.is-off .hd-sem-name { color: var(--gray); font-weight: 700; }
   .hd-sem.is-off .hd-sem-state { color: var(--gray); font-weight: 400; }
 
   /* 오른쪽 단추: 찾기, 내 자료함, (휴대폰) 메뉴 */
   .hd-tools { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
   .hd-tool {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 2.5rem; padding: 0 var(--s3);
-    border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy);
-    font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; list-style: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4);
+    border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy);
+    font-size: var(--fs-sm); font-weight: 800; text-decoration: none; white-space: nowrap; cursor: pointer; list-style: none;
   }
   .hd-tool::-webkit-details-marker { display: none; }
   .hd-tool:hover { border-color: var(--teal); color: var(--teal); }
@@ -269,7 +281,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
   .hd-menu[open] .hd-icon-open { display: none; }
   .hd-menu[open] .hd-icon-close { display: block; }
   .hd-menu[open] > .hd-tool { border-color: var(--navy); }
-  .hd-sheet { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - 4.5rem); overflow-y: auto; border-block: 1px solid var(--line); background: var(--paper); }
+  .hd-sheet { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - 4rem); overflow-y: auto; border-block: 1px solid var(--line); background: var(--paper); }
   .hd-sheet .wrap { display: grid; gap: var(--s4); padding-block: var(--s4) var(--s5); }
   .hd-sheet-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--gray); }
   .hd-sheet-title[aria-current] { color: var(--teal); }
@@ -277,8 +289,8 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
   .hd-sheet .hd-sem { min-height: var(--tap); padding: var(--s2) var(--s3); }
   .hd-sheet-links { border-top: 1px solid var(--line); }
   .hd-sheet-links a {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 3.25rem; padding: 0 var(--s1);
-    border-bottom: 1px solid var(--line); font-size: var(--fs-md); font-weight: 700; color: var(--navy); text-decoration: none;
+    display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--btn); padding: 0 var(--s1);
+    border-bottom: 1px solid var(--line); font-size: var(--fs-lg); font-weight: 800; color: var(--navy); text-decoration: none;
   }
   .hd-sheet-links a[aria-current] { color: var(--teal); }
   /* 링크마다 오른쪽 끝에 작은 꺾쇠: 누르면 다른 페이지로 간다 */
@@ -287,7 +299,7 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
 
   /* 760~999px: 길잡이가 둘째 줄로 내려간다 (한 줄에 이름표·길잡이·단추가 다 들지 않는다) */
   @media (max-width: 999.98px) {
-    .hd-nav { order: 3; flex-basis: 100%; margin: 0 0 var(--s2) calc(-1 * var(--s3)); }
+    .hd-nav { order: 3; flex-basis: 100%; margin: 0 0 var(--s2) calc(-1 * var(--s4)); }
   }
 
   /* 760px 아래: 이름표와 찾기·메뉴 두 단추. 단추는 그림 아래에 이름을 작게 단다 (한 줄에 이름표와 두 단추가 들도록). */

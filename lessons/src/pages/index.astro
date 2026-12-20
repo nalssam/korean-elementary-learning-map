@@ -1,13 +1,14 @@
 ---
-// 첫 화면 (R43). 이 차례를 지킨다:
-//   ① 머리글과 찾기(쪽수·차시로 찾기, 낱말로 찾기를 한 카드에. id="find")  ② 학년·학기 타일 여덟  ③ 자료 유형 타일
-//   ④ 최근 올라온 자료(업데이트 소식 넷)  ⑤ 제작 현황 요약  ⑥ 이렇게 만듭니다(납작한 카드 넷, 민트 띠 하나)
+// 첫 화면 (R43, R61). 이 차례를 지킨다:
+//   ① 머리글과 찾기(쪽수·차시로 찾기, 낱말로 찾기를 한 카드에. id="find")  ② 학년·학기 타일 여덟 (학년의 색 상자)  ③ 자료 종류 타일과 앞으로 만들 자료
+//   ④ 함께하기(실시간 퀴즈·바로 투표·의견 모으기, 색 상자 셋)  ⑤ 최근 올라온 자료(업데이트 소식 넷)  ⑥ 제작 현황 요약  ⑦ 이렇게 만듭니다(납작한 카드 넷, 민트 띠 하나)
+// 색 상자(R60) 위의 글자는 남색, 상자 위의 단추는 남색 바탕이다. 흰 카드 위의 단추는 청록 그대로다.
 // 공개한 차시가 하나도 없는 동안(첫 공개 전)은 머리글 아래에 그렇다고 한 줄 적는다. 자료를 약속하는 제목 아래 '준비 중'만 늘어서면 빈 껍데기로 읽힌다.
 // 세는 값은 모두 도우미에서 얻는다: semesterProgress(), catalog(), visibleUpdates(). 손으로 세지 않는다.
 // 만드는 법의 말은 docs/CONTRACT.md 12절과 같게 쓴다 (사실 확인은 AI 검증자 둘이어도 되고, 마지막 승인은 날쌤이 한다).
 // 검색 색인에는 머리글의 제목과 한 줄 설명만 넣는다. 나머지는 다른 페이지에 있는 것을 줄여 보여 주는 자리라 data-pagefind-ignore 로 뺀다.
 import { catalog, lessonIds, loadRegistry, semesterProgress, showDrafts, visibleUpdates } from '#lib/content.ts';
-import { REVIEW_LABEL, SITE } from '#lib/site.ts';
+import { LIVE_ROUTE, LIVE_TOOLS, REVIEW_LABEL, SITE } from '#lib/site.ts';
 import { REVIEW_KINDS } from '#schema/lesson.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
@@ -95,12 +96,32 @@ const ways = [
   <section class="hm-sec" aria-labelledby="kinds-title" data-pagefind-ignore>
     <div class="hm-head">
       <div>
-        <Kicker>자료 유형별</Kicker>
+        <Kicker>모든 차시의 자료</Kicker>
         <h2 class="hm-title" id="kinds-title">자료 종류</h2>
       </div>
       <p class="hm-note">종류마다 지금 실린 자료의 수입니다.{anyKind && ' 누르면 그 종류만 모아 봅니다.'}</p>
     </div>
     <KindTiles />
+  </section>
+
+  <section class="hm-sec" aria-labelledby="live-title" data-pagefind-ignore>
+    <div class="hm-head">
+      <div>
+        <Kicker>함께하기</Kicker>
+        <h2 class="hm-title" id="live-title">QR로 들어와 다 같이</h2>
+      </div>
+      <p class="hm-note">선생님이 방을 열면 화면에 QR과 참여 코드가 뜹니다. 아이들은 로그인 없이 별명만 넣고 들어옵니다.</p>
+    </div>
+    <ul class="hm-live">
+      {LIVE_TOOLS.map((t) => (
+        <li class="hm-live-box" data-tone={t.tone}>
+          <h3 class="hm-live-name">{t.label}</h3>
+          <p class="hm-live-blurb">{t.blurb}</p>
+          <a class="hm-live-go" href={`${href(LIVE_ROUTE.host)}?mode=${t.mode}`}>{t.label} 시작하기</a>
+        </li>
+      ))}
+    </ul>
+    <p class="hm-live-join">참여 코드를 받았나요? <a href={href(LIVE_ROUTE.join)}>코드로 들어가기</a></p>
   </section>
 
   <div class="hm-pair" data-pagefind-ignore>
@@ -184,7 +205,7 @@ const ways = [
 <style>
   /* ① 머리글 */
   .hm-hero { padding-top: var(--s4); }
-  .hm-hero-title { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-heading); line-height: 1.22; letter-spacing: -0.03em; }
+  .hm-hero-title { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-heading); line-height: 1.2; letter-spacing: -0.03em; }
   .hm-keep { white-space: nowrap; }
   .hm-hero-sub { max-width: var(--measure); margin-top: var(--s3); font-size: var(--fs-lg); line-height: 1.55; color: var(--navy); }
   .hm-hero-wait { max-width: var(--measure); margin-top: var(--s2); font-size: var(--fs-sm); color: var(--gray); }
@@ -193,16 +214,35 @@ const ways = [
   /* 섹션 머리: 왼쪽에 머리말과 제목, 오른쪽에 한 줄 설명이나 '모두 보기' */
   .hm-sec { margin-top: var(--s8); }
   .hm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s2) var(--s5); margin-bottom: var(--s4); }
-  .hm-title { font-size: var(--fs-xl); font-weight: var(--fw-heading); letter-spacing: -0.02em; }
+  .hm-title { font-size: var(--fs-2xl); font-weight: var(--fw-heading); line-height: 1.2; letter-spacing: -0.02em; }
   .hm-note { max-width: 28rem; font-size: var(--fs-sm); color: var(--gray); }
   .hm-more { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
   .hm-more::after { content: ''; width: 0.4em; height: 0.4em; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); }
   .hm-more:hover { text-decoration: underline; }
 
-  /* ④·⑤ 넓은 화면에서는 나란히 */
+  /* ④ 함께하기: 색 상자 셋. 상자마다 할 일은 단추 하나다. */
+  .hm-live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
+  .hm-live-box { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s5); border-radius: var(--radius); background: var(--tone); color: var(--navy); }
+  .hm-live-box[data-tone='blue'] { --tone: var(--box-blue); }
+  .hm-live-box[data-tone='green'] { --tone: var(--box-green); }
+  .hm-live-box[data-tone='pink'] { --tone: var(--box-pink); }
+  .hm-live-name { font-size: var(--fs-xl); font-weight: var(--fw-heading); line-height: 1.2; letter-spacing: -0.02em; }
+  .hm-live-blurb { font-size: var(--fs-md); line-height: 1.5; }
+  .hm-live-go {
+    display: flex; align-items: center; justify-content: center; min-height: var(--btn); margin-top: auto; padding: var(--s2) var(--s4);
+    border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--navy); color: var(--card);
+    font-size: var(--fs-md); font-weight: 800; text-align: center; text-decoration: none;
+  }
+  .hm-live-blurb + .hm-live-go { margin-top: auto; }
+  .hm-live-box { gap: var(--s3); }
+  .hm-live-go:hover, .hm-live-go:focus-visible { background: var(--card); color: var(--navy); }
+  .hm-live-join { margin-top: var(--s4); font-size: var(--fs-md); font-weight: 600; }
+  .hm-live-join a { font-weight: 800; }
+
+  /* ⑤·⑥ 넓은 화면에서는 나란히 */
   .hm-pair { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s6); }
 
-  /* ④ 최근 올라온 자료: 게시판처럼 줄로 */
+  /* ⑤ 최근 올라온 자료: 게시판처럼 줄로 */
   .hm-news { border-top: 1px solid var(--navy); }
   .hm-news-item { display: grid; gap: var(--s1); padding: var(--s4) var(--s1); border-bottom: 1px solid var(--line); }
   .hm-news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); font-size: var(--fs-sm); color: var(--gray); font-variant-numeric: tabular-nums; }
@@ -214,7 +254,7 @@ const ways = [
   .hm-news-links { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--fs-sm); font-weight: 600; }
   .hm-news-empty { padding: var(--s4) 0; border-top: 1px solid var(--navy); font-size: var(--fs-sm); color: var(--gray); }
 
-  /* ⑤ 제작 현황 요약 */
+  /* ⑥ 제작 현황 요약 */
   .hm-made { display: grid; gap: var(--s4); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
   .hm-made-head { display: grid; gap: var(--s1); }
   .hm-made-total { font-weight: 700; }
@@ -231,7 +271,7 @@ const ways = [
   .hm-made-key-pub { border-color: var(--teal); background: var(--teal); }
   .hm-made-key-draft { border-color: transparent; background: color-mix(in srgb, var(--teal) 35%, var(--card)); }
 
-  /* ⑥ 이렇게 만듭니다: 납작한 흰 카드 넷 */
+  /* ⑦ 이렇게 만듭니다: 납작한 흰 카드 넷 */
   .hm-ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
   .hm-way { display: grid; align-content: start; gap: var(--s2); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
   .hm-way-title { font-size: var(--fs-md); font-weight: var(--fw-heading); line-height: 1.4; }
@@ -239,6 +279,7 @@ const ways = [
 
   @media (max-width: 999.98px) {
     .hm-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hm-live { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   }
   @media (max-width: 760px) {
     .hm-hero { padding-top: 0; }
@@ -246,7 +287,7 @@ const ways = [
     .hm-hero-sub { font-size: var(--fs-md); line-height: var(--lh); }
     .findbox { margin-top: var(--s5); }
     .hm-sec { margin-top: var(--s7); }
-    .hm-title { font-size: var(--fs-lg); }
+    .hm-title { font-size: var(--fs-xl); }
     .hm-head { margin-bottom: var(--s3); }
     /* 한 줄 설명은 늘 제목 아래 줄에 (짧으면 머리말 줄 오른쪽에 붙어 제목보다 먼저 읽혔다) */
     .hm-note { flex-basis: 100%; max-width: none; }
@@ -257,6 +298,8 @@ const ways = [
     .hm-made { padding: var(--s4); }
     .hm-news-item { padding-inline: 0; }
     /* 줄 간격은 그대로 두고 누르는 자리만 44px 로 넓힌다 (inline 상자의 위아래 padding) */
-    .hm-news-title a, .hm-news-links a, .hm-hero-wait a { padding-block: calc((var(--tap) - 1em) / 2); }
+    .hm-news-title a, .hm-news-links a, .hm-hero-wait a, .hm-live-join a { padding-block: calc((var(--tap) - 1em) / 2); }
+    .hm-live-box { padding: var(--s4); }
+    .hm-live-name { font-size: var(--fs-lg); }
   }
 </style>

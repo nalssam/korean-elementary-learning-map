@@ -45,14 +45,14 @@ const json = JSON.stringify(items).replaceAll('\x3c', '\\u003c').replaceAll('\u2
 
   <section class="my-empty" aria-labelledby="my-empty-title" data-my-empty>
     <h2 class="my-empty-title" id="my-empty-title" tabindex="-1">아직 담은 자료가 없습니다</h2>
-    <p>차시 자료실이나 자료 유형별에서 자료 카드의 <span class="my-pill"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M7 4.5h10a1 1 0 0 1 1 1v14l-6-4-6 4v-14a1 1 0 0 1 1-1z" /></svg>담기</span>를 누르면 여기에 담은 차례대로 모입니다.</p>
-    <p><a class="my-go" href={href('/types/')}>자료 유형별에서 고르기</a></p>
+    <p>차시 자료실이나 자료 종류에서 자료 카드의 <span class="my-pill"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M7 4.5h10a1 1 0 0 1 1 1v14l-6-4-6 4v-14a1 1 0 0 1 1-1z" /></svg>담기</span>를 누르면 여기에 담은 차례대로 모입니다.</p>
+    <p><a class="my-go" href={href('/types/')}>자료 종류에서 고르기</a></p>
   </section>
   <section class="my-empty" aria-labelledby="my-blocked-title" data-my-blocked hidden>
     <h2 class="my-empty-title" id="my-blocked-title">이 브라우저에서는 담을 수 없습니다</h2>
     <p>사이트 데이터를 저장하지 않게 설정된 브라우저(사생활 보호 창, 학교 기기의 설정 등)에서는 담기 단추가 나오지 않습니다. 자료를 열고 내려받는 것은 그대로 됩니다.</p>
   </section>
-  <noscript><p class="my-noscript">내 자료함은 브라우저의 스크립트가 켜져 있어야 보입니다. 자료는 <a href={href('/types/')}>자료 유형별</a>에서 모두 볼 수 있습니다.</p></noscript>
+  <noscript><p class="my-noscript">내 자료함은 브라우저의 스크립트가 켜져 있어야 보입니다. 자료는 <a href={href('/types/')}>자료 종류</a>에서 모두 볼 수 있습니다.</p></noscript>
   <p class="visually-hidden" aria-live="polite" data-my-live></p>
 
   <script type="application/json" id="my-catalog" is:inline set:html={json}></script>

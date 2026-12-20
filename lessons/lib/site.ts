@@ -110,31 +110,65 @@ export const LESSON_STATE_LABEL = { published: '공개', draft: '초안', planne
 export const UPDATE_LABEL = { new: '새 자료', fix: '고침', notice: '알림' } as const satisfies Record<UpdateKind, string>;
 
 /** 페이지마다 머리의 길잡이에서 aria-current 를 붙일 자리 */
-export type NavKey = 'home' | 'textbook' | 'types' | 'updates' | 'status' | 'about' | 'my' | 'licence' | 'report';
+export type NavKey = 'home' | 'textbook' | 'types' | 'live' | 'updates' | 'status' | 'about' | 'my' | 'licence' | 'report';
 
 /**
- * 머리의 길잡이 (R42), 이 차례대로. route 는 base 없는 사이트 안 경로라 href() 를 씌운다.
+ * 머리의 길잡이 (R61), 이 차례대로 셋뿐이다. route 는 base 없는 사이트 안 경로라 href() 를 씌운다.
  * '교과서 자료'는 페이지가 아니라 학기 여덟 개(loadRegistry().semesters)를 펼치는 메뉴다.
+ * 업데이트·제작 현황·소개는 바닥글(FOOT_LINKS)에 있다: 머리에는 수업에 쓰러 온 사람이 누를 것만 크게 둔다.
  */
 export const NAV = [
   { key: 'textbook', label: '교과서 자료' },
-  { key: 'types', label: '자료 유형별', route: '/types/' },
-  { key: 'updates', label: '업데이트', route: '/updates/' },
-  { key: 'status', label: '제작 현황', route: '/status/' },
-  { key: 'about', label: '소개', route: '/about/' },
+  { key: 'types', label: '자료 종류', route: '/types/' },
+  { key: 'live', label: '함께하기', route: '/live/' },
 ] as const satisfies readonly { key: NavKey; label: string; route?: string }[];
 /** 머리 오른쪽의 두 단추. 찾기는 첫 화면의 찾기 자리로 가고, 내 자료함에는 담은 자료의 수가 붙는다. */
 export const NAV_TOOLS = {
   search: { label: '찾기', route: '/#find' },
   my: { key: 'my', label: '내 자료함', route: '/my/' },
 } as const;
-/** 바닥글 첫 줄의 링크 (R54). 이용 조건과 오류 제보는 머리가 아니라 여기에 있다. */
+/** 바닥글 첫 줄의 링크 (R54, R61). 머리에 없는 페이지는 모두 여기에 있다. */
 export const FOOT_LINKS = [
   { key: 'about', label: '소개', route: '/about/' },
+  { key: 'updates', label: '업데이트', route: '/updates/' },
+  { key: 'status', label: '제작 현황', route: '/status/' },
   { key: 'licence', label: '이용 조건', route: '/licence/' },
   { key: 'report', label: '오류 제보', route: '/report/' },
   { key: 'repo', label: '깃허브 저장소', url: SITE.repo },
 ] as const;
+
+/** 색 상자의 색 이름 (R60). tokens.css 의 --box-<이름> 과 --box-<이름>-deep 을 가리킨다. 상자 위의 글자는 늘 남색(--navy)이다. */
+export type BoxTone = 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'orange';
+/** 학년의 색 (R60). 학기 타일, 머리의 학기 판이 같은 색을 쓴다. 색만으로 학년을 알리지 않는다 (타일에 늘 학년을 글로 적는다). */
+export const GRADE_TONE = { 3: 'yellow', 4: 'green', 5: 'blue', 6: 'purple' } as const satisfies Record<number, BoxTone>;
+/** 학기 id("5-2")의 학년 색. 차시표에 없는 학년이면 undefined */
+export const gradeTone = (semester: string): BoxTone | undefined => GRADE_TONE[Number(semester.split('-')[0]) as keyof typeof GRADE_TONE];
+/** 자료 갈래의 색 (R60). 자료 종류 타일의 그림 자리와 자료 카드의 이름표가 쓴다. */
+export const GROUP_TONE = { class: 'blue', print: 'orange', student: 'green' } as const satisfies Record<KindGroup, BoxTone>;
+
+/**
+ * 함께하기(/live/)의 세 가지 (R62). 교사가 방을 열고 아이들이 QR 로 들어온다. 첫 화면과 /live/ 가 같은 이름과 설명을 쓴다.
+ * 방을 여는 주소는 `/live/host/?mode=<mode>`, 들어오는 주소는 `/live/join/?code=<참여 코드>` 다.
+ */
+export const LIVE_TOOLS = [
+  { mode: 'quiz', label: '실시간 퀴즈', blurb: '차시의 확인 문제를 다 같이 풉니다. 문제마다 반 전체의 답이 막대로 모입니다.', tone: 'blue' },
+  { mode: 'poll', label: '바로 투표', blurb: '찬성과 반대, 고르기, 점수 매기기. 묻자마자 결과가 화면에 쌓입니다.', tone: 'green' },
+  { mode: 'board', label: '의견 모으기', blurb: '한 줄 의견을 휴대폰이나 태블릿으로 내면 교실 화면에 카드로 모입니다.', tone: 'pink' },
+] as const satisfies readonly { mode: string; label: string; blurb: string; tone: BoxTone }[];
+export const LIVE_ROUTE = { home: '/live/', host: '/live/host/', join: '/live/join/' } as const;
+
+/**
+ * 앞으로 만들 자료 종류 (R63). 명세(schema/lesson.ts 의 AssetKind)에는 아직 없고 화면에 '준비 중'으로만 보여 준다.
+ * 생성기와 검사가 생기면 AssetKind·ASSET_LABEL·KIND_ORDER 로 옮기고 여기에서 지운다.
+ */
+export const ROADMAP_KINDS = [
+  { key: 'test', label: '평가지', blurb: '차시마다 배운 것을 확인하는 문제' },
+  { key: 'teacher_test', label: '교사별 평가지', blurb: '선생님이 문항을 골라 엮는 평가지' },
+  { key: 'performance', label: '수행평가지', blurb: '과제와 채점 기준표' },
+  { key: 'unit_test', label: '단원평가지', blurb: '단원을 마치며 푸는 평가' },
+  { key: 'world', label: '메타버스 게임', blurb: '차시의 배경 속을 돌아다니며 푸는 임무' },
+  { key: 'tool', label: '디지털 도구', blurb: '연표, 지도, 분류판 같은 수업 도구' },
+] as const satisfies readonly { key: string; label: string; blurb: string }[];
 
 /** 이용 조건의 우리말 이름. CC 는 판(4.0 등)이 licence_url 에서 붙는다 (lib/content.ts 의 licenceName). */
 export const LICENCE_LABEL: Record<Licence, string> = {

@@ -8,7 +8,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
-import { ASSET_LABEL, FOOT_LINKS, KIND_ORDER, NAV, NAV_TOOLS, SITE, UPDATE_LABEL } from '#lib/site.ts';
+import { ASSET_LABEL, FOOT_LINKS, KIND_ORDER, LIVE_TOOLS, NAV, NAV_TOOLS, ROADMAP_KINDS, SITE, UPDATE_LABEL } from '#lib/site.ts';
 import { STORAGE_KEY } from '#src/components/site/collect.ts';
 import { FIXTURES, buildSite, noChromium } from '../contract/helpers.ts';
 
@@ -63,9 +63,13 @@ test('머리: 두 줄 이름표, 길잡이(NAV 차례), 찾기와 내 자료함,
 });
 
 test('머리: 지금 페이지에 aria-current', () => {
+  const types = read(drafts, 'types/index.html');
+  assert.match(types, /<a class="hd-link" href="\/types\/" aria-current="page" data-key="types">자료 종류<\/a>/);
+  assert.ok(!/<a class="hd-lockup"[^>]*aria-current/.test(types));
+  // 머리에 없는 페이지(소개)는 바닥글의 링크가 지금 자리를 알린다
   const about = read(drafts, 'about/index.html');
-  assert.match(about, /<a class="hd-link" href="\/about\/" aria-current="page">소개<\/a>/);
-  assert.ok(!/<a class="hd-lockup"[^>]*aria-current/.test(about));
+  assert.ok(!/class="hd-link"[^>]*aria-current/.test(about));
+  assert.match(about, /<ul class="ft-links">.*<a href="\/about\/" aria-current="page">소개<\/a>/s);
   // 교과서 목차는 그 학기에 'page', 그 아래 페이지(단원·차시)에서는 'true'
   assert.match(read(drafts, '5-2/index.html'), /<a class="hd-sem" href="\/5-2\/" aria-current="page">/);
   assert.match(read(drafts, '5-2/1/01/index.html'), /<a class="hd-sem" href="\/5-2\/" aria-current="true">/);
@@ -94,8 +98,8 @@ test('바닥글: 링크 · 이용 조건 · 만든 이, 맨 아래 작은 줄은
 test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
   const home = read(drafts, 'index.html');
   const at = (s: string) => { const i = home.indexOf(s); assert.ok(i > 0, `첫 화면에 없습니다: ${s}`); return i; };
-  // ① 머리글과 찾기 ② 학년·학기 ③ 자료 유형 ④ 최근 올라온 자료 ⑤ 제작 현황 ⑥ 이렇게 만듭니다
-  const order = ['id="hero-title"', 'id="find"', 'id="sems-title"', 'id="kinds-title"', 'id="news-title"', 'id="status-title"', 'id="ways-title"'].map(at);
+  // ① 머리글과 찾기 ② 학년·학기 ③ 자료 종류 ④ 함께하기 ⑤ 최근 올라온 자료 ⑥ 제작 현황 ⑦ 이렇게 만듭니다
+  const order = ['id="hero-title"', 'id="find"', 'id="sems-title"', 'id="kinds-title"', 'id="live-title"', 'id="news-title"', 'id="status-title"', 'id="ways-title"'].map(at);
   assert.ok(order.every((n, i) => i === 0 || n > order[i - 1]), `첫 화면의 차례: ${order}`);
   assert.match(home, new RegExp(`<p class="kicker">${SITE.name}</p>`));
   assert.ok(text(home.slice(at('id="hero-title"'), home.indexOf('</h1>'))).includes(SITE.tagline));
@@ -104,7 +108,8 @@ test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
   assert.ok(find.includes('<lesson-finder class="lookup"') && /<site-search class="lookup lookup-search" hidden/.test(find));
   // 학기 타일 여덟: 5-2 만 링크, 차시를 센다 (1 + 2 + 1 + 1 + 1 = 6차시), 초안 표
   const tiles = home.slice(at('<ul class="st-list">'), home.indexOf('</ul>', at('<ul class="st-list">')));
-  assert.equal(tiles.match(/<li>/g)?.length, 8);
+  // 타일은 학년의 색 상자다 (R60): 3학년 노랑, 4학년 초록, 5학년 파랑, 6학년 보라. 학기 둘이 같은 색이다.
+  assert.deepEqual([...tiles.matchAll(/<li data-tone="([a-z]+)">/g)].map((m) => m[1]), ['yellow', 'yellow', 'green', 'green', 'blue', 'blue', 'purple', 'purple']);
   assert.equal(tiles.match(/class="st is-off"/g)?.length, 7);
   assert.equal(tiles.match(/차시표 준비 중/g)?.length, 7);
   assert.ok(tiles.includes('<a class="st" href="/5-2/">') && tiles.includes('0/6 차시 공개') && tiles.includes('>초안 5차시<'));
@@ -119,6 +124,12 @@ test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
     assert.equal(!m[1], n > 0, `${m[2]}: 실린 자료가 있을 때만 링크`);
     if (n) assert.ok(home.includes(`href="/types/#${m[2]}"`));
   }
+  // 앞으로 만들 자료 (R63): 명세에 아직 없는 종류라 링크 없이 이름과 한 줄 설명만
+  assert.deepEqual([...home.matchAll(/<li class="rk-item" data-roadmap="[a-z_]+"><span class="rk-name">([^<]+)</g)].map((m) => m[1]), ROADMAP_KINDS.map((k) => k.label));
+  // 함께하기 (R62): 색 상자 셋, 상자마다 방을 여는 단추 하나. 그 아래에 참여 코드로 들어가는 링크
+  const live = home.slice(at('id="live-title"'), at('id="news-title"'));
+  assert.deepEqual([...live.matchAll(/<a class="hm-live-go" href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), LIVE_TOOLS.map((t) => [`/live/host/?mode=${t.mode}`, `${t.label} 시작하기`]));
+  assert.ok(live.includes('<a href="/live/join/">코드로 들어가기</a>'));
   // 최근 올라온 자료: visibleUpdates() 의 앞 넷, 갈래 표와 초안 표
   const ups = withFixtures(() => c.visibleUpdates()).slice(0, 4);
   const news = [...home.matchAll(/<li class="hm-news-item">(.*?)<\/li>/gs)].map((m) => m[1]);
@@ -149,7 +160,7 @@ test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
   assert.ok(home.includes(`placeholder="예: ${term}"`), term);
   assert.ok(!/<site-search[^>]*data-none/.test(home));
   // 검색 색인에는 머리글만. 나머지 자리는 색인에서 뺀다
-  assert.equal(home.match(/<section class="hm-sec"[^>]*data-pagefind-ignore/g)?.length, 3);
+  assert.equal(home.match(/<section class="hm-sec"[^>]*data-pagefind-ignore/g)?.length, 4);
   assert.match(home, /<div class="hm-pair" data-pagefind-ignore>/);
   // 이모지를 쓰지 않는다
   assert.ok(!/\p{Extended_Pictographic}/u.test(text(home).replace(/[©®™]/g, '')));
@@ -323,7 +334,7 @@ test('스크립트 없이도 메뉴가 열리고, 링크와 읽기가 된다', {
     const page = await ctx.newPage();
     await page.goto(origin + '/');
     await page.click('.hd-menu > summary');
-    assert.ok(await page.isVisible('.hd-sheet a[href="/about/"]'));
+    assert.ok(await page.isVisible('.hd-sheet a[href="/types/"]'));
     assert.ok(await page.isVisible('.hd-sheet a.hd-sem[href="/5-2/"]'));
     // 담은 수는 스크립트가 없으면 0 으로 숨은 채다
     assert.equal(await page.isVisible('.hd-menu [data-collect-count]'), false);

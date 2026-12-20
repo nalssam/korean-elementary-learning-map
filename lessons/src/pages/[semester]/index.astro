@@ -4,6 +4,7 @@
 // 좁은 화면: 목차는 맨 위의 '목차' 상자다 (BookFrame).
 // 차시표의 글 가운데 여기에 찍는 것은 단원명과 학기 소개(blurb)뿐이다. focus 는 찍지 않는다 (docs/CONTRACT.md 3절).
 import { loadRegistry, pagesLabel, semesterLabel, semesterProgress, standardSummary, unitPages, unitProgress } from '#lib/content.ts';
+import { gradeTone } from '#lib/site.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
 import BookFrame from '#src/components/site/BookFrame.astro';
@@ -27,7 +28,7 @@ const progress = semesterProgress(id);
 ---
 <SiteLayout title={label} description={semester.blurb} crumbs={[{ label: '처음', href: href('/') }, { label }]}>
   <BookFrame semester={id}>
-    <header class="book-head">
+    <header class="book-head" data-tone={gradeTone(id)}>
       <Kicker>교과서 목차</Kicker>
       <h1 class="page-title">{label}</h1>
       <p class="book-textbook">{textbookLabel()} 기준</p>

@@ -25,15 +25,16 @@ const publicBuild = <T>(fn: () => T): T => {
 const fixtures = () => { process.env.CONTENT_DIR = FIXTURES; };
 after(() => { delete process.env.CONTENT_DIR; });
 
-test('사이트 이름과 길잡이 (R40, R42, R54)', () => {
+test('사이트 이름과 길잡이 (R40, R54, R61)', () => {
   assert.equal(SITE.name, 'nalssam의 초등사회콘텐츠 클라우드');
   assert.equal(`${SITE.nameLead} ${SITE.shortName}`, SITE.name);
   assert.equal(SITE.shortName, '초등사회콘텐츠 클라우드');
-  assert.deepEqual(NAV.map((n) => n.label), ['교과서 자료', '자료 유형별', '업데이트', '제작 현황', '소개']);
-  assert.deepEqual(NAV.map((n) => ('route' in n ? n.route : undefined)), [undefined, '/types/', '/updates/', '/status/', '/about/']);
+  // 머리의 길잡이는 셋뿐이다 (R61). 나머지 페이지는 바닥글에 있다.
+  assert.deepEqual(NAV.map((n) => n.label), ['교과서 자료', '자료 종류', '함께하기']);
+  assert.deepEqual(NAV.map((n) => ('route' in n ? n.route : undefined)), [undefined, '/types/', '/live/']);
   assert.deepEqual([NAV_TOOLS.search.label, NAV_TOOLS.my.label, NAV_TOOLS.my.route], ['찾기', '내 자료함', '/my/']);
-  assert.deepEqual(FOOT_LINKS.map((l) => l.label), ['소개', '이용 조건', '오류 제보', '깃허브 저장소']);
-  assert.equal(FOOT_LINKS[3].url, SITE.repo);
+  assert.deepEqual(FOOT_LINKS.map((l) => l.label), ['소개', '업데이트', '제작 현황', '이용 조건', '오류 제보', '깃허브 저장소']);
+  assert.equal(FOOT_LINKS.at(-1)?.url, SITE.repo);
 });
 
 test('자료 종류의 차례와 갈래 (R43, R46, R47)', () => {

@@ -3,6 +3,7 @@
 // 머리(단원명, 교과서 쪽수, 차시 수, N/M 차시 공개, 접힌 성취기준) → 단원 자료 → 묶음 목록 → 앞뒤 단원 차례로 그린다.
 // 단원 자료는 단원 정리 묶음(role: review)이 이번 빌드에 실릴 때 그 묶음의 카드·학습지다. 명세에 없는 단원 자료를 만들어 내지 않는다 (docs/CONTRACT.md 6절).
 import { catalog, lessonRoute, lessonsLabel, loadRegistry, pagesLabel, semesterLabel, standardSummary, unitPages, unitProgress } from '#lib/content.ts';
+import { gradeTone } from '#lib/site.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
 import BookFrame from '#src/components/site/BookFrame.astro';
@@ -39,7 +40,7 @@ const nextUnit = units.find((u) => u.no === unit.no + 1);
   crumbs={[{ label: '처음', href: href('/') }, { label: semester, href: href(`/${semesterId}/`) }, { label: `${unit.no}단원` }]}
 >
   <BookFrame semester={semesterId} unit={unit.no} where={`${unit.no}단원`}>
-    <header class="book-head">
+    <header class="book-head" data-tone={gradeTone(semesterId)}>
       <Kicker>{semester} · {unit.no}단원</Kicker>
       <h1 class="page-title">{unit.title}</h1>
       <p class="book-textbook">{textbookLabel()} {pagesLabel(unitPages(unit))} · {progress.total}차시</p>
