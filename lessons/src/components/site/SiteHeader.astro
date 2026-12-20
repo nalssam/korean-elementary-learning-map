@@ -325,7 +325,9 @@ const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
   @media (max-width: 359.98px) {
     .hd-bar { column-gap: var(--s2); }
     .hd-lockup { gap: 6px; }
-    .hd-short { font-size: 1rem; }
+    /* 두 단추가 56px 씩이라 이름표의 글씨를 한 칸 더 줄여야 320px 에 한 줄로 든다 */
+    .hd-short { font-size: 0.9375rem; }
+    .hd-tools { gap: 0; }
     .hd-mark { width: 24px; height: 24px; }
     .hd-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }

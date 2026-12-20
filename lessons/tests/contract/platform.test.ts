@@ -38,6 +38,18 @@ test('사이트 이름과 길잡이 (R40, R54, R61)', () => {
   assert.equal(last && 'url' in last ? last.url : undefined, SITE.repo);
 });
 
+test('함께하기의 세 가지는 사이트의 이름표와 함께하기의 코드가 같은 말을 쓴다 (R62)', async () => {
+  const { LIVE_ROUTE, LIVE_TOOLS } = await import('#lib/site.ts');
+  const { MODES, MODE_LABEL } = await import('#lib/live/model.ts');
+  assert.deepEqual(LIVE_TOOLS.map((t) => t.mode), [...MODES]);
+  assert.deepEqual(LIVE_TOOLS.map((t) => t.label), MODES.map((m) => MODE_LABEL[m]));
+  // 색은 색 상자의 이름이고 (R60), 세 가지가 서로 다르다
+  assert.equal(new Set(LIVE_TOOLS.map((t) => t.tone)).size, LIVE_TOOLS.length);
+  assert.deepEqual(LIVE_ROUTE, { home: '/live/', host: '/live/host/', join: '/live/join/' });
+  // 머리의 길잡이가 가리키는 곳이 안내 화면이다
+  assert.equal(NAV.find((n) => n.key === 'live')?.route, LIVE_ROUTE.home);
+});
+
 test('자료 종류의 차례와 갈래 (R43, R46, R47)', () => {
   // 열 가지가 한 번씩, 정한 차례대로
   assert.deepEqual([...KIND_ORDER].sort(), [...AssetKind.options].sort());

@@ -3,11 +3,12 @@
 // 머리(단원명, 교과서 쪽수, 차시 수, N/M 차시 공개, 접힌 성취기준) → 단원 자료 → 묶음 목록 → 앞뒤 단원 차례로 그린다.
 // 단원 자료는 단원 정리 묶음(role: review)이 이번 빌드에 실릴 때 그 묶음의 카드·학습지다. 명세에 없는 단원 자료를 만들어 내지 않는다 (docs/CONTRACT.md 6절).
 import { catalog, lessonRoute, lessonsLabel, loadRegistry, pagesLabel, semesterLabel, standardSummary, unitPages, unitProgress } from '#lib/content.ts';
-import { gradeTone } from '#lib/site.ts';
+import { LIVE_ROUTE, LIVE_TOOLS, gradeTone } from '#lib/site.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
 import BookFrame from '#src/components/site/BookFrame.astro';
 import Fold from '#src/components/site/Fold.astro';
+import LiveRow from '#src/components/site/LiveRow.astro';
 import ProgressBar from '#src/components/site/ProgressBar.astro';
 import UnitBundles from '#src/components/site/UnitBundles.astro';
 import Kicker from '#src/components/site/ui/Kicker.astro';
@@ -71,6 +72,12 @@ const nextUnit = units.find((u) => u.no === unit.no + 1);
       <h2 class="sec-title" id="lessons-title">차시</h2>
       <UnitBundles rows={rows} />
     </section>
+
+    {/* 단원을 배우며 생각을 묻고 모으는 길 (R62). 퀴즈는 차시마다 문제가 있어 차시 자료실에서 건다 */}
+    <LiveRow
+      text="이 단원을 배우며 반 전체의 생각을 묻고 모읍니다. 학생은 QR 코드로 들어옵니다."
+      links={LIVE_TOOLS.filter((t) => t.mode !== 'quiz').map((t) => ({ label: t.label, href: `${href(LIVE_ROUTE.host)}?mode=${t.mode}` }))}
+    />
 
     {(prevUnit || nextUnit) && (
       <nav class="pager" aria-label="앞뒤 단원" data-pagefind-ignore>

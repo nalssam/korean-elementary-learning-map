@@ -3,14 +3,20 @@
 // 페이퍼크래프트 인쇄)이 이 카드들로 바뀌었다. 차례는 KIND_ORDER 이고 수업 화면 카드가 맨 앞에서 한 줄을 다 쓴다 (수업 중에 가장 먼저 누르는 단추다).
 // 거르기 탭(전체·수업·인쇄·학생 활동)은 덧붙이는 기능이다: 스크립트가 돌 때만 탭이 나타나고, 스크립트가 없으면 모든 카드가 보인다.
 // 탭은 켜고 끄는 단추 묶음(aria-pressed)이고, 카드의 data-group(KIND_GROUP)으로 칸을 숨긴다.
-import { catalog } from '#lib/content.ts';
-import { GROUP_LABEL, GROUP_ORDER, KIND_GROUP } from '#lib/site.ts';
+// 카드 아래의 노란 줄은 이 차시의 확인 퀴즈를 반 전체가 함께 푸는 길이다 (R62). 큰 단추로 답할 수 있는 문항(○/×, 고르기)이 하나라도 있을 때만 건다.
+import { catalog, quizByLesson } from '#lib/content.ts';
+import { toQuestions } from '#lib/live/sets.ts';
+import { GROUP_LABEL, GROUP_ORDER, KIND_GROUP, LIVE_ROUTE } from '#lib/site.ts';
+import { href } from '#src/lib/url.ts';
 import type { Lesson } from '#schema/lesson.ts';
+import LiveRow from './LiveRow.astro';
 import ResourceCard from './ui/ResourceCard.astro';
 
 interface Props { lesson: Lesson }
 const { lesson } = Astro.props;
 const items = catalog().filter((i) => i.lessonId === lesson.id);
+// /live/sets.json 이 이 차시의 문제 묶음을 싣는 조건과 같다 (src/pages/live/sets.json.ts)
+const liveQuiz = quizByLesson(lesson).some(({ items }) => toQuestions(items.map((x) => x.item)).questions.length > 0);
 const groups = GROUP_ORDER.map((g) => ({ key: g, label: GROUP_LABEL[g], count: items.filter((i) => KIND_GROUP[i.kind] === g).length })).filter((g) => g.count > 0);
 ---
 <section class="sec kit-materials" id="materials" aria-labelledby="materials-title">
@@ -27,6 +33,12 @@ const groups = GROUP_ORDER.map((g) => ({ key: g, label: GROUP_LABEL[g], count: i
     {items.map((item, i) => <li class:list={[i === 0 && item.kind === 'slides' && 'book-cards-wide']}><ResourceCard item={item} /></li>)}
   </ul>
   <p class="visually-hidden" aria-live="polite" data-filter-status></p>
+  {liveQuiz && (
+    <LiveRow
+      text="이 차시의 확인 퀴즈를 반 전체가 QR 코드로 들어와 함께 풉니다."
+      links={[{ label: '실시간 퀴즈로 함께 풀기', href: `${href(LIVE_ROUTE.host)}?mode=quiz&set=${encodeURIComponent(lesson.id)}` }]}
+    />
+  )}
 </section>
 
 <script>

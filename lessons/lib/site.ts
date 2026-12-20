@@ -147,13 +147,14 @@ export const gradeTone = (semester: string): BoxTone | undefined => GRADE_TONE[N
 export const GROUP_TONE = { class: 'blue', print: 'orange', student: 'green' } as const satisfies Record<KindGroup, BoxTone>;
 
 /**
- * 함께하기(/live/)의 세 가지 (R62). 교사가 방을 열고 아이들이 QR 로 들어온다. 첫 화면과 /live/ 가 같은 이름과 설명을 쓴다.
+ * 함께하기(/live/)의 세 가지 (R62). 교사가 방을 열고 아이들이 QR 로 들어온다. 첫 화면과 /live/ 가 같은 이름·설명·색을 쓴다.
+ * mode 와 label 은 lib/live/model.ts 의 MODES·MODE_LABEL 과 같다 (tests/contract/platform.test.ts 가 견준다).
  * 방을 여는 주소는 `/live/host/?mode=<mode>`, 들어오는 주소는 `/live/join/?code=<참여 코드>` 다.
  */
 export const LIVE_TOOLS = [
-  { mode: 'quiz', label: '실시간 퀴즈', blurb: '차시의 확인 문제를 다 같이 풉니다. 문제마다 반 전체의 답이 막대로 모입니다.', tone: 'blue' },
-  { mode: 'poll', label: '바로 투표', blurb: '찬성과 반대, 고르기, 점수 매기기. 묻자마자 결과가 화면에 쌓입니다.', tone: 'green' },
-  { mode: 'board', label: '의견 모으기', blurb: '한 줄 의견을 휴대폰이나 태블릿으로 내면 교실 화면에 카드로 모입니다.', tone: 'pink' },
+  { mode: 'quiz', label: '실시간 퀴즈', blurb: '문제를 TV에 띄우면 학생이 휴대폰의 큰 단추로 답합니다. 정답을 공개하면 결과가 막대로 나옵니다.', tone: 'yellow' },
+  { mode: 'poll', label: '바로 투표', blurb: '찬성과 반대, 점수처럼 생각이 갈리는 것을 묻습니다. 고르는 대로 막대가 움직입니다.', tone: 'green' },
+  { mode: 'board', label: '의견 모으기', blurb: '한 줄 의견을 모아 TV에 큰 카드로 붙입니다. 여러 의견에 나온 낱말도 세어 줍니다.', tone: 'blue' },
 ] as const satisfies readonly { mode: string; label: string; blurb: string; tone: BoxTone }[];
 export const LIVE_ROUTE = { home: '/live/', host: '/live/host/', join: '/live/join/' } as const;
 

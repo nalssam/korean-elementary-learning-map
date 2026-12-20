@@ -72,6 +72,7 @@
 | `/live/` | 함께하기 안내: 실시간 퀴즈·바로 투표·의견 모으기를 여는 단추와 코드로 들어가는 길 (R62) | `live/index.astro` | 함께하기 |
 | `/live/host/` | 교사 화면: 방을 열고 QR 과 코드를 띄우고 결과를 본다. `?mode=<quiz·poll·board>` (검색에 내놓지 않는다) | `live/host.astro` | 함께하기 |
 | `/live/join/` | 학생 화면: 코드로 들어와 답한다. `?code=<코드>` (검색에 내놓지 않는다) | `live/join.astro` | 함께하기 |
+| `/live/sets.json` | 교사 화면이 읽는 문제 묶음: 이 빌드에 실리는 차시의 확인 퀴즈에서 큰 단추로 답할 문항(○/×, 고르기)만. 공개한 차시가 없으면 `[]` | `live/sets.json.ts` | 함께하기 |
 | `/robots.txt`, `/sitemap.xml` | 로봇에게 알리는 길과 검색에 내놓는 페이지의 목록 (R64) | `robots.txt.ts`, `sitemap.xml.ts` | 검색 |
 | `/llms.txt`, `/llms-full.txt` | AI 가 읽는 사이트 안내와, 공개한 차시를 덧붙인 긴 안내 (R64) | `llms.txt.ts`, `llms-full.txt.ts` | 검색 |
 | `/favicon.svg` 등 | 사이트 표시 그림과 공유 그림(`og-default.png`). `public/` 에 둔 것이 그대로 실린다 | `public/` | 검색 |
@@ -89,7 +90,7 @@
 - 선택 자료 가운데 페이지가 따로 있는 것은 papercraft·coloring·cards·web_activity 넷입니다. 만들기 세트(making_kit)는 사이트 담당이 차시 안내 페이지 안에 재료·순서·안전 안내를 그립니다. 방탈출(escape)과 3D(virtual3d)는 아직 생성기가 없어 명세에서 skip·planned 만 받습니다.
 - 공개한 주소는 바꾸지 않습니다 (종이에 QR 로 박혀 있습니다). 묶음을 다시 나누면 옛 주소에 새 주소로 넘기는 페이지를 남깁니다. 배포 경로(`SITE_BASE`)도 날쌤이 한 번 정한 뒤에는 바꾸지 않습니다.
 - `/report/` 에는 양식을 넣지 않습니다. `SITE.reportUrl`(날쌤이 정하는 제보 양식 주소. 비어 있으면 빼고)과 깃허브 이슈로 가는 링크만 두고, 링크에는 차시 id 만 붙입니다. 저작권 신고 양식으로 가는 링크는 양식의 `url` 칸(문제가 된 자료의 주소)에 그 차시 안내 페이지의 온전한 주소(`absoluteUrl(lessonRoute(id))`)도 채웁니다.
-- 함께하기의 주소는 `LIVE_ROUTE`(`home`·`host`·`join`)로 만듭니다. 방을 여는 링크는 `href(LIVE_ROUTE.host) + '?mode=' + mode` 이고, `mode` 는 `LIVE_TOOLS` 의 것입니다. 학생이 받는 QR 의 주소는 `absoluteUrl(LIVE_ROUTE.join)` 에 `?code=` 를 붙인 것입니다.
+- 함께하기의 주소는 `LIVE_ROUTE`(`home`·`host`·`join`)로 만듭니다. 방을 여는 링크는 `href(LIVE_ROUTE.host) + '?mode=' + mode` 이고, `mode` 는 `LIVE_TOOLS` 의 것입니다. 학생이 받는 QR 의 주소는 교사 화면이 열린 그 사이트의 `/live/join/` 에 `?code=` 를 붙인 것입니다 (방은 브라우저에서 열리므로 빌드할 때의 주소가 아니라 지금 주소를 씁니다). 차시 자료실은 그 차시의 확인 퀴즈로 방을 여는 줄(`?mode=quiz&set=<묶음 id>`)을, 단원 페이지는 바로 투표와 의견 모으기로 가는 줄을 둡니다 (`src/components/site/LiveRow.astro`).
 - `/robots.txt`·`/sitemap.xml`·`/llms.txt`·`/llms-full.txt` 는 공개한 차시만 담습니다. 미리 보기 빌드의 `robots.txt` 는 모두 막고 `sitemap.xml` 은 비어 있습니다. 사이트의 주소는 `lib/origin.ts` 의 `siteUrl()` 이 줍니다 (`SITE_URL` 이 먼저이고, Vercel 의 미리 보기 배포에서는 그 배포의 주소).
 - `/licence/` 는 코드의 이용 조건으로 기본 가지(main)의 `lessons/LICENSE` 를 겁니다.
 - `/published.json` 은 공개된 묶음 id 를 차시표 순서로 늘어놓은 JSON 배열입니다. 감싸는 칸이 없습니다: `["5-2/1/01","5-2/1/02-03"]`. `visibleLessons().filter(isPublic).map((l) => l.id)` 를 `JSON.stringify` 한 것이고, 미리 보기 빌드에서도 공개된 묶음만 나옵니다. 사이트 담당이 만들고 배포 워크플로(저장소)가 읽습니다 (12절). 본보기는 `tests/contract/fixtures/site` 에 있습니다.
@@ -258,7 +259,7 @@ import { href } from '#src/lib/url.ts';
 ### 사이트의 머리와 바닥글 (사이트, R42·R54·R61)
 
 - 머리: 왼쪽에 표시 그림과 두 줄 이름표(`SITE.nameLead` 위에 `SITE.shortName`), 길잡이 `NAV` 셋(교과서 자료 · 자료 종류 · 함께하기. 교과서 자료는 학기 여덟 개를 펼치는 메뉴이고 학기마다 학년의 색 띠를 답니다. 차시표가 없는 학기는 링크 없이 '차시표 준비 중'. 함께하기는 노란 알약 단추), 오른쪽에 `NAV_TOOLS` 의 찾기와 내 자료함(담은 수 `<span data-collect-count>`). 지금 페이지의 길잡이에 `aria-current="page"` 를 붙입니다 (`NavKey`).
-- 760px 아래: 이름표와 찾기·메뉴 두 단추만. 메뉴는 `<details>` 로 폭 전체의 판을 열고 같은 링크를 늘어놓습니다. 스크립트가 있으면 Esc 로 닫고 초점을 메뉴 단추(`<summary>`)로 돌려줍니다. 누르는 자리는 56px(`--tap`) 이상입니다.
+- 760px 아래: 이름표와 찾기·메뉴 두 단추만. 메뉴는 `<details>` 로 폭 전체의 판을 열고 같은 링크를 늘어놓습니다. 스크립트가 있으면 Esc 로 닫고 초점을 메뉴 단추(`<summary>`)로 돌려줍니다. 머리의 단추는 `--tap`(56px) 이상입니다.
 - 바닥글: 첫 줄 `FOOT_LINKS`(소개 · 업데이트 · 제작 현황 · 이용 조건 · 오류 제보 · 깃허브 저장소. 차시 자료실에서는 오류 제보에 `?id=<id>` 를 붙입니다), 둘째 줄 이용 조건 안내(`SITE.licence.name` 과 `SITE.licenceNote`. 14절), 셋째 줄 "만든 이 {SITE.author} · {SITE.name}", 맨 아래 작게 `footerNotice()`(Base.astro 의 `.site-notice`).
 - 모든 site 페이지가 `collect.ts` 의 `init()` 을 불러 머리의 담은 수를 맞춥니다 (아래 '함께 쓰는 화면 부품').
 
@@ -606,7 +607,7 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
 
 - 기준값은 `src/styles/tokens.css` 에 있습니다. 색·글자 크기·간격을 새로 만들지 않고 변수로 씁니다.
 - 분위기 (날쌤의 nalssam-pptx 모양. R53): 따뜻한 미색 바탕(`--bg`), 남색 글씨(`--navy`), 청록 포인트(`--teal`), 산호 한 방울(`--coral`). 산호색은 주의를 끄는 자리에만 씁니다: 수업 화면에서는 "이제 여러분 차례"·"다시 해 봅시다", 사이트에서는 '새 자료' 표와 초안 표시 띠. 맞은 답에는 쓰지 않습니다 (맞은 답은 청록색. 8절). 한 화면에 여러 뜻으로 흩뿌리지 않습니다. 산호색 글자는 흰 바탕(`--card`)이나 `--bg` 위에만 얹습니다 (`--coral-soft` 위에서는 4.5:1 이 되지 않습니다).
-- 사이트 화면과 함께하기 화면은 글씨·단추·상자가 큽니다 (R59): 본문 20px(휴대폰 18px), 누르는 것 56px(`--tap`) 이상, 큰 단추 64px(`--btn`). `tokens.css` 가 `data-kind='site'` 와 `'live'` 에만 값을 덮어씁니다. 인쇄물·수업 화면·학생 활동의 값은 그대로입니다.
+- 사이트 화면과 함께하기 화면은 글씨·단추·상자가 큽니다 (R59): 본문 20px(휴대폰 18px), 누르는 자리의 기준 `--tap` 56px, 큰 단추 `--btn` 64px. `--tap` 의 값은 `tokens.css` 만 정합니다 (다른 CSS 에서 다시 정하지 않습니다). `tokens.css` 가 `data-kind='site'` 와 `'live'` 에만 값을 덮어씁니다. 인쇄물·수업 화면·학생 활동의 값은 그대로입니다.
 - 길을 고르는 큰 타일과 페이지의 머리는 색 상자입니다 (R60): `--box-<색>` 바탕에 남색 글씨, 상자 위의 단추는 남색 바탕에 흰 글씨. 학년의 색은 `GRADE_TONE`, 자료 갈래의 색은 `GROUP_TONE`, 함께하기의 색은 `LIVE_TOOLS` 가 줍니다. 요소에 `data-tone="<색>"` 을 달고 CSS 가 그 값으로 바탕을 고릅니다. 색만으로 뜻을 알리지 않고 늘 글로도 적습니다. 흰 글씨는 `-deep` 색 위에만 얹습니다.
 - 카드는 흰 바탕에 1px `--line` 테두리의 납작한 상자(모서리 `--radius-sm`~`--radius`)이고 그림자가 없습니다. 제목은 Pretendard ExtraBold(`--fw-heading`, 800)입니다. 섹션 제목 위에는 청록 머리말(`Kicker`, `--fs-kicker`)을 둡니다. 머리말에 번호를 붙이는 것은 차례가 실제로 있는 자리(수업 흐름의 단계, 만드는 순서)뿐입니다. 한 줄 결론은 민트 띠(`Band`)로, 한 페이지에 하나까지 씁니다. 세는 숫자는 고른 폭 숫자(`font-variant-numeric: tabular-nums`)로 찍습니다. 여백을 넉넉히 둡니다. 그러데이션을 쓰지 않습니다.
 - 어느 출판사의 로고·색·상품 이름·닮은 배치도 쓰지 않습니다 (R58). 출판사를 말하는 것은 차시 번호와 쪽수가 따르는 교과서를 밝히는 '비상교육(설규주) 교과서' 이름표(`loadRegistry().textbook`)뿐입니다.
@@ -615,7 +616,7 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
 - 이모지를 쓰지 않습니다. 아이콘이 필요하면 선으로 된 SVG 를 직접 그립니다.
 - 한 화면에 한 가지 일만 시킵니다.
 - 한글 줄바꿈은 Base.astro 가 정합니다 (`word-break: keep-all; overflow-wrap: anywhere;`, 제목은 `text-wrap: balance`).
-- 휴대폰 폭(사이트 페이지는 320px, 그 밖은 360px)에서 가로 스크롤이 생기지 않아야 합니다. 누르는 자리는 `--tap` 이상입니다 (사이트·함께하기 화면 56px, 그 밖은 44px).
+- 휴대폰 폭(사이트 페이지는 320px, 그 밖은 360px)에서 가로 스크롤이 생기지 않아야 합니다. 휴대폰과 터치 기기에서 누르는 자리는 44px 아래로 내려가지 않습니다. 사이트·함께하기 화면의 단추와 줄로 늘어선 링크는 `--tap`(56px)을 따릅니다.
 - 접근성: 본문 대비 4.5:1 이상, 키보드로 모든 기능(메뉴, 탭, 작은 창 포함)을 쓸 수 있어야 하고 초점 표시가 보여야 합니다. 지금 자리는 `aria-current`, 켜고 끄는 단추(담기)는 `aria-pressed` 로 알립니다. 읽기와 길 찾기는 스크립트 없이 되고, 스크립트는 거르기·담기·찾기처럼 덧붙이는 기능에만 씁니다. 그림에는 명세의 `alt` 를 씁니다. 움직임은 `prefers-reduced-motion` 을 따릅니다.
 - 이용 조건을 말하는 자리에는 `SITE.licence.name` 과 `SITE.licenceNote` 를 함께 씁니다 (출처를 따로 적은 사진·그림은 이 조건이 아니라 저마다 적힌 조건을 따릅니다).
 - 차시가 없는 페이지(첫 화면·교과서 목차·단원·자료 유형별·업데이트·제작 현황·내 자료함·소개)의 맨 아래 문구는 공개 빌드에서 `SITE.siteNotice`("차시 자료는 AI 도구로 초안을 만들고, 교사가 검수한 것만 공개합니다.")입니다. 그 페이지 자체는 검수한 자료가 아니므로 `SITE.aiNotice` 를 쓰지 않습니다 (12절).

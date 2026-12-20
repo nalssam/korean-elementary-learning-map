@@ -218,7 +218,8 @@ body[data-kind='site'] > main { flex: 1; padding-block: var(--s6) var(--s7); }
   .book-cards-wide .rc-body { grid-row: 2; padding: var(--s5) var(--s5) var(--s4); }
   .book-cards-wide .rc-title { font-size: var(--fs-xl); }
   .book-cards-wide .rc-actions { grid-row: 3; margin-top: 0; padding: 0 var(--s5) var(--s5); }
-  .book-cards-wide .rc-open { min-height: var(--s7); font-size: var(--fs-md); }
+  /* 수업 중에 가장 먼저 누르는 단추라 큰 단추의 높이(--btn)로 둔다 */
+  .book-cards-wide .rc-open { min-height: var(--btn, var(--s8)); font-size: var(--fs-md); }
 }
 /* 목차가 곁에 없는 중간 폭(태블릿)에서는 미리보기를 조금 좁혀 카드의 키를 줄이고 이름에 자리를 더 준다 */
 @media (min-width: 600px) and (max-width: 1099.98px) {
@@ -231,9 +232,10 @@ body[data-kind='site'] > main { flex: 1; padding-block: var(--s6) var(--s7); }
 .kit-head + .kit-materials { margin-top: var(--s5); }
 /* 목차가 접혀 본문 위에 놓이는 폭에서는 그 위아래 틈도 한 칸씩 줄인다 (접힌 목차가 자료를 한 줄 밀어 내리므로) */
 @media (max-width: 1099.98px) {
-  body[data-kind='site'] > main { padding-top: var(--s5); }
-  .crumbs { margin-bottom: var(--s4); }
+  body[data-kind='site'] > main { padding-top: var(--s4); }
+  .crumbs { margin-bottom: var(--s3); }
   .toc-fold { margin-bottom: var(--s3); }
+  .kit-head + .kit-materials { margin-top: var(--s4); }
 }
 
 /* 앞뒤 단원·차시 */
@@ -425,10 +427,10 @@ ol.sources { padding-left: 1.6em; list-style: decimal; }
 .report-way p:last-child { margin-top: var(--s2); }
 
 /* ───────────── 손가락으로 누르는 자리 ─────────────
-   휴대폰과 태블릿에서는 링크·단추가 높이 44px 아래로 내려가지 않게 한다 (WCAG 2.5.5).
+   휴대폰과 태블릿에서는 링크·단추가 --tap 아래로 내려가지 않게 한다 (사이트 화면은 56px. R59. WCAG 2.5.5 의 44px 보다 크다).
    글자 크기와 줄은 그대로 두고 누르는 상자만 키운다: 줄로 늘어선 링크는 inline-flex 와 min-height 로,
-   문장 안에 낀 링크는 위아래 padding 으로 (inline 상자의 padding 은 줄 간격을 바꾸지 않고 누르는 자리만 넓힌다). */
-body[data-kind='site'] { --tap: calc(var(--s6) + var(--s3)); /* 44px */ }
+   문장 안에 낀 링크는 위아래 padding 으로 (inline 상자의 padding 은 줄 간격을 바꾸지 않고 누르는 자리만 넓힌다).
+   --tap 의 값은 tokens.css 가 정한다. 여기에서 다시 정하지 않는다. */
 @media (max-width: 760px), (pointer: coarse) {
   .crumbs a, .crumbs [aria-current], .mat-links a, .step-uses a, .period-open,
   .source-list a, .source-credit a, .pager-link {

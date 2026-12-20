@@ -294,6 +294,13 @@ class LiveHost extends HTMLElement {
         sub,
       ));
     }));
+    // 차시 자료실에서 넘어왔으면(?set=<묶음 id>) 그 차시의 묶음을 골라 둔다. 두 차시 묶음이면 앞 차시의 것이다.
+    const want = new URLSearchParams(location.search).get('set');
+    const found = want ? this.sets.find((s) => s.id === want || s.id.startsWith(`${want}#`)) : undefined;
+    if (found) {
+      const input = [...this.querySelectorAll<HTMLInputElement>('input[name="set"]')].find((i) => i.value === found.id);
+      if (input) input.checked = true;
+    }
   }
 
   private openEditor(): void {

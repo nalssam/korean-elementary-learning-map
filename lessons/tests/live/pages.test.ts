@@ -152,6 +152,19 @@ test('문제 묶음(/live/sets.json): 보이는 차시의 큰 단추 문항만. 
 
 // ───────────────────────── Chromium 으로 눌러 보기 ─────────────────────────
 
+test('사이트에서 들어오는 길: 차시 자료실은 그 차시의 퀴즈로, 단원 페이지는 바로 투표와 의견 모으기로 (R62)', () => {
+  // 차시 자료실: 그 차시의 문제 묶음을 골라 둔 채로 교사 화면을 연다 (?set=<차시 id>)
+  for (const id of ['5-2/1/01', '5-2/1/02-03', '5-2/1/04']) {
+    const page = html(PREVIEW, `/${id}/`);
+    const row = page.slice(page.indexOf('<aside class="live-row"'), page.indexOf('</aside>', page.indexOf('<aside class="live-row"')));
+    assert.ok(row.includes('aria-label="함께하기"') && row.includes('data-pagefind-ignore'), id);
+    assert.deepEqual([...row.matchAll(/class="live-row-go" href="([^"]+)"/g)].map((m) => m[1]), [`/live/host/?mode=quiz&amp;set=${encodeURIComponent(id)}`], id);
+  }
+  // 단원 페이지: 물음을 비워 둔 채로 연다. 실시간 퀴즈는 차시마다 문제가 달라 단원에서는 내놓지 않는다.
+  const unit = html(PREVIEW, '/5-2/1/');
+  assert.deepEqual([...unit.matchAll(/class="live-row-go" href="([^"]+)"/g)].map((m) => m[1]), ['/live/host/?mode=poll', '/live/host/?mode=board']);
+});
+
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2' };
 
 async function serve(dir: string): Promise<{ origin: string; close: () => void }> {
@@ -496,6 +509,37 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
     assert.deepEqual(site.errors, []);
     assert.deepEqual(site.outside, []);
     assert.deepEqual(site.sdk, []);
+  } finally {
+    await site.close();
+  }
+});
+
+test('차시 자료실에서 넘어오면(?set=) 그 차시의 문제 묶음이 골라져 있다. 모르는 값이면 아무것도 고르지 않는다', { skip }, async () => {
+  const site = await open(PREVIEW);
+  try {
+    const picked = async (query: string) => {
+      const host = await site.page();
+      await host.goto(`${site.origin}/live/host/?mode=quiz${query}`);
+      await host.waitForSelector(shown('setup-quiz'));
+      const value = await host.locator('input[name="set"]:checked').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value));
+      await host.close();
+      return value;
+    };
+    assert.deepEqual(await picked(`&set=${encodeURIComponent('5-2/1/01')}`), ['5-2/1/01#1']);
+    // 두 차시 묶음은 앞 차시의 것
+    assert.deepEqual(await picked(`&set=${encodeURIComponent('5-2/1/02-03')}`), ['5-2/1/02-03#2']);
+    assert.deepEqual(await picked('&set=9-9/9/99'), []);
+    assert.deepEqual(await picked(''), []);
+
+    // 골라져 있으므로 바로 방을 만들 수 있다
+    const host = await site.page();
+    await host.goto(`${site.origin}/live/host/?mode=quiz&set=${encodeURIComponent('5-2/1/04')}`);
+    await host.waitForSelector(shown('setup-quiz'));
+    await host.getByRole('button', { name: '방 만들기' }).click();
+    await lobbyCode(host);
+    await closeRoom(host);
+    assert.deepEqual(site.errors, []);
+    assert.deepEqual(site.outside, []);
   } finally {
     await site.close();
   }
