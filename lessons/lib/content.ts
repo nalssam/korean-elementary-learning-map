@@ -29,6 +29,7 @@ import { Registry } from '../schema/registry.ts';
 import type { RegistryBundle, RegistrySemester, RegistryUnit } from '../schema/registry.ts';
 import { Updates } from '../schema/updates.ts';
 import type { UpdateEntry } from '../schema/updates.ts';
+import { siteUrl } from './origin.ts';
 import { factSeal, fileSeal, lessonSeal, registrySeal as sealOfRegistry } from './seal.ts';
 import {
   ACTIVITY_LABEL, ASSET_LABEL, ASSET_ROUTE, CARDS_PER_SIDE, KIND_ORDER, LICENCE_LABEL, MARK, MEDIA_KIND_LABEL, ORIENTATION_LABEL, PRINT_DEFAULT,
@@ -652,8 +653,8 @@ export function downloadName(id: string, label: string, ext: string): string {
  * SITE_URL 은 하위 경로가 없는 주소다 (https://nalssam.github.io). 하위 경로는 SITE_BASE 로만 준다. SITE_URL 에 들어 있으면 멈춘다.
  */
 export function absoluteUrl(route: string): string {
-  // 빈 글(값을 넣지 않은 CI 변수)은 주지 않은 것으로 본다
-  const site = process.env.SITE_URL || undefined;
+  // 빈 글(값을 넣지 않은 CI 변수)은 주지 않은 것으로 본다. Vercel 미리 보기 배포에서는 그 배포의 주소가 SITE_URL 대신 온다 (lib/origin.ts).
+  const site = siteUrl();
   if (!site && !showDrafts()) throw new Error('SITE_URL 이 없습니다. 공개 빌드에서는 배포 주소를 SITE_URL 로 줍니다 (예: SITE_URL=https://nalssam.github.io)');
   const NOT_WEB = `SITE_URL 이 웹 주소가 아닙니다 (지금: ${site}). https:// 로 시작하는 배포 주소를 줍니다 (예: SITE_URL=https://nalssam.github.io)`;
   let origin: URL;
