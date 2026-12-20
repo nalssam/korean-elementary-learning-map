@@ -1,0 +1,90 @@
+// 함께하기의 통로. 교사 화면과 학생 화면은 이 인터페이스로만 방의 자료를 읽고 쓴다.
+// 통로는 둘이고 화면을 열 때 하나가 골라진다 (src/components/live/connect.ts):
+//   - 실시간 서버 (firebase.ts): 배포할 때 서버 설정 다섯 값을 모두 주었을 때. 다른 기기끼리 이어진다.
+//   - 연습 모드 (local.ts): 설정이 없을 때. 이 브라우저의 다른 탭하고만 이어진다. 시험도 이 통로를 쓴다.
+// 두 통로는 같은 약속을 지킨다. 서버에서는 규칙 파일(backend/firebase/database.rules.json)이, 연습 모드에서는 local.ts 가 지킨다.
+//   - state 는 방을 연 교사만 쓴다.
+//   - 학생은 자기 것만 쓴다: 자기 별명, 자기 답(회차마다 한 번), 자기 의견(다섯 편까지).
+//   - 학생은 다른 학생의 별명·답·의견을 읽지 못한다. 결과는 교사가 공개할 때 state 에 센 수로만 실린다.
+//   - 연 지 12시간이 지난 방은 쓰기를 받지 않는다.
+import type { Answer, Mode, Player, Post, RoomMeta, RoomState } from './model.ts';
+
+/** 그만 듣기 */
+export type Unsubscribe = () => void;
+
+export interface Transport {
+  /** 어느 통로인가. local 이면 화면이 '연습 모드'라고 알린다. */
+  readonly kind: 'firebase' | 'local';
+  /** 이 기기(연습 모드에서는 이 탭)의 익명 id. 이름이나 기기 정보가 아니라 뜻 없는 글자다. */
+  readonly uid: string;
+
+  // ───── 교사와 학생이 함께 쓰는 것 ─────
+  /** 방이 있는지와 그 갈래. 없으면 null. */
+  readMeta(code: string): Promise<RoomMeta | null>;
+  /** 방의 상태가 바뀔 때마다 부른다 (처음 한 번은 지금 값으로). 방이 닫히면 null. */
+  watchState(code: string, cb: (state: RoomState | null) => void): Unsubscribe;
+  /** 서버와 이어져 있는지가 바뀔 때마다 부른다. 연습 모드는 늘 true. */
+  watchConnection(cb: (online: boolean) => void): Unsubscribe;
+
+  // ───── 교사 ─────
+  /** 방을 연다. 그 코드를 이미 다른 방이 쓰고 있으면 false (새 코드로 다시 부른다). */
+  createRoom(code: string, mode: Mode, state: RoomState): Promise<boolean>;
+  writeState(code: string, state: RoomState): Promise<void>;
+  /** 들어온 사람을 내보낸다 (별명이 알맞지 않을 때). 그 사람은 별명을 다시 정해 들어올 수 있다. */
+  removePlayer(code: string, uid: string): Promise<void>;
+  /** 의견을 가리거나 다시 보인다 */
+  hidePost(code: string, id: string, hidden: boolean): Promise<void>;
+  /** 방을 닫는다. 방의 자료를 모두 지운다. */
+  closeRoom(code: string): Promise<void>;
+  watchPlayers(code: string, cb: (players: Record<string, Player>) => void): Unsubscribe;
+  /** 회차마다, 사람마다의 답 */
+  watchAnswers(code: string, cb: (answers: Record<string, Record<string, Answer>>) => void): Unsubscribe;
+  watchPosts(code: string, cb: (posts: Record<string, Post>) => void): Unsubscribe;
+
+  // ───── 학생 ─────
+  /** 별명으로 들어간다. 방이 없거나 닫혔으면 false. */
+  join(code: string, nickname: string): Promise<boolean>;
+  /** 내가 방에 있는지 (처음 한 번은 지금 값으로). 들어가지 않았거나 교사가 내보냈으면 null. */
+  watchMe(code: string, cb: (me: Player | null) => void): Unsubscribe;
+  /** 답을 낸다. 회차마다 한 번이다. 이미 냈거나 받기를 마쳤으면 false. */
+  answer(code: string, round: string, choice: number): Promise<boolean>;
+  /** 그 회차에 내가 낸 답. 화면을 다시 열었을 때 이어 가려고 읽는다. */
+  readMyAnswer(code: string, round: string): Promise<Answer | null>;
+  /** 의견을 낸다. slot 은 0 부터 LIMIT.postsEach - 1. 받기를 마쳤거나 그 칸을 이미 썼으면 false. */
+  post(code: string, slot: number, text: string): Promise<boolean>;
+  /** 내가 낸 의견 (칸 번호 차례) */
+  readMyPosts(code: string): Promise<Post[]>;
+}
+
+/** 실시간 서버의 설정 다섯 값 */
+export interface FirebaseConfig {
+  apiKey: string;
+  authDomain: string;
+  databaseURL: string;
+  projectId: string;
+  appId: string;
+}
+
+/** 빌드할 때 주는 환경 변수의 이름. 다섯이 모두 있어야 실시간 서버를 쓴다. */
+export const FIREBASE_ENV = {
+  apiKey: 'PUBLIC_FIREBASE_API_KEY',
+  authDomain: 'PUBLIC_FIREBASE_AUTH_DOMAIN',
+  databaseURL: 'PUBLIC_FIREBASE_DATABASE_URL',
+  projectId: 'PUBLIC_FIREBASE_PROJECT_ID',
+  appId: 'PUBLIC_FIREBASE_APP_ID',
+} as const satisfies Record<keyof FirebaseConfig, string>;
+
+/**
+ * 다섯 값이 모두 있으면 설정을, 하나라도 없거나 비어 있으면 undefined 를 준다 (그때는 연습 모드다).
+ * 데이터베이스 주소는 https:// 로 시작해야 한다. 값을 반만 넣은 배포가 반쯤 이어진 채로 도는 일이 없게, 모자라면 통째로 쓰지 않는다.
+ */
+export function firebaseConfig(env: Partial<Record<keyof FirebaseConfig, unknown>>): FirebaseConfig | undefined {
+  const out: Partial<FirebaseConfig> = {};
+  for (const key of Object.keys(FIREBASE_ENV) as (keyof FirebaseConfig)[]) {
+    const v = env[key];
+    if (typeof v !== 'string' || !v.trim()) return undefined;
+    out[key] = v.trim();
+  }
+  if (!/^https:\/\/[^/\s]+/.test(out.databaseURL!)) return undefined;
+  return out as FirebaseConfig;
+}

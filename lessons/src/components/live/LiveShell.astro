@@ -1,0 +1,33 @@
+---
+// 함께하기의 교사 화면과 학생 화면의 틀. Base.astro 를 kind="live" 로 감싼다 (검색에 내놓지 않는다).
+// 머리에는 '함께하기'(첫 화면으로 가는 링크)와 부르는 쪽이 넣는 것(차례, 참여 코드, 내 별명)만 둔다.
+// 서버 설정 없이 빌드한 사이트에서는 '연습 모드' 띠가 처음부터 HTML 에 들어 있다 (스크립트가 돌기 전에도 보인다).
+import Base from '#src/layouts/Base.astro';
+import { LIVE_COPY } from '#lib/live/model.ts';
+import { href } from '#src/lib/url.ts';
+import { SERVER } from './env.ts';
+import './live.css';
+
+interface Props {
+  title: string;
+  description: string;
+  /** host: 교사 화면 (교실 TV) · join: 학생 화면 (휴대폰) */
+  role: 'host' | 'join';
+}
+const { title, description, role } = Astro.props;
+---
+<Base title={title} description={description} kind="live">
+  <div class="lv" data-role={role}>
+    <header class="lv-top">
+      <a class="lv-brand" href={href('/live/')}>함께하기</a>
+      <slot name="top" />
+    </header>
+    {!SERVER && <p class="lv-banner" data-el="practice">{LIVE_COPY.practice}</p>}
+    <p class="lv-banner lv-banner-warn" data-el="offline" role="status" hidden>{LIVE_COPY.offline}</p>
+    <p class="lv-banner lv-banner-warn" data-el="trouble" role="alert" hidden>{LIVE_COPY.trouble}</p>
+    <noscript><p class="lv-banner lv-banner-warn">이 화면은 브라우저의 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
+    <main id="main">
+      <slot />
+    </main>
+  </div>
+</Base>
