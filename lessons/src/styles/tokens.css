@@ -61,3 +61,49 @@
 body[data-kind='print'] {
   --font: Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
 }
+
+/* ───────── 색 상자 (R60) ─────────
+   큰 상자의 바탕색. 그 위에는 늘 남색 글씨(--navy)를 얹는다 (모두 8:1 이상).
+   -deep 은 흰 글씨를 얹는 단추·띠·테두리에 쓴다 (흰 글씨 4.5:1 이상). 색만으로 뜻을 가르지 않고 늘 글이나 그림을 함께 둔다. */
+:root {
+  --box-yellow: #ffe38a;  --box-yellow-deep: #7a5200;
+  --box-green: #a8e6c1;   --box-green-deep: #14694a;
+  --box-blue: #a9d4ff;    --box-blue-deep: #1f55b5;
+  --box-purple: #d3c4ff;  --box-purple-deep: #5a3cc0;
+  --box-pink: #ffc2d1;    --box-pink-deep: #a83258;
+  --box-orange: #ffc999;  --box-orange-deep: #9a4513;
+}
+
+/* ───────── 사이트 화면의 큰 글씨 (R59) ─────────
+   사이트 화면(data-kind='site')과 함께하기 화면(data-kind='live')은 초등학생과 교사가 멀리서도 읽도록 글씨·단추·상자를 키운다.
+   인쇄물·수업 화면·학생 활동은 위의 기준값을 그대로 쓴다 (쪽 수와 슬라이드 짜임이 그 값에 맞춰져 있다). */
+body[data-kind='site'], body[data-kind='live'] {
+  --fs-xs: 0.9375rem;    /* 15 */
+  --fs-sm: 1.0625rem;    /* 17 */
+  --fs-md: 1.25rem;      /* 20 본문 */
+  --fs-lg: 1.5rem;       /* 24 */
+  --fs-xl: 2rem;         /* 32 */
+  --fs-2xl: 2.75rem;     /* 44 */
+  --fs-3xl: 3.75rem;     /* 60 첫 화면 머리글 */
+  --fs-kicker: 1.0625rem;
+  --lh: 1.6;
+  --tap: 56px;           /* 누르는 것의 가장 작은 높이 */
+  --btn: 64px;           /* 큰 단추의 높이 */
+  --radius: 20px;
+  --radius-sm: 14px;
+  --content: 1200px;
+  --measure: 34em;
+}
+@media (max-width: 760px) {
+  body[data-kind='site'], body[data-kind='live'] {
+    --fs-xs: 0.875rem;   /* 14 */
+    --fs-sm: 1rem;       /* 16 */
+    --fs-md: 1.125rem;   /* 18 */
+    --fs-lg: 1.3125rem;  /* 21 */
+    --fs-xl: 1.625rem;   /* 26 */
+    --fs-2xl: 2rem;      /* 32 */
+    --fs-3xl: 2.5rem;    /* 40 */
+    --btn: 60px;
+    --radius: 16px;
+  }
+}

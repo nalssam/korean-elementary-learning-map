@@ -12,8 +12,8 @@ interface Props {
   /** <title> 앞부분. 뒤에 사이트 이름이 붙는다. */
   title: string;
   description?: string;
-  /** site: 사이트 화면 · print: 인쇄 페이지 · stage: 수업 화면 · student: 학생 페이지(퀴즈·웹 활동) */
-  kind: 'site' | 'print' | 'stage' | 'student';
+  /** site: 사이트 화면 · print: 인쇄 페이지 · stage: 수업 화면 · student: 학생 페이지(퀴즈·웹 활동) · live: 함께하기(실시간 퀴즈·투표·의견)의 교사·학생 화면 */
+  kind: 'site' | 'print' | 'stage' | 'student' | 'live';
   /** 차시에 딸린 페이지이면 그 차시. 초안인지 보고 맨 아래 문구를 고른다. */
   lesson?: Lesson;
 }
@@ -35,7 +35,7 @@ const robots = showDrafts() || draft ? 'noindex,nofollow' : kind === 'site' ? un
   </head>
   <body data-kind={kind} data-draft={draft ? 'true' : undefined}>
     <slot />
-    {(kind === 'site' || kind === 'student') && <p class="site-notice">{footerNotice(lesson)}</p>}
+    {(kind === 'site' || kind === 'student' || kind === 'live') && <p class="site-notice">{footerNotice(lesson)}</p>}
     <script>
       // 인쇄 페이지에서 사진의 <img> 상자를 그려진 그림의 크기로 줄인다 (Media.astro 의 @media print 가 그 둘레에 선을 긋는다).
       // 그려진 그림의 자리는 상자 크기, 그림의 가로세로, object-position 으로 정해진다. 줄인 만큼은 바깥 여백으로 돌려
