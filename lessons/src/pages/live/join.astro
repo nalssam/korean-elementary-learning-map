@@ -1,0 +1,138 @@
+---
+// 함께하기의 학생 화면 (/live/join/?code=…). 휴대폰이나 태블릿에서 엄지 하나로 쓴다. 검색에 내놓지 않는다 (kind="live").
+// 차례: 참여 코드 → 별명 → 기다리기 → 큰 단추로 답하기 → 정답 공개 뒤 맞았는지 보기.
+// 로그인이 없다. 받는 것은 별명 하나뿐이고, 실제 이름을 쓰지 말라고 알려 준다. 다른 학생의 별명·답·의견은 이 화면에 오지 않는다.
+// 화면의 글은 여기에 적어 두고, 스크립트(join.ts)는 보일 화면을 고르고 물음과 보기를 채운다.
+import { CODE_LENGTH } from '#lib/live/code.ts';
+import { LIMIT, LIVE_COPY } from '#lib/live/model.ts';
+import LiveShell from '#src/components/live/LiveShell.astro';
+---
+<LiveShell title="함께하기 학생 화면" description="선생님이 보여 준 참여 코드로 들어가는 학생 화면입니다. 로그인 없이 별명만 정합니다." role="join">
+  <p slot="top" class="lv-me" data-el="me" hidden></p>
+
+  <live-join>
+    <section data-screen-name="loading">
+      <h1 class="lv-title">준비하고 있습니다</h1>
+      <p class="lv-lead">잠깐이면 됩니다.</p>
+    </section>
+
+    <section data-screen-name="code" hidden>
+      <form class="lv-stack" data-form="code" novalidate>
+        <h1 class="lv-title">참여 코드를 넣어 봅시다</h1>
+        <label class="lv-field"><span class="lv-label">선생님 화면에 보이는 {CODE_LENGTH}글자</span>
+          <input class="lv-input lv-input-code" data-el="code-input" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength={CODE_LENGTH + 2} />
+        </label>
+        <p class="lv-alert" data-el="alert-code" role="alert" hidden></p>
+        <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">들어가기</button></div>
+      </form>
+    </section>
+
+    <section data-screen-name="name" hidden>
+      <form class="lv-stack" data-form="name" novalidate>
+        <h1 class="lv-title">별명을 정해 봅시다</h1>
+        <p class="lv-lead">{LIVE_COPY.noName}</p>
+        <label class="lv-field"><span class="lv-label">별명 <small>({LIMIT.nickname}자까지. 예: 3번, 해모둠)</small></span>
+          <input class="lv-input" data-el="name-input" name="nickname" type="text" autocomplete="off" maxlength={LIMIT.nickname} />
+        </label>
+        <p class="lv-alert" data-el="alert-name" role="alert" hidden></p>
+        <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">들어가기</button></div>
+      </form>
+    </section>
+
+    <section data-screen-name="wait" hidden>
+      <div class="lv-stack">
+        <div class="lv-verdict" data-verdict="wait">
+          <h1 class="lv-verdict-text">들어왔습니다</h1>
+          <p class="lv-verdict-sub">선생님이 시작할 때까지 기다려 봅시다.</p>
+        </div>
+        <div class="lv-actions"><button type="button" class="lv-btn" data-act="rename">별명 바꾸기</button></div>
+      </div>
+    </section>
+
+    <section data-screen-name="ask" hidden>
+      <div class="lv-stack">
+        <p class="lv-progress" data-el="ask-progress"></p>
+        <h1 class="lv-question" data-el="ask-text"></h1>
+        <ol class="lv-answers" data-el="answers"></ol>
+        <p class="lv-alert" data-el="alert-ask" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <section data-screen-name="sent" hidden>
+      <div class="lv-stack">
+        <div class="lv-verdict" data-verdict="wait">
+          <h1 class="lv-verdict-text" data-el="sent-title">답을 냈습니다</h1>
+          <p class="lv-verdict-sub" data-el="sent-mine"></p>
+          <p class="lv-verdict-sub" data-el="sent-next"></p>
+        </div>
+      </div>
+    </section>
+
+    <section data-screen-name="result" hidden>
+      <div class="lv-stack">
+        <p class="lv-progress" data-el="result-progress"></p>
+        <div class="lv-verdict" data-el="verdict">
+          <p class="lv-verdict-mark" data-el="verdict-mark" aria-hidden="true"></p>
+          <h1 class="lv-verdict-text" data-el="verdict-text"></h1>
+          <p class="lv-verdict-sub" data-el="verdict-mine"></p>
+          <p class="lv-verdict-sub" data-el="verdict-answer"></p>
+        </div>
+        <p class="lv-note">선생님이 다음으로 넘길 때까지 기다려 봅시다.</p>
+      </div>
+    </section>
+
+    <section data-screen-name="tally" hidden>
+      <div class="lv-stack">
+        <h1 class="lv-question" data-el="tally-text"></h1>
+        <ol class="lv-bars" data-el="tally-bars"></ol>
+        <p class="lv-note" data-el="tally-total"></p>
+      </div>
+    </section>
+
+    <section data-screen-name="board" hidden>
+      <div class="lv-stack">
+        <h1 class="lv-question" data-el="board-text"></h1>
+        <form class="lv-stack" data-form="post" data-el="post-form" novalidate>
+          <label class="lv-field"><span class="lv-label">내 의견 <small>({LIMIT.post}자까지)</small></span>
+            <textarea class="lv-input" data-el="post-input" name="text" rows="3" maxlength={LIMIT.post}></textarea>
+          </label>
+          <p class="lv-counter" data-el="post-counter" aria-hidden="true">0 / {LIMIT.post}</p>
+          <p class="lv-alert" data-el="alert-post" role="alert" hidden></p>
+          <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">의견 내기</button></div>
+        </form>
+        <p class="lv-banner" data-el="post-closed" hidden></p>
+        <h2 class="lv-result-title" data-el="mine-title" hidden></h2>
+        <ul class="lv-mine" data-el="mine"></ul>
+      </div>
+    </section>
+
+    <section data-screen-name="end" hidden>
+      <div class="lv-stack">
+        <div class="lv-verdict" data-verdict="wait">
+          <h1 class="lv-verdict-text">끝났습니다</h1>
+          <p class="lv-verdict-sub">함께해 줘서 고맙습니다. 이 화면은 닫아도 됩니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-screen-name="closed" hidden>
+      <div class="lv-stack">
+        <h1 class="lv-title">방이 닫혔습니다</h1>
+        <p class="lv-lead">선생님이 방을 닫았습니다. 이 화면은 닫아도 됩니다.</p>
+        <div class="lv-actions"><button type="button" class="lv-btn" data-act="other">다른 코드로 들어가기</button></div>
+      </div>
+    </section>
+
+    <section data-screen-name="error" hidden>
+      <div class="lv-stack">
+        <h1 class="lv-title">이어지지 않았습니다</h1>
+        <p class="lv-lead">인터넷 연결을 확인하고 다시 해 봅시다. 계속 안 되면 선생님께 알려 주세요.</p>
+        <div class="lv-actions"><button type="button" class="lv-btn lv-btn-primary" data-act="retry">다시 해 보기</button></div>
+      </div>
+    </section>
+  </live-join>
+
+  <script>
+    import '#src/components/live/join.ts';
+  </script>
+</LiveShell>
