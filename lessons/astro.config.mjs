@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRINT_FONTS, PRINT_FONT_DIR } from './src/components/print/fonts.ts';
+import { siteUrl } from './lib/origin.ts';
 
 // SITE_URL    : 배포 주소 (예: https://nalssam.github.io). QR 과 PPTX 에 박히는 주소가 여기에서 나온다. 하위 경로는 넣지 않는다.
+// (Vercel 의 미리 보기 배포는 SITE_URL 이 없으면 그 배포의 주소를 쓴다: lib/origin.ts)
 // SITE_BASE   : 하위 경로에 놓일 때 (예: /korean-elementary)
 // SHOW_DRAFTS : 1 이면 초안도 싣는 미리 보기 빌드. 배포 워크플로는 쓰지 않는다.
 
@@ -77,7 +79,7 @@ const printFonts = {
 };
 
 // 빈 글(값을 넣지 않은 CI 변수)은 주지 않은 것으로 본다. lib/content.ts 의 absoluteUrl() 과 같은 규칙이다.
-const site = process.env.SITE_URL || 'http://localhost:4321';
+const site = siteUrl() || 'http://localhost:4321';
 // Astro 는 주소 꼴이 아니면 "Invalid URL" 한 줄만 남기고 멈춘다. 무엇을 고칠지 알려 준다. (하위 경로가 든 SITE_URL 은 absoluteUrl() 이 막는다.)
 if (!URL.canParse(site)) throw new Error(`SITE_URL 이 웹 주소가 아닙니다 (지금: ${site}). https:// 로 시작하는 배포 주소를 줍니다 (예: SITE_URL=https://nalssam.github.io)`);
 
