@@ -258,7 +258,10 @@ test('사이트 주소: SITE_URL 이 먼저이고, Vercel 미리 보기 배포�
 test('vercel.json: 빌드 명령, 끝 슬래시, 캐시와 보안 머리글', () => {
   const v = JSON.parse(fs.readFileSync(path.join(c.ROOT, 'vercel.json'), 'utf8'));
   assert.equal(v.framework, 'astro');
-  assert.equal(v.buildCommand, 'npm run build');
+  // 준비는 스크립트 하나에 있다 (Chromium 이 기대는 시스템 라이브러리까지). 빌드는 명세 검사를 먼저 돌린다 (R65)
+  assert.equal(v.installCommand, 'bash scripts/vercel-install.sh');
+  assert.ok(fs.existsSync(path.join(c.ROOT, 'scripts', 'vercel-install.sh')));
+  assert.equal(v.buildCommand, 'npm run check && npm run build');
   assert.equal(v.outputDirectory, 'dist');
   assert.equal(v.trailingSlash, true);
   assert.ok(!('cleanUrls' in v));

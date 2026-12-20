@@ -34,7 +34,9 @@
 | 슬라이드 | `src/components/slides/`, 수업 화면 페이지, `generators/pptx/`, `tests/slides/` |
 | 활동 | `src/components/play/`, 확인 퀴즈·웹 활동 페이지, `tests/play/` |
 | 페이퍼크래프트 | `generators/papercraft/`, 페이퍼크래프트 페이지, `tests/papercraft/` |
-| 저장소 | `checks/`, `scripts/build.mjs`, `scripts/sign.mjs`, `scripts/factsheet.mjs`, `scripts/new.mjs`, `scripts/migrate/`, 미리보기 그림(`scripts/thumbs.mjs`. `scripts/render-pdf.mjs` 가 부르는 미리보기 단계. 10절), git 뿌리의 `.github/`(0절), `.githooks/`, 기여 문서(17절), `tests/repo/` |
+| 함께하기 | `src/pages/live/`, `src/components/live/`, `lib/live/`, `backend/firebase/`(데이터베이스 규칙), `tests/live/`, `docs/LIVE.md` (R62) |
+| 검색 | `lib/seo.ts`, `lib/origin.ts`, `src/components/site/seo/`, `robots.txt`·`sitemap.xml`·`llms.txt`·`llms-full.txt` 를 만드는 파일, `public/`(사이트 표시 그림과 공유 그림), `scripts/brand-images.mjs`, `vercel.json`, `tests/site/seo.test.ts`, `docs/SEO.md` (R64) |
+| 저장소 | `checks/`, `scripts/build.mjs`, `scripts/sign.mjs`, `scripts/factsheet.mjs`, `scripts/new.mjs`, `scripts/vercel-install.sh`(Vercel 빌드 기계의 준비. R65), `scripts/migrate/`, 미리보기 그림(`scripts/thumbs.mjs`. `scripts/render-pdf.mjs` 가 부르는 미리보기 단계. 10절), git 뿌리의 `.github/`(0절), `.githooks/`, 기여 문서(17절), `tests/repo/` |
 
 **함께 쓰는 컴포넌트**는 `src/components/` 바로 아래(`Media.astro`, `Qr.astro`)와 `src/components/site/ui/`(머리말·민트 띠·상태 표·자료 그림·자료 카드. 6절)에 둡니다. 어느 담당의 페이지든 가져다 쓰고, 고칠 것이 있으면 계약 담당에게 알립니다. 부품의 CSS 는 무게가 0 인 `:where()` 로 적혀 있어 부르는 페이지가 class 하나로 여백과 격자를 정합니다.
 
@@ -50,7 +52,7 @@
 
 | 주소 | 내용 | 파일 | 담당 |
 |---|---|---|---|
-| `/` | 첫 화면: 머리글과 찾기, 학년·학기 타일 8개, 자료 유형, 최근 올라온 자료, 제작 현황 요약, 이렇게 만듭니다 (R43. 6절) | `index.astro` | 사이트 |
+| `/` | 첫 화면: 머리글과 찾기, 학년·학기 타일 8개, 자료 종류(와 앞으로 만들 자료), 함께하기, 최근 올라온 자료, 제작 현황 요약, 이렇게 만듭니다 (R43·R61. 6절) | `index.astro` | 사이트 |
 | `/<학기>/` | 교과서 목차: 단원과 차시표, 넓은 화면의 왼쪽 목차 (R44) | `[semester]/index.astro` | 사이트 |
 | `/<학기>/<단원>/` | 단원: 실리는 묶음의 카드와 아직인 묶음의 줄, 앞뒤 단원 (R45) | `[semester]/[unit]/index.astro` | 사이트 |
 | `/<id>/` | 차시 자료실: 자료 카드, 교사용 안내, 앞뒤 차시 (R46. 6절) | `[semester]/[unit]/[bundle]/index.astro` | 사이트 |
@@ -61,12 +63,18 @@
 | `/<id>/papercraft/` | 페이퍼크래프트 인쇄 페이지 | `…/[bundle]/papercraft.astro` | 페이퍼크래프트 |
 | `/<id>/quiz/` | 확인 퀴즈 (학생용, QR 로 연다) | `…/[bundle]/quiz.astro` | 활동 |
 | `/<id>/play/` | 웹 활동 (학생용) | `…/[bundle]/play.astro` | 활동 |
-| `/types/` | 자료 유형별: 실리는 자료 전부를 `KIND_ORDER` 차례로 묶어 (`#<kind>`). 종류 거르기와 학기 고르기 (R48) | `types.astro` | 사이트 |
+| `/types/` | 자료 유형별(화면의 이름은 '자료 종류'. R61): 실리는 자료 전부를 `KIND_ORDER` 차례로 묶어 (`#<kind>`). 종류 거르기와 학기 고르기 (R48) | `types.astro` | 사이트 |
 | `/updates/` | 업데이트 소식: `visibleUpdates()`, 날짜가 늦은 것부터 (R49) | `updates.astro` | 사이트 |
 | `/status/` | 제작 현황: 학기·단원마다 차시 수, 공개, 초안(미리 보기 빌드만), 준비 중 (R50) | `status.astro` | 사이트 |
 | `/my/` | 내 자료함: 이 브라우저에 담은 자료 (R51. 검색 색인에 넣지 않는다) | `my.astro` | 사이트 |
 | `/about/`, `/licence/`, `/report/` | 소개, 이용 조건, 오류 제보 | `about.astro` 등 | 사이트 |
 | `/404` | 없는 주소를 열었을 때의 사이트 화면. 첫 화면과 오류 제보로 가는 링크 | `404.astro` | 사이트 |
+| `/live/` | 함께하기 안내: 실시간 퀴즈·바로 투표·의견 모으기를 여는 단추와 코드로 들어가는 길 (R62) | `live/index.astro` | 함께하기 |
+| `/live/host/` | 교사 화면: 방을 열고 QR 과 코드를 띄우고 결과를 본다. `?mode=<quiz·poll·board>` (검색에 내놓지 않는다) | `live/host.astro` | 함께하기 |
+| `/live/join/` | 학생 화면: 코드로 들어와 답한다. `?code=<코드>` (검색에 내놓지 않는다) | `live/join.astro` | 함께하기 |
+| `/robots.txt`, `/sitemap.xml` | 로봇에게 알리는 길과 검색에 내놓는 페이지의 목록 (R64) | `robots.txt.ts`, `sitemap.xml.ts` | 검색 |
+| `/llms.txt`, `/llms-full.txt` | AI 가 읽는 사이트 안내와, 공개한 차시를 덧붙인 긴 안내 (R64) | `llms.txt.ts`, `llms-full.txt.ts` | 검색 |
+| `/favicon.svg` 등 | 사이트 표시 그림과 공유 그림(`og-default.png`). `public/` 에 둔 것이 그대로 실린다 | `public/` | 검색 |
 | `/published.json` | 공개된 묶음 id 의 JSON 배열 (아래) | `published.json.ts` | 사이트 |
 | `/media/<id>/<파일>` | 묶음의 그림·사진 | 빌드 2단계에서 `scripts/sync-media.mjs` 가 dist 로 복사 (10절) | 사이트 |
 | `/files/<id>/<이름>` | 만들어진 파일 | 빌드가 만든다 (10절) | 인쇄물·슬라이드 |
@@ -81,6 +89,8 @@
 - 선택 자료 가운데 페이지가 따로 있는 것은 papercraft·coloring·cards·web_activity 넷입니다. 만들기 세트(making_kit)는 사이트 담당이 차시 안내 페이지 안에 재료·순서·안전 안내를 그립니다. 방탈출(escape)과 3D(virtual3d)는 아직 생성기가 없어 명세에서 skip·planned 만 받습니다.
 - 공개한 주소는 바꾸지 않습니다 (종이에 QR 로 박혀 있습니다). 묶음을 다시 나누면 옛 주소에 새 주소로 넘기는 페이지를 남깁니다. 배포 경로(`SITE_BASE`)도 날쌤이 한 번 정한 뒤에는 바꾸지 않습니다.
 - `/report/` 에는 양식을 넣지 않습니다. `SITE.reportUrl`(날쌤이 정하는 제보 양식 주소. 비어 있으면 빼고)과 깃허브 이슈로 가는 링크만 두고, 링크에는 차시 id 만 붙입니다. 저작권 신고 양식으로 가는 링크는 양식의 `url` 칸(문제가 된 자료의 주소)에 그 차시 안내 페이지의 온전한 주소(`absoluteUrl(lessonRoute(id))`)도 채웁니다.
+- 함께하기의 주소는 `LIVE_ROUTE`(`home`·`host`·`join`)로 만듭니다. 방을 여는 링크는 `href(LIVE_ROUTE.host) + '?mode=' + mode` 이고, `mode` 는 `LIVE_TOOLS` 의 것입니다. 학생이 받는 QR 의 주소는 `absoluteUrl(LIVE_ROUTE.join)` 에 `?code=` 를 붙인 것입니다.
+- `/robots.txt`·`/sitemap.xml`·`/llms.txt`·`/llms-full.txt` 는 공개한 차시만 담습니다. 미리 보기 빌드의 `robots.txt` 는 모두 막고 `sitemap.xml` 은 비어 있습니다. 사이트의 주소는 `lib/origin.ts` 의 `siteUrl()` 이 줍니다 (`SITE_URL` 이 먼저이고, Vercel 의 미리 보기 배포에서는 그 배포의 주소).
 - `/licence/` 는 코드의 이용 조건으로 기본 가지(main)의 `lessons/LICENSE` 를 겁니다.
 - `/published.json` 은 공개된 묶음 id 를 차시표 순서로 늘어놓은 JSON 배열입니다. 감싸는 칸이 없습니다: `["5-2/1/01","5-2/1/02-03"]`. `visibleLessons().filter(isPublic).map((l) => l.id)` 를 `JSON.stringify` 한 것이고, 미리 보기 빌드에서도 공개된 묶음만 나옵니다. 사이트 담당이 만들고 배포 워크플로(저장소)가 읽습니다 (12절). 본보기는 `tests/contract/fixtures/site` 에 있습니다.
 
@@ -149,7 +159,11 @@ import { href } from '#src/lib/url.ts';
 | `OPEN_LABEL` | 자료 카드의 여는 단추: 띄우기(수업 화면), 인쇄 페이지(인쇄물), 열기(그 밖) (R47) |
 | `ACTIVITY_LABEL` | 웹 활동 네 가지의 이름 (분류하기, 짝 맞추기, 차례 맞추기, 그림에 이름표 놓기) |
 | `LESSON_STATE_LABEL`, `UPDATE_LABEL` | 상태 표의 말: 공개·초안·준비 중, 새 자료·고침·알림 |
-| `NAV`, `NAV_TOOLS`, `FOOT_LINKS` | 머리의 길잡이(차례·이름·주소), 찾기와 내 자료함 단추, 바닥글의 링크 (R42, R54). 주소는 base 없는 경로라 `href()` 를 씌웁니다 |
+| `NAV`, `NAV_TOOLS`, `FOOT_LINKS` | 머리의 길잡이 셋(교과서 자료 · 자료 종류 · 함께하기), 찾기와 내 자료함 단추, 바닥글의 링크 여섯 (R61). 주소는 base 없는 경로라 `href()` 를 씌웁니다 |
+| `GRADE_TONE`, `gradeTone(semesterId)` | 학년의 색: 3학년 `yellow`, 4학년 `green`, 5학년 `blue`, 6학년 `purple`. `gradeTone('5-2')` 는 `'blue'`. 값은 `tokens.css` 의 `--box-<이름>` 을 가리킵니다 (R60) |
+| `GROUP_TONE` | 자료 갈래의 색: 수업 `blue`, 인쇄 `orange`, 학생 활동 `green` (R60) |
+| `LIVE_TOOLS`, `LIVE_ROUTE` | 함께하기의 세 가지(`mode`: `quiz`·`poll`·`board`, 이름, 한 줄 설명, 색)와 그 주소 (R62) |
+| `ROADMAP_KINDS` | 앞으로 만들 자료 여섯(평가지, 교사별 평가지, 수행평가지, 단원평가지, 메타버스 게임, 디지털 도구)의 이름과 한 줄 설명. 화면에만 쓰고 명세의 자료 종류가 아닙니다 (R63) |
 
 `catalog()` 의 한 줄(`CatalogItem`)은 아래 꼴입니다. 자료를 그리는 쪽은 명세를 다시 읽지 않고 이 값만 씁니다.
 
@@ -214,7 +228,7 @@ import { href } from '#src/lib/url.ts';
 
 ### 미리 들어 있는 파일 (계약 파일)
 
-- `src/layouts/Base.astro` — 모든 페이지의 `<html>`. props 는 `title`, `description?`, `kind: 'site' | 'print' | 'stage' | 'student'`, `lesson?`. tokens.css 와 Pretendard 를 여기에서만 싣습니다. `<body data-kind data-draft>` 안에 `<slot />` 을 두고, `<head>` 에 넣을 것은 `<slot name="head" />` 로 받습니다. kind 가 site·student 이면 맨 아래에 `<p class="site-notice">` 로 `footerNotice(lesson)` 을 찍습니다 (차시가 없는 페이지는 공개 빌드에서 `SITE.siteNotice`, 미리 보기에서 `SITE.previewNotice` 가 찍힙니다. 12절). print 는 바닥글(`sheetFooter`)이 그 일을 하고, stage 는 모든 장의 바닥글 줄(`stageFooter(lesson)`. 8절)이 그 일을 합니다. site 페이지에서 이 줄은 바닥글(R54)의 맨 아래 작은 줄입니다. site 가 아닌 페이지는 `noindex` 이고, 미리 보기 빌드의 모든 페이지와 초안의 페이지(`data-draft`)는 어느 빌드에서든 `noindex,nofollow` 입니다. 차시에 딸린 페이지는 `lesson` 을 꼭 넘깁니다.
+- `src/layouts/Base.astro` — 모든 페이지의 `<html>`. props 는 `title`, `description?`, `kind: 'site' | 'print' | 'stage' | 'student' | 'live'`, `lesson?`, `noindex?`(검색에 내놓지 않을 site 페이지. `/my/` 가 씁니다). tokens.css 와 Pretendard 를 여기에서만 싣습니다. `<body data-kind data-draft>` 안에 `<slot />` 을 두고, `<head>` 에 넣을 것은 `<slot name="head" />` 로 받습니다. kind 가 site·student 이면 맨 아래에 `<p class="site-notice">` 로 `footerNotice(lesson)` 을 찍습니다 (차시가 없는 페이지는 공개 빌드에서 `SITE.siteNotice`, 미리 보기에서 `SITE.previewNotice` 가 찍힙니다. 12절). print 는 바닥글(`sheetFooter`)이 그 일을 하고, stage 는 모든 장의 바닥글 줄(`stageFooter(lesson)`. 8절)이 그 일을 합니다. site 페이지에서 이 줄은 바닥글(R54)의 맨 아래 작은 줄입니다. site 가 아닌 페이지는 `noindex` 이고, 미리 보기 빌드의 모든 페이지와 초안의 페이지(`data-draft`)는 어느 빌드에서든 `noindex,nofollow` 입니다. 차시에 딸린 페이지는 `lesson` 을 꼭 넘깁니다.
 - `src/components/Media.astro` — 그림 한 장. props 는 `lesson`, `id`(가리키는 값), `caption?: boolean`, `credit?: boolean`, `frame?: boolean`, `class?`. `<figure class="media">` 안에 `alt` 가 달린 `<img>` 와 `.media-caption`, `.media-credit`(`creditShort()`)을 찍습니다. 그림을 넣는 모든 페이지가 이것만 씁니다. 수업 화면의 `picture` 장은 `caption={false}` 로 부르고 장의 `caption` 을 찍습니다.
   - 사진(`kind: photo`)에는 가는 테두리를 두릅니다: 화면 1px `--line`, 종이 1px(0.75pt) `--rule`. 하늘이 옅은 사진이 바탕에 녹아 그림의 끝이 보이지 않아서입니다. 종이의 선은 쓰는 줄과 같은 `--rule` 이고 표의 선(`--ink-dim`, 0.4mm)보다 옅고 가늡니다. 100dpi 로 그려도 네 변이 보여야 합니다 (`--line` 은 종이에서 거의 보이지 않고, `--rule-soft` 는 하늘이 흰 사진에서 사진 위에 빈 띠가 있는 것처럼 읽혔습니다). 테두리는 `<img>` 상자가 아니라 그려진 그림의 둘레를 따라갑니다. contain 으로 줄여 상자 옆에 빈 띠가 남아도 띠를 두르지 않습니다. 화면은 번짐 없는 `drop-shadow` 이고, 종이는 `Base.astro` 의 스크립트가 `<img>` 상자를 그려진 그림의 크기로 줄이고 남는 자리를 바깥 여백으로 돌린 뒤(`data-framed`) 그 바깥에 `outline` 을 긋습니다. 그림 아래에 깐 사각형이나 `border` 는 100dpi 에서 사진에 덮여 사라지고, 인쇄에서 `filter` 를 쓰면 사진이 다시 찍혀 PDF 가 커집니다. Chromium 은 1px 보다 가는 outline 을 1px 로 그리므로 굵기는 1px 로 적습니다. 그림을 놓는 쪽은 따로 할 일이 없습니다. 그림 상자의 크기를 스크립트로 바꾸는 쪽은 바꾼 뒤에 `media-layout` 이벤트를 보내 테두리를 다시 재게 합니다. 도해·지도·그림(drawing)에는 두르지 않습니다.
   - `frame={false}` 는 그림이 이미 테두리 있는 상자 안에 있는 자리에만 줍니다: 웹 활동의 카드, 작은 미리보기.
@@ -230,21 +244,22 @@ import { href } from '#src/lib/url.ts';
 | print | worksheet·cards·coloring·papercraft | `src/components/print/PrintLayout.astro` (인쇄물) |
 | stage | slides | `src/components/slides/Stage.astro` (슬라이드) |
 | student | quiz·play | `src/components/play/StudentLayout.astro` (활동) |
+| live | 함께하기의 교사 화면(`/live/host/`)과 학생 화면(`/live/join/`). 안내(`/live/`)는 site 다 | `src/components/live/` (함께하기) |
 
 - 틀은 모두 Base.astro 를 감쌉니다.
 - 검색 색인에는 site 페이지의 `<main data-pagefind-body>` 만 들어갑니다. 인쇄·수업 화면·학생 페이지에는 `data-pagefind-body` 를 붙이지 않습니다.
-- 검색 상자(낱말 찾기)는 첫 화면의 머리글 안에 쪽수·차시로 찾기와 한 덩어리로 둡니다 (R43. 그 덩어리의 id 는 `find` 이고, 머리의 찾기 단추(`NAV_TOOLS.search`)가 다른 페이지에서는 `/#find` 로 가고 첫 화면에서는 그 칸으로 초점을 옮깁니다). 첫 화면의 차례는 R43 이 정합니다: 머리글과 찾기, 학년·학기 타일, 자료 유형 타일, 최근 올라온 자료, 제작 현황 요약, 이렇게 만듭니다. 색인(`/pagefind/pagefind.js`)은 빌드 6단계에서야 생기므로 가져오기 문으로 묶지 않고, 브라우저에서 `import(/* @vite-ignore */ href('/pagefind/pagefind.js'))` 로 불러옵니다. 불러오지 못하면(`astro dev`, 6단계를 돌리기 전의 dist) 상자를 숨긴 채 둡니다. 검색은 사이트 밖으로 아무것도 보내지 않습니다.
+- 검색 상자(낱말 찾기)는 첫 화면의 머리글 안에 쪽수·차시로 찾기와 한 덩어리로 둡니다 (R43. 그 덩어리의 id 는 `find` 이고, 머리의 찾기 단추(`NAV_TOOLS.search`)가 다른 페이지에서는 `/#find` 로 가고 첫 화면에서는 그 칸으로 초점을 옮깁니다). 첫 화면의 차례는 R43·R61 이 정합니다: 머리글과 찾기, 학년·학기 타일, 자료 종류 타일(그 아래에 앞으로 만들 자료 `ROADMAP_KINDS`), 함께하기(`LIVE_TOOLS` 의 색 상자 셋과 코드로 들어가는 링크), 최근 올라온 자료, 제작 현황 요약, 이렇게 만듭니다. 색인(`/pagefind/pagefind.js`)은 빌드 6단계에서야 생기므로 가져오기 문으로 묶지 않고, 브라우저에서 `import(/* @vite-ignore */ href('/pagefind/pagefind.js'))` 로 불러옵니다. 불러오지 못하면(`astro dev`, 6단계를 돌리기 전의 dist) 상자를 숨긴 채 둡니다. 검색은 사이트 밖으로 아무것도 보내지 않습니다.
 - 그림은 자르지 않습니다 (`object-fit: contain`). CC BY-SA 그림은 고치지 않고 그대로 씁니다 (5절). 잘라야 하는 그림(CC BY-SA 가 아닌 것)은 내용 담당이 자른 파일을 따로 올리고 `change: cropped` 로 적습니다. PPTX 에 넣는 그림도 같습니다 (8절).
 - 그림 옆에는 `creditShort()` 를 찍습니다 (그림을 쓰는 자리마다 만든 이와 이용 조건이 찍힙니다). 제목과 주소가 든 `creditFull()` 은 차시 안내 페이지의 '출처'에 넣고, 이용 조건의 이름에는 `licenceUrl` 로 그 조건의 안내 페이지(CC 는 deed)를 겁니다. PPTX 마지막 장은 제목을 뺀 `creditList()` 를 씁니다 (8절). 출처 표시를 손으로 쓰지 않습니다.
 - 남의 그림은 그 그림의 이용 조건을 따르고 CC BY-NC-SA 에 들지 않습니다. `/licence/` 와 `LICENSE-CONTENT.md` 가 그렇게 밝힙니다 (`SITE.licenceNote`).
 - '출처'에 올릴 그림은 `shownMedia(lesson)` 에서 얻습니다. 이 묶음의 화면·인쇄물에 실리는 그림 전부이고, 앞 묶음에서 빌려 온 그림과 단원 덱에 모은 카드의 그림도 들어 있습니다. `lesson.media` 를 그대로 늘어놓지 않습니다 (단원 정리 묶음은 `lesson.media` 가 비어 있습니다). PPTX 마지막 장은 `shownMedia(lesson, 'slides')`(수업 화면에 실리는 그림만)를 씁니다.
 - 명세의 글은 글자로만 넣습니다. `set:html`·`innerHTML` 로 넣지 않고, 글 안의 HTML·마크다운을 풀지 않습니다. SVG 는 `<img>` 로만 싣고 본문에 끼워 넣지 않습니다. 예외는 전개도 모듈이 만든 SVG 하나입니다. 그 SVG 에 들어가는 명세의 글은 모듈이 `xmlText()` 로 감쌉니다 (7절).
 
-### 사이트의 머리와 바닥글 (사이트, R42·R54)
+### 사이트의 머리와 바닥글 (사이트, R42·R54·R61)
 
-- 머리: 왼쪽에 표시 그림과 두 줄 이름표(`SITE.nameLead` 위에 `SITE.shortName`), 길잡이 `NAV`(교과서 자료는 학기 여덟 개를 펼치는 메뉴. 차시표가 없는 학기는 링크 없이 '차시표 준비 중'), 오른쪽에 `NAV_TOOLS` 의 찾기와 내 자료함(담은 수 `<span data-collect-count>`). 지금 페이지의 길잡이에 `aria-current="page"` 를 붙입니다 (`NavKey`).
-- 760px 아래: 이름표와 찾기·메뉴 두 단추만. 메뉴는 `<details>` 로 폭 전체의 판을 열고 같은 링크를 늘어놓습니다. 스크립트가 있으면 Esc 로 닫고 초점을 메뉴 단추(`<summary>`)로 돌려줍니다. 누르는 자리는 44px 이상입니다.
-- 바닥글: 첫 줄 `FOOT_LINKS`(소개 · 이용 조건 · 오류 제보 · 깃허브 저장소. 차시 자료실에서는 오류 제보에 `?id=<id>` 를 붙입니다), 둘째 줄 이용 조건 안내(`SITE.licence.name` 과 `SITE.licenceNote`. 14절), 셋째 줄 "만든 이 {SITE.author} · {SITE.name}", 맨 아래 작게 `footerNotice()`(Base.astro 의 `.site-notice`).
+- 머리: 왼쪽에 표시 그림과 두 줄 이름표(`SITE.nameLead` 위에 `SITE.shortName`), 길잡이 `NAV` 셋(교과서 자료 · 자료 종류 · 함께하기. 교과서 자료는 학기 여덟 개를 펼치는 메뉴이고 학기마다 학년의 색 띠를 답니다. 차시표가 없는 학기는 링크 없이 '차시표 준비 중'. 함께하기는 노란 알약 단추), 오른쪽에 `NAV_TOOLS` 의 찾기와 내 자료함(담은 수 `<span data-collect-count>`). 지금 페이지의 길잡이에 `aria-current="page"` 를 붙입니다 (`NavKey`).
+- 760px 아래: 이름표와 찾기·메뉴 두 단추만. 메뉴는 `<details>` 로 폭 전체의 판을 열고 같은 링크를 늘어놓습니다. 스크립트가 있으면 Esc 로 닫고 초점을 메뉴 단추(`<summary>`)로 돌려줍니다. 누르는 자리는 56px(`--tap`) 이상입니다.
+- 바닥글: 첫 줄 `FOOT_LINKS`(소개 · 업데이트 · 제작 현황 · 이용 조건 · 오류 제보 · 깃허브 저장소. 차시 자료실에서는 오류 제보에 `?id=<id>` 를 붙입니다), 둘째 줄 이용 조건 안내(`SITE.licence.name` 과 `SITE.licenceNote`. 14절), 셋째 줄 "만든 이 {SITE.author} · {SITE.name}", 맨 아래 작게 `footerNotice()`(Base.astro 의 `.site-notice`).
 - 모든 site 페이지가 `collect.ts` 의 `init()` 을 불러 머리의 담은 수를 맞춥니다 (아래 '함께 쓰는 화면 부품').
 
 ### 함께 쓰는 화면 부품 (계약, `src/components/site/ui/`)
@@ -483,11 +498,12 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
   - 캐시는 PDF 와 같습니다: 그 페이지의 HTML 과 부르는 파일들의 sha256 이 같으면 `.cache/files/<id>/thumbs/<kind>.jpg` 를 복사만 합니다. `--kind` 로 한 종류만 찍을 때는 그 종류의 미리보기만 다시 찍습니다. `--kind` 는 PDF 가 없는 자료(`slides`, `quiz`, `web_activity`)도 받고, 그때는 미리보기만 찍습니다.
   - `astro dev` 와 1단계만 돌린 dist 에는 미리보기 그림이 없습니다. 자료 카드는 그때 자료 그림(TypeIcon)을 보여 줍니다.
 - **새 묶음 (R56).** `npm run new -- <id>` 는 `docs/template/lesson.yaml` 을 `content/<id>/lesson.yaml` 로 복사하고(본보기가 가리키는 `media/` 도 함께) `id` 를 그 묶음 id 로, `status` 를 `draft` 로 적습니다. 맨 위에 차시표의 값(학기, 단원 번호와 단원명, 차시 번호, 교과서 쪽수)을 주석 한 줄로 적습니다. 차시 번호와 쪽수는 차시표에만 있는 값이라 명세의 칸으로 적지 않습니다 (1절). 그 밖의 내용은 본보기 그대로이고 아무것도 지어내지 않습니다. 차시표에 없는 id, 이미 명세가 있는 묶음, `CONTENT_DIR` 밖으로 나가는 id 이면 아무것도 쓰지 않고 0 이 아닌 값으로 끝납니다. 마치면 할 일을 찍습니다: 명세 채우기, `npm run check`, `npm run factsheet -- <id>` 로 사실 대조, 검수 기록 넷(fact, originality, voice, print), 사실마다 두 확인자, `content/updates.yaml` 에 소식 한 줄(공개할 때 그 소식의 `date` 를 공개한 날로 고친다), 날쌤 승인. `CONTENT_DIR` 을 따릅니다 (시험은 `.cache/tests/` 의 복사본에 만듭니다).
+- **Vercel 로 발행 (R65).** Vercel 프로젝트의 뿌리는 `lessons/` 이고 설정은 `vercel.json` 입니다: 준비는 `bash scripts/vercel-install.sh`(`npm ci`, 파이썬 가상 환경 `.venv` 와 PPTX 생성기의 패키지, Chromium 과 그것이 기대는 시스템 라이브러리), 빌드는 `npm run check && npm run build`(명세에 고칠 것이 있으면 발행하지 않습니다), 내놓는 폴더는 `dist`. 프로젝트의 환경 변수는 운영에 `SITE_URL`, 운영과 미리 보기에 `PYTHON=.venv/bin/python`, 미리 보기에 `SHOW_DRAFTS=1` 입니다. 미리 보기 배포는 초안을 싣고 검색에 내놓지 않으며 주소는 그 배포의 것(`siteUrl()`)입니다. 운영 배포만 방문 수를 셉니다 (`VERCEL_ENV=production`). 베끼기 검사 기록까지 보는 `npm run check -- --push` 는 기본 가지의 CI 가 맡습니다 (13절). 함께하기의 뒤(Firebase)를 켜려면 `PUBLIC_FIREBASE_*` 다섯 값을 프로젝트의 환경 변수로 줍니다 (`docs/LIVE.md`).
 - 스크립트는 모두 저장소 뿌리에서 `node <경로>` 로 따로 돌릴 수 있고, 실패하면 0 이 아닌 값으로 끝납니다.
 - 환경 변수: `SITE_URL`(배포 주소. 하위 경로 없이 `https://nalssam.github.io` 처럼), `SITE_BASE`(하위 경로), `SHOW_DRAFTS=1`(초안도 싣는 미리 보기), `CHROMIUM_PATH`, `PYTHON`, `CONTENT_DIR`(시험용 명세 폴더), `DIST_DIR`(빌드한 사이트의 자리. 아래). 빈 값으로 준 `SITE_URL`·`SITE_BASE`·`DIST_DIR` 은 주지 않은 것으로 봅니다.
 - **dist 의 자리.** 2~5단계의 스크립트(`sync-media`, `render-pdf`, `generators/pptx/build.mjs`, `checks/outputs.mjs`)는 dist 의 자리를 `distDir()`(`#lib/content.ts`)로만 얻습니다. 기본은 `dist/` 이고, `--out <폴더>` 인자나 환경 변수 `DIST_DIR` 로 바꿉니다 (둘 다 있으면 인자. 저장소 뿌리 기준). 네 스크립트가 같은 인자를 같은 뜻으로 받습니다. `scripts/build.mjs` 도 `--out` 을 받아 1단계(`astro build --outDir`)와 6단계(`pagefind --site`)까지 같은 폴더로 넘깁니다. 이 문서의 `dist/` 는 모두 이 폴더입니다.
 - **캐시의 자리.** `.cache/files/`, `.cache/lessons.json`, `.cache/media/` 의 `.cache/` 는 `cacheDir()` 로 얻습니다. 기본은 `.cache/` 이고, dist 가 아닌 폴더를 가리킨 실행에서는 그 옆의 `<폴더>.cache/` 입니다. 시험용 명세의 묶음 id 는 실제 차시의 것과 같아서(`5-2/1/01`), 한 캐시를 같이 쓰면 시험이 찍은 PDF 가 실제 빌드에 복사되거나 같이 도는 시험이 서로의 `lessons.json` 을 덮어씁니다.
-- 그림은 1단계가 끝난 뒤에 dist 로 바로 복사합니다. `public/` 은 쓰지 않습니다. `sync-media.mjs` 는 `dist/media/` 를 비우고 다시 채우며, 폴더에 있어도 명세에 없는 파일은 복사하지 않습니다. 초안의 그림이 어딘가에 남아 다음 공개 빌드에 섞이는 일이 없고, 같이 도는 시험들이 한 폴더를 두고 다투지 않습니다. `astro dev` 에서는 `astro.config.mjs` 가 `/media/<id>/<파일>` 을 `content/<id>/media/` 에서 바로 내줍니다.
+- 차시의 그림은 1단계가 끝난 뒤에 dist 로 바로 복사합니다. 차시의 그림에 `public/` 은 쓰지 않습니다 (`public/` 에는 사이트 표시 그림과 공유 그림만 둡니다. R64). `sync-media.mjs` 는 `dist/media/` 를 비우고 다시 채우며, 폴더에 있어도 명세에 없는 파일은 복사하지 않습니다. 초안의 그림이 어딘가에 남아 다음 공개 빌드에 섞이는 일이 없고, 같이 도는 시험들이 한 폴더를 두고 다투지 않습니다. `astro dev` 에서는 `astro.config.mjs` 가 `/media/<id>/<파일>` 을 `content/<id>/media/` 에서 바로 내줍니다.
 - PDF 는 반드시 로컬 서버(`http://127.0.0.1:<포트>`)에서 엽니다. `file://` 로 열면 글꼴이 실리지 않습니다. 찍기 전에 `document.fonts.ready` 와 모든 `<img>` 의 `decode()` 를 기다리고, `page.pdf({ preferCSSPageSize: true, printBackground: true })` 로 찍습니다 (7절 조건 5). `SITE_BASE` 가 있어도 astro 는 `dist/5-2/…` 에 쓰므로 로컬 서버가 하위 경로를 떼고 dist 에 대응시킵니다.
 - 다시 만들지 않아도 되는 파일은 `.cache/files/` 에서 복사만 합니다. 입력은 손으로 적은 목록이 아니라 실제로 찍는 것에서 얻습니다 (목록은 빠뜨릴 수 있습니다. 단원 덱은 앞 묶음의 카드에, 바닥글은 `SITE_URL` 에 기댑니다).
   - `render-pdf.mjs` 는 인쇄 페이지마다 dist 의 그 HTML 파일, 그 HTML 이 부르는 사이트 안 파일(`_astro/` 의 CSS·글꼴·스크립트, `/media/…`), `scripts/render-pdf.mjs` 자신, `package-lock.json` 의 sha256 을 `.cache/files/<id>/<kind>.pdf.sha256` 에 적고, 같으면 `.cache/files/<id>/<kind>.pdf` 를 `dist/files/` 로 복사만 합니다.
@@ -589,14 +605,16 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
 
 - 기준값은 `src/styles/tokens.css` 에 있습니다. 색·글자 크기·간격을 새로 만들지 않고 변수로 씁니다.
 - 분위기 (날쌤의 nalssam-pptx 모양. R53): 따뜻한 미색 바탕(`--bg`), 남색 글씨(`--navy`), 청록 포인트(`--teal`), 산호 한 방울(`--coral`). 산호색은 주의를 끄는 자리에만 씁니다: 수업 화면에서는 "이제 여러분 차례"·"다시 해 봅시다", 사이트에서는 '새 자료' 표와 초안 표시 띠. 맞은 답에는 쓰지 않습니다 (맞은 답은 청록색. 8절). 한 화면에 여러 뜻으로 흩뿌리지 않습니다. 산호색 글자는 흰 바탕(`--card`)이나 `--bg` 위에만 얹습니다 (`--coral-soft` 위에서는 4.5:1 이 되지 않습니다).
+- 사이트 화면과 함께하기 화면은 글씨·단추·상자가 큽니다 (R59): 본문 20px(휴대폰 18px), 누르는 것 56px(`--tap`) 이상, 큰 단추 64px(`--btn`). `tokens.css` 가 `data-kind='site'` 와 `'live'` 에만 값을 덮어씁니다. 인쇄물·수업 화면·학생 활동의 값은 그대로입니다.
+- 길을 고르는 큰 타일과 페이지의 머리는 색 상자입니다 (R60): `--box-<색>` 바탕에 남색 글씨, 상자 위의 단추는 남색 바탕에 흰 글씨. 학년의 색은 `GRADE_TONE`, 자료 갈래의 색은 `GROUP_TONE`, 함께하기의 색은 `LIVE_TOOLS` 가 줍니다. 요소에 `data-tone="<색>"` 을 달고 CSS 가 그 값으로 바탕을 고릅니다. 색만으로 뜻을 알리지 않고 늘 글로도 적습니다. 흰 글씨는 `-deep` 색 위에만 얹습니다.
 - 카드는 흰 바탕에 1px `--line` 테두리의 납작한 상자(모서리 `--radius-sm`~`--radius`)이고 그림자가 없습니다. 제목은 Pretendard ExtraBold(`--fw-heading`, 800)입니다. 섹션 제목 위에는 청록 머리말(`Kicker`, `--fs-kicker`)을 둡니다. 머리말에 번호를 붙이는 것은 차례가 실제로 있는 자리(수업 흐름의 단계, 만드는 순서)뿐입니다. 한 줄 결론은 민트 띠(`Band`)로, 한 페이지에 하나까지 씁니다. 세는 숫자는 고른 폭 숫자(`font-variant-numeric: tabular-nums`)로 찍습니다. 여백을 넉넉히 둡니다. 그러데이션을 쓰지 않습니다.
 - 어느 출판사의 로고·색·상품 이름·닮은 배치도 쓰지 않습니다 (R58). 출판사를 말하는 것은 차시 번호와 쪽수가 따르는 교과서를 밝히는 '비상교육(설규주) 교과서' 이름표(`loadRegistry().textbook`)뿐입니다.
 - 글꼴은 Pretendard 이고 npm 패키지에서 직접 싣습니다 (Base.astro).
-- 외부 요청을 하지 않습니다. 추적 도구, 외부 글꼴, 외부 스크립트, 끼워 넣은 외부 페이지가 없습니다 (학교망에서 막힐 수 있습니다). 광고와 유료 상품 안내를 싣지 않습니다.
+- 외부 요청을 하지 않습니다. 외부 글꼴, 외부 스크립트, 끼워 넣은 외부 페이지가 없습니다 (학교망에서 막힐 수 있습니다). 광고와 유료 상품 안내를 싣지 않습니다. 예외는 둘입니다. 함께하기의 교사·학생 화면(`/live/host/`, `/live/join/`)은 설정이 있을 때 Firebase 와 이야기합니다 (R62). 운영 배포는 방문 수를 세는 같은 출처의 스크립트(`/_vercel/insights/script.js`) 하나를 싣습니다. 쿠키를 쓰지 않고 사람을 가려내지 않으며, 인쇄 페이지와 미리 보기 배포에는 싣지 않습니다 (R64).
 - 이모지를 쓰지 않습니다. 아이콘이 필요하면 선으로 된 SVG 를 직접 그립니다.
 - 한 화면에 한 가지 일만 시킵니다.
 - 한글 줄바꿈은 Base.astro 가 정합니다 (`word-break: keep-all; overflow-wrap: anywhere;`, 제목은 `text-wrap: balance`).
-- 휴대폰 폭(사이트 페이지는 320px, 그 밖은 360px)에서 가로 스크롤이 생기지 않아야 합니다. 휴대폰에서 누르는 자리는 44px(`--tap`) 이상입니다.
+- 휴대폰 폭(사이트 페이지는 320px, 그 밖은 360px)에서 가로 스크롤이 생기지 않아야 합니다. 누르는 자리는 `--tap` 이상입니다 (사이트·함께하기 화면 56px, 그 밖은 44px).
 - 접근성: 본문 대비 4.5:1 이상, 키보드로 모든 기능(메뉴, 탭, 작은 창 포함)을 쓸 수 있어야 하고 초점 표시가 보여야 합니다. 지금 자리는 `aria-current`, 켜고 끄는 단추(담기)는 `aria-pressed` 로 알립니다. 읽기와 길 찾기는 스크립트 없이 되고, 스크립트는 거르기·담기·찾기처럼 덧붙이는 기능에만 씁니다. 그림에는 명세의 `alt` 를 씁니다. 움직임은 `prefers-reduced-motion` 을 따릅니다.
 - 이용 조건을 말하는 자리에는 `SITE.licence.name` 과 `SITE.licenceNote` 를 함께 씁니다 (출처를 따로 적은 사진·그림은 이 조건이 아니라 저마다 적힌 조건을 따릅니다).
 - 차시가 없는 페이지(첫 화면·교과서 목차·단원·자료 유형별·업데이트·제작 현황·내 자료함·소개)의 맨 아래 문구는 공개 빌드에서 `SITE.siteNotice`("차시 자료는 AI 도구로 초안을 만들고, 교사가 검수한 것만 공개합니다.")입니다. 그 페이지 자체는 검수한 자료가 아니므로 `SITE.aiNotice` 를 쓰지 않습니다 (12절).

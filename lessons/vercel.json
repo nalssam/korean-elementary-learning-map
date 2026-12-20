@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "astro",
-  "installCommand": "npm ci && python3 -m venv .venv && .venv/bin/pip install -q -r generators/pptx/requirements.txt && npx playwright install chromium",
-  "buildCommand": "npm run build",
+  "installCommand": "bash scripts/vercel-install.sh",
+  "buildCommand": "npm run check && npm run build",
   "outputDirectory": "dist",
   "trailingSlash": true,
   "headers": [

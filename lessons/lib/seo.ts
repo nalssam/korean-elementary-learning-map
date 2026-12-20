@@ -102,7 +102,7 @@ function sections(): string[] {
   const kinds = KIND_ORDER.filter((k) => KIND_NOTE[k]).map((k) => link(ASSET_LABEL[k], `/types/#${k}`, KIND_NOTE[k]!));
   const out = [
     heading(['## 교과서 자료', ...(book.length ? book : ['- 아직 공개한 교과서 목차가 없습니다.'])]),
-    heading(['## 자료 종류', link('자료 유형별', '/types/', '실린 자료를 종류별로 모아 봅니다'), ...kinds]),
+    heading(['## 자료 종류', link('자료 종류별로 보기', '/types/', '실린 자료를 종류별로 모아 봅니다'), ...kinds]),
   ];
   if (hasLivePage()) out.push(heading(['## 함께하기', link('함께하기', '/live/', '교사가 코드를 열고 학생이 휴대폰으로 들어와 함께 푸는 퀴즈와 투표')]));
   out.push(heading([

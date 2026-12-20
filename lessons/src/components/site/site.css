@@ -227,6 +227,14 @@ body[data-kind='site'] > main { flex: 1; padding-block: var(--s6) var(--s7); }
 @media (max-width: 599.98px) {
   .book-cards { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 }
+/* 차시의 머리 바로 아래가 자료다. 글씨를 키운 뒤에도 '띄우기'가 첫 화면에 들도록 머리와 자료 사이를 좁힌다 */
+.kit-head + .kit-materials { margin-top: var(--s5); }
+/* 목차가 접혀 본문 위에 놓이는 폭에서는 그 위아래 틈도 한 칸씩 줄인다 (접힌 목차가 자료를 한 줄 밀어 내리므로) */
+@media (max-width: 1099.98px) {
+  body[data-kind='site'] > main { padding-top: var(--s5); }
+  .crumbs { margin-bottom: var(--s4); }
+  .toc-fold { margin-bottom: var(--s3); }
+}
 
 /* 앞뒤 단원·차시 */
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); margin-top: var(--s7); }
