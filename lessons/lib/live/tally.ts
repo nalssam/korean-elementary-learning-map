@@ -1,0 +1,147 @@
+// 답과 의견을 세는 셈. 교사 화면의 막대, 순위, 정답률, 자주 나온 낱말이 모두 여기에서 나온다.
+// 파일도 브라우저도 쓰지 않는다. 시험(tests/live/)이 바로 부른다.
+//
+// 세는 것은 지금 방에 있는 사람의 것뿐이다. 교사가 내보낸 사람의 답과 의견은 셈에서 빠진다.
+import { roundKey } from './model.ts';
+import type { Answer, Player, Post, Question } from './model.ts';
+
+export type Players = Readonly<Record<string, Player>>;
+/** 회차마다, 사람마다의 답 */
+export type Answers = Readonly<Record<string, Readonly<Record<string, Answer>> | undefined>>;
+export type Posts = Readonly<Record<string, Post>>;
+
+/** 그 회차에 지금 있는 사람이 낸 답 (보기의 범위를 벗어난 값은 뺀다) */
+function validAnswers(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): [string, number][] {
+  return Object.entries(round ?? {})
+    .filter(([uid, a]) => uid in players && Number.isInteger(a?.choice) && a.choice >= 0 && a.choice < n)
+    .map(([uid, a]) => [uid, a.choice]);
+}
+
+/** 보기마다 고른 사람 수. n 은 보기의 수. */
+export function countChoices(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): number[] {
+  const counts = Array.from({ length: n }, () => 0);
+  for (const [, choice] of validAnswers(round, n, players)) counts[choice]++;
+  return counts;
+}
+
+/** 그 회차에 답한 사람 수 */
+export function answeredCount(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): number {
+  return validAnswers(round, n, players).length;
+}
+
+/** 백분율 (반올림한 정수). 아무도 없으면 0. */
+export function percent(count: number, total: number): number {
+  return total > 0 ? Math.round((100 * count) / total) : 0;
+}
+
+/** 들어온 차례 (같은 시각이면 id 차례). 화면의 이름 목록과 CSV 의 줄이 이 차례다. */
+export function joinOrder(players: Players): string[] {
+  return Object.keys(players).sort((a, b) => players[a].joinedAt - players[b].joinedAt || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * 화면에 보여 줄 이름. 같은 별명이 여럿이면 들어온 차례로 둘째부터 번호를 붙인다 ("해모둠", "해모둠 2").
+ * 학생은 다른 사람의 별명을 읽을 수 없어서 겹치는 별명을 미리 막지 못한다. 교사 화면과 CSV 에서 가려 볼 수 있게만 한다.
+ */
+export function displayNames(players: Players): Record<string, string> {
+  const seen = new Map<string, number>();
+  const out: Record<string, string> = {};
+  for (const uid of joinOrder(players)) {
+    const name = players[uid].nickname;
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    out[uid] = n === 1 ? name : `${name} ${n}`;
+  }
+  return out;
+}
+
+export interface Standing {
+  uid: string;
+  name: string;
+  /** 맞힌 문제 수 */
+  correct: number;
+  /** 답한 문제 수 */
+  answered: number;
+  /** 순위. 맞힌 수가 같으면 같은 순위이고, 그다음 순위는 건너뛴다 (1, 1, 3). */
+  rank: number;
+}
+
+/**
+ * 순위. 맞힌 문제 수만으로 가린다. 빨리 답했는지는 보지 않는다 (서두르게 하지 않으려는 것이다).
+ * 맞힌 수가 같으면 같은 순위이고, 그 안에서는 들어온 차례로 늘어놓는다.
+ */
+export function standings(questions: readonly Question[], players: Players, answers: Answers): Standing[] {
+  const names = displayNames(players);
+  const rows = joinOrder(players).map((uid) => {
+    let correct = 0, answered = 0;
+    questions.forEach((q, i) => {
+      const a = answers[roundKey(i)]?.[uid];
+      if (!a || !Number.isInteger(a.choice) || a.choice < 0 || a.choice >= q.choices.length) return;
+      answered++;
+      if (a.choice === q.answer) correct++;
+    });
+    return { uid, name: names[uid], correct, answered, rank: 0 };
+  });
+  // sort 는 차례를 지킨다 (같은 점수는 들어온 차례 그대로)
+  rows.sort((a, b) => b.correct - a.correct);
+  rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].correct === r.correct ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
+
+export interface Accuracy {
+  /** 답한 사람 수 */
+  answered: number;
+  /** 맞힌 사람 수 */
+  correct: number;
+  /** 답한 사람 가운데 맞힌 사람의 백분율 */
+  rate: number;
+}
+
+/** 문제마다의 정답률 */
+export function accuracy(questions: readonly Question[], players: Players, answers: Answers): Accuracy[] {
+  return questions.map((q, i) => {
+    const got = validAnswers(answers[roundKey(i)], q.choices.length, players);
+    const correct = got.filter(([, choice]) => choice === q.answer).length;
+    return { answered: got.length, correct, rate: percent(correct, got.length) };
+  });
+}
+
+/** 지금 있는 사람이 낸 의견을 낸 차례로. 가린 것도 들어 있다 (교사 화면이 가린 표시를 한다). */
+export function wall(posts: Posts, players: Players): { id: string; post: Post; name: string }[] {
+  const names = displayNames(players);
+  return Object.entries(posts)
+    .filter(([, p]) => p && p.uid in players)
+    .sort(([ia, a], [ib, b]) => a.at - b.at || (ia < ib ? -1 : 1))
+    .map(([id, post]) => ({ id, post, name: names[post.uid] }));
+}
+
+// 뜻을 싣지 않는 낱말. 세어도 수업에 쓸모가 없다.
+const STOP = new Set(['그', '이', '저', '것', '수', '등', '더', '잘', '안', '못', '좀', '또', '및', '왜', '나', '너', '저는', '나는', '제가', '내가', '우리', '그리고', '그래서', '하지만', '그런데', '때문에', '때문', '같아요', '같습니다', '같다', '있다', '있어요', '있습니다', '없다', '없어요', '없습니다', '합니다', '해요', '한다', '입니다', '이다']);
+// 낱말 끝에 붙는 조사. 긴 것부터 본다.
+const PARTICLES = ['에서는', '으로는', '이라고', '에서', '에게', '으로', '까지', '부터', '처럼', '보다', '라고', '이나', '이랑', '하고', '은', '는', '이', '가', '을', '를', '의', '에', '도', '와', '과', '로', '만', '랑', '나'];
+
+/** 글에서 낱말을 뽑는다: 한글·라틴 글자·숫자가 이어진 덩어리. 라틴 글자는 작은 글자로 맞춘다. */
+function tokens(text: string): string[] {
+  return (text.normalize('NFC').toLowerCase().match(/[가-힣a-z0-9]+/g) ?? []).filter((t) => !STOP.has(t));
+}
+
+/**
+ * 자주 나온 낱말. 가리지 않은 의견에서만 세고, 한 의견에서 같은 낱말은 한 번만 센다 (한 사람이 되풀이해 써도 한 번이다).
+ * 조사는 조금만 뗀다: 조사를 뗀 꼴이 다른 곳에 홀로 나올 때만 그 낱말로 합친다 ('돌'이 따로 나왔으면 '돌을'·'돌이'를 '돌'로 센다).
+ * 사전이 없어서 '고양이'의 '이'가 조사인지 알 수 없기 때문이다. 그래서 합쳐지지 않는 낱말이 남을 수 있다.
+ * 둘 이상의 의견에 나온 낱말만, 많이 나온 차례로 top 개까지 준다. 수가 같으면 가나다 차례다.
+ */
+export function wordCounts(posts: Posts, players: Players, top = 8): { word: string; count: number }[] {
+  const perPost = wall(posts, players).filter((w) => !w.post.hidden).map((w) => tokens(w.post.text));
+  const alone = new Set(perPost.flat());
+  const stem = (t: string): string => {
+    for (const p of PARTICLES) if (t.length > p.length && t.endsWith(p) && alone.has(t.slice(0, -p.length))) return t.slice(0, -p.length);
+    return t;
+  };
+  const counts = new Map<string, number>();
+  for (const words of perPost) for (const w of new Set(words.map(stem))) counts.set(w, (counts.get(w) ?? 0) + 1);
+  return [...counts].filter(([, n]) => n >= 2)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'ko'))
+    .slice(0, top)
+    .map(([word, count]) => ({ word, count }));
+}
