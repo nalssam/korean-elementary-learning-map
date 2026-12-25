@@ -14,7 +14,8 @@ import type { Transport, Unsubscribe } from '#lib/live/transport.ts';
 import { POLL_PRESETS, checkPoll, checkPrompt, checkQuiz } from '#lib/live/validate.ts';
 import type { Checked, DraftQuestion } from '#lib/live/validate.ts';
 import { connect } from './connect.ts';
-import { download, h, keyed, part, renderBars, showScreen } from './dom.ts';
+import { closeDialog, download, h, keyed, openDialog, part, renderBars, showScreen } from './dom.ts';
+import { StepGuard } from './host-guard.ts';
 import { qrSvg } from './qr.ts';
 
 /** 열어 둔 방 (이 기기에만 적는다) */
@@ -65,11 +66,15 @@ class LiveHost extends HTMLElement {
   private closing = false;
   private everOnline = false;
   private qrFor = '';
+  private guard!: StepGuard;
 
   connectedCallback(): void {
-    this.addEventListener('click', (e) => void this.onClick(e));
-    this.addEventListener('input', (e) => this.onInput(e));
-    this.addEventListener('change', (e) => this.onInput(e));
+    // 머리(참여 코드, 사람 수)의 단추는 이 요소의 바깥에 있다. 화면의 틀에서 함께 듣는다.
+    const frame = this.closest<HTMLElement>('.lv') ?? this;
+    this.guard = new StepGuard(frame);
+    frame.addEventListener('click', (e) => void this.onClick(e));
+    frame.addEventListener('input', (e) => this.onInput(e));
+    frame.addEventListener('change', (e) => this.onInput(e));
     void this.start();
   }
 
@@ -146,6 +151,8 @@ class LiveHost extends HTMLElement {
       if (li.dataset.step === step) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     }
+    const state = this.state;
+    this.guard.at([name, state?.phase, state?.round, state?.revealed].join(' '));
   }
 
   private alert(name: string, message?: string): void {
@@ -156,9 +163,9 @@ class LiveHost extends HTMLElement {
 
   // ───── 누르기 ─────
 
-  private async onClick(e: Event): Promise<void> {
+  private async onClick(e: MouseEvent): Promise<void> {
     const target = (e.target as Element | null)?.closest<HTMLElement>('[data-act]');
-    if (!target || this.busy) return;
+    if (!target || this.busy || !this.guard.accepts(target.dataset.act!, e)) return;
     this.busy = true;
     const trouble = part(document, 'trouble');
     // 연결이 끊긴 동안에는 쓰기가 끝나지 않고 기다린다. 그동안 단추가 모두 죽지 않게 4초 뒤에는 다음 누르기를 받는다.
@@ -247,13 +254,27 @@ class LiveHost extends HTMLElement {
 
       // ③ 진행
       case 'quiz-next': await this.quizNext(); break;
-      case 'finish': await this.finish(); break;
+      case 'finish':
+        // 아무도 내지 않았는데 누른 것은 잘못 누른 것일 때가 많다. 그때만 묻는다.
+        if (this.turnedIn() === 0) {
+          openDialog(part<HTMLDialogElement>(this, 'finish-dialog'));
+          break;
+        }
+        await this.finish();
+        break;
+      case 'finish-now':
+        closeDialog(part<HTMLDialogElement>(this, 'finish-dialog'));
+        await this.finish();
+        break;
+      case 'cancel-finish': closeDialog(part<HTMLDialogElement>(this, 'finish-dialog')); break;
       case 'hide': await this.transport.hidePost(this.code, target.dataset.id!, target.dataset.hidden !== 'true'); break;
 
       // ④ 마무리
       case 'csv': this.downloadCsv(); break;
-      case 'ask-close': part<HTMLDialogElement>(this, 'close-dialog').showModal(); break;
-      case 'cancel-close': part<HTMLDialogElement>(this, 'close-dialog').close(); break;
+      // 같은 회차로 다시 연다: 이미 낸 사람의 것은 그대로 두고, 아직 내지 않은 사람에게 물음이 다시 간다
+      case 'reopen': await this.transport.writeState(this.code, openState(this.config!, 0)); break;
+      case 'ask-close': openDialog(part<HTMLDialogElement>(this, 'close-dialog')); break;
+      case 'cancel-close': closeDialog(part<HTMLDialogElement>(this, 'close-dialog')); break;
       case 'close': await this.close(); break;
     }
   }
@@ -457,10 +478,11 @@ class LiveHost extends HTMLElement {
       url.searchParams.set('code', this.code);
       const box = part(this, 'qr');
       void qrSvg(url.href, '학생 화면으로 들어가는 QR 코드').then((svg) => { if (this.qrFor === this.code) box.replaceChildren(svg); });
-      if (this.dataset.practice !== undefined) {
-        part(this, 'practice-how').hidden = false;
-        part<HTMLAnchorElement>(this, 'practice-link').href = url.href;
-      }
+      const practice = this.dataset.practice !== undefined;
+      part(this, 'join-how').hidden = practice;
+      part(this, 'practice-how').hidden = !practice;
+      part(this, 'qr-band').hidden = !practice;
+      part<HTMLAnchorElement>(this, 'practice-link').href = url.href;
     }
     part(this, 'lobby-count').textContent = `들어온 사람 ${count}명`;
     part(this, 'lobby-empty').hidden = count > 0;
@@ -534,6 +556,7 @@ class LiveHost extends HTMLElement {
     part(this, 'end-quiz').hidden = config.mode !== 'quiz';
     part(this, 'end-poll').hidden = config.mode !== 'poll';
     part(this, 'end-board').hidden = config.mode !== 'board';
+    part(this, 'reopen').hidden = config.mode === 'quiz';
     const lead = part(this, 'end-lead');
     if (config.mode === 'quiz') {
       lead.textContent = `${config.title} · 함께한 사람 ${count}명`;
@@ -580,6 +603,14 @@ class LiveHost extends HTMLElement {
     }
   }
 
+  /** 지금 투표나 의견 모으기에 낸 것의 수 */
+  private turnedIn(): number {
+    const config = this.config;
+    if (!config || !this.state) return 0;
+    if (config.mode === 'poll') return answeredCount(this.answers[this.state.round], config.options.length, this.players);
+    return wall(this.posts, this.players).length;
+  }
+
   /** 투표와 의견 모으기의 마감 */
   private async finish(): Promise<void> {
     const config = this.config;
@@ -612,7 +643,7 @@ class LiveHost extends HTMLElement {
     } catch {
       // 지우지 못했다: 화면을 그대로 두고 다시 듣는다
       this.closing = false;
-      part<HTMLDialogElement>(this, 'close-dialog').close();
+      closeDialog(part<HTMLDialogElement>(this, 'close-dialog'));
       this.listen();
       return;
     }
@@ -623,8 +654,7 @@ class LiveHost extends HTMLElement {
     this.closing = true;
     this.stop();
     writeJson(SAVED_KEY, undefined);
-    const dialog = part<HTMLDialogElement>(this, 'close-dialog');
-    if (dialog.open) dialog.close();
+    for (const dialog of this.querySelectorAll('dialog')) closeDialog(dialog);
     part(document, 'room').hidden = true;
     this.screen('closed');
   }
