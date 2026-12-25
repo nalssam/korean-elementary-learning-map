@@ -23,7 +23,7 @@ export type { EventKey };
 interface OfMaterial { kind: keyof typeof ASSET_LABEL; lesson: string }
 /** 함께하기의 방. 차시의 문제 묶음으로 열었을 때만 lesson 이 있다 */
 interface OfRoom { kind: Mode; lesson?: string }
-/** 수업 도구. tool 은 주소 조각과 같은 짧은 영문이다 (/tools/timer/ 이면 'timer') */
+/** 수업 도구. tool 은 도구 목록(lib/tools.ts)의 id 다 (/tools/timer/ 이면 'timer') */
 interface OfTool { tool: string; lesson?: string }
 /** 일마다 함께 보내는 칸 */
 export interface Counted { print: OfMaterial; download: OfMaterial; slides: OfMaterial; room: OfRoom; tool: OfTool }
@@ -32,7 +32,8 @@ export interface Counted { print: OfMaterial; download: OfMaterial; slides: OfMa
 export type CountAttrs = { 'data-count': EventKey } & { [Name in keyof Values as `data-count-${Name}`]: string };
 
 const LESSON = /^[3-6]-[12]\/[1-9]\d?(?:\/\d{2}(?:-\d{2})?)?$/;
-const TOOL = /^[a-z][a-z0-9-]{0,30}$/;
+// 영문 글자가 하나는 있어야 한다. 숫자뿐인 것은 도구의 id 가 아니다.
+const TOOL = /^(?=.*[a-z])[a-z0-9-]{1,30}$/;
 
 /** 보낼 값만 고른다. 종류는 통계 화면에서 바로 읽히게 우리말 이름으로 바꾼다. */
 function pick(event: EventKey, { kind = '', lesson = '', tool = '' }: Values): Values {

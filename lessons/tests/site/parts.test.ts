@@ -437,12 +437,14 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
     track('room', { kind: 'board' });
     track('room', { kind: 'quiz', lesson: '5-2/1/01' });
     track('tool', { tool: 'timer' });
+    track('tool', { tool: '3d-map' });
     assert.deepEqual(sent, [
       ['event', { name: '파일 내려받기', data: { kind: '학습지', lesson: '5-2/1/01' } }],
       ['event', { name: '인쇄 페이지 열기', data: { kind: '카드', lesson: '5-2/1/02-03' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '의견 모으기' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/01' } }],
       ['event', { name: '수업 도구 열기', data: { tool: 'timer' } }],
+      ['event', { name: '수업 도구 열기', data: { tool: '3d-map' } }],
     ]);
     // 세는 도구가 고장 나도 하던 일은 이어진다
     g.va = () => { throw new Error('세는 도구의 오류'); };
@@ -470,9 +472,10 @@ test('누름 세기: 별명·물음·찾은 낱말·참여 코드는 형식 검�
     track('print', { kind: 'worksheet' });
     // 형식이 막지 못하는 글: 꼴이 다르면 버린다
     track('tool', { tool: '우리 반 도구' });
+    track('tool', { tool: '010-1234-5678' });
     track('download', { kind: 'quiz', lesson: '노란 고래' });
     assert.deepEqual(sent.map((e) => e.data), [
-      { kind: '바로 투표' }, { kind: '바로 투표' }, { tool: 'timer' }, { lesson: '5-2/1/01' }, { kind: '학습지' }, {}, { kind: '확인 퀴즈' },
+      { kind: '바로 투표' }, { kind: '바로 투표' }, { tool: 'timer' }, { lesson: '5-2/1/01' }, { kind: '학습지' }, {}, {}, { kind: '확인 퀴즈' },
     ]);
   } finally {
     delete g.va;
