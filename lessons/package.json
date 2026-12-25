@@ -17,6 +17,7 @@
     "dev": "astro dev",
     "check": "node checks/run.mjs",
     "check:originality": "node checks/originality.mjs",
+    "check:links": "node scripts/check-links.mjs",
     "store:add": "node scripts/store-add.mjs",
     "test": "node --test",
     "typecheck": "astro check && tsc --noEmit",

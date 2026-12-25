@@ -8,13 +8,16 @@
 //   - 파일마다 printJobs() 의 쪽수와 A4 쪽 크기, 파일 크기
 //   - 산출물(html, PDF 의 글, PPTX)에 localhost·127.0.0.1 이 없는가 (공개 빌드)
 //   - html 이 사이트 밖 주소를 부르지 않는가 (script·link·img·iframe·글꼴)
-//   - 초안의 PDF 에 SITE.draftNotice 가 있고 SITE.aiNotice 가 없는가, 공개된 차시의 PDF 에 안내 페이지 주소가 있는가
+//   - 초안의 PDF 에 SITE.draftNotice 가 있고 SITE.aiNotice 가 없는가, 공개된 차시의 PDF 에 안내 페이지 주소와 판(승인한 날)이 있는가
 //   - /media/ 그림이 object-fit: contain 으로 그려지는가 (Chromium 으로 연다)
 //   - PPTX 안의 그림이 늘어나거나 잘리지 않았는가 (8절)
 //   - 준비된 자료(페이지가 있는 것)마다 미리보기 그림이 있고 폭 480px·60KB 이하의 JPEG 인가, 실리지 않는 자료의 미리보기가 없는가 (10절, R52)
 //   - 차시표의 focus 가 html 에 실리지 않았는가
 //   - 실리지 않는 자료의 페이지·PDF·그림이 묶음 폴더에 남지 않았는가 (공개된 차시에 붙은 초안 곁자료)
 //   - 아이에게 주는 PDF(학생용·짧은 판)에 교사용 벌의 글(정답 풀이, 채점 기준)이 섞이지 않았는가
+//   - 급히 내린 자료의 주소마다 안내 한 장이 있고 그 자료의 것은 남지 않았는가 (content/withheld.yaml)
+//   - 화면 폭 규칙이 옛 태블릿도 읽는 꼴인가 (@media (width<=760px) 꼴이 없는가)
+//   - html 한 쪽이 1MB 를 넘지 않는가. 알림: 웹 활동 한 쪽이 부르는 그림의 합, 사이트 전체의 크기가 한도의 80% 에 닿았는가
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -29,8 +32,11 @@ const MB = 1024 * 1024;
 /**
  * 파일 크기의 한도. GitHub Pages 는 사이트 전체가 1GB 를 넘지 않게 권한다. 3~6학년 여덟 학기의 묶음이 250개쯤이므로
  * 묶음 하나가 4MB 남짓을 쓸 수 있다. 학습지 PDF 는 몇백 KB, 사진이 든 PPTX 는 몇 MB 가 보통이다.
+ * play 는 웹 활동 한 쪽이 부르는 그림의 합이다. 한 반이 학교 와이파이로 한꺼번에 여는 화면이라 가벼워야 한다. 넘으면 막지 않고 알린다.
  */
-export const LIMIT = { pdf: 5 * MB, pptx: 20 * MB, site: 1000 * MB };
+export const LIMIT = { pdf: 5 * MB, pptx: 20 * MB, html: MB, play: 200 * 1024, site: 1000 * MB };
+/** 사이트 전체의 크기를 이만큼 채우면 미리 알린다. 차시를 만들다 말고 줄이게 되지 않도록 */
+export const SITE_WARN = 0.8;
 const ID_DIR = /^[3-6]-[12]\/\d{1,2}\/\d{2}(?:-\d{2})?$/;
 
 class Report {
@@ -98,9 +104,33 @@ export function cssLoads(css) {
 
 // ───────────── 묶음마다 ─────────────
 
-/** 곁자료마다 교사용 벌에만 있어야 하는 글. 짧은 글(정답 낱말 하나)은 문제에도 나올 수 있어서 열 자부터 본다. */
-function teacherOnly(id) {
-  return new Map(c.visibleAddons(id).map((x) => [x.kind, c.teacherStrings(x).filter((s) => s.path.startsWith('body') && squash(s.text).length >= 10)]));
+/** 인쇄물마다 교사용 벌에만 있어야 하는 글: 학습지의 풀이(guide), 곁자료의 정답 풀이와 채점 기준. 짧은 글(정답 낱말 하나)은 문제에도 나올 수 있어서 열 자부터 본다. */
+function teacherOnly(lesson) {
+  const long = (list) => list.filter((s) => squash(s.text).length >= 10);
+  return new Map([
+    ['worksheet', long(lesson.worksheet.guide.map((g, i) => ({ path: `worksheet.guide[${i}].text`, text: g.text })))],
+    ...c.visibleAddons(lesson.id).map((x) => [x.kind, long(c.teacherStrings(x).filter((s) => s.path.startsWith('body')))]),
+  ]);
+}
+
+/** 급히 내린 자료의 자리에 놓이는 안내인가. src/pages/[...withheld].astro 가 data-withheld 를 붙인다. */
+const isNotice = (file) => /\sdata-withheld\b/.test(fs.readFileSync(file, 'utf8'));
+
+/** dist 안의 html 이 열리는 주소. "…/5-2/1/01/quiz/index.html" → "/5-2/1/01/quiz/" */
+const routeOf = (dist, file) => '/' + path.relative(dist, file).split(path.sep).join('/').replace(/index\.html$/, '');
+/** 그 폴더에 든 것이 모두 급히 내린 자료의 안내인가 */
+function onlyNotices(dist, dir) {
+  const down = new Set(c.withheldRoutes().map((w) => w.route));
+  return down.size > 0 && walk(dir).every((f) => down.has(routeOf(dist, f)) && isNotice(f));
+}
+
+/** 내린 자료의 주소마다 안내가 있는가. 종이에 박힌 주소가 404 가 되거나, 내렸다는 자료가 그대로 열리면 안 된다. */
+export function checkWithheld(dist, report) {
+  for (const { route } of c.withheldRoutes()) {
+    const file = path.join(dist, route, 'index.html');
+    if (!fs.existsSync(file)) report.fail(rel(file), '급히 내린 자료의 주소에 안내가 없습니다. 종이에 박힌 주소가 열리지 않습니다 (src/pages/[...withheld].astro 가 withheldRoutes() 로 만듭니다)');
+    else if (!isNotice(file)) report.fail(rel(file), '급히 내린 자료의 페이지가 그대로 실렸습니다. 이 주소에는 안내(data-withheld)만 놓입니다');
+  }
 }
 
 /** 실리는 묶음의 폴더 안에 실리지 않는 자료의 것이 남았는가. 차시가 공개되어도 곁자료는 초안일 수 있다. */
@@ -111,7 +141,7 @@ export function strayMaterials(dist, lesson, report) {
   const page = path.join(dist, lesson.id);
   for (const d of list(page)) {
     const kind = Object.keys(ASSET_ROUTE).find((k) => ASSET_ROUTE[k] === d);
-    if (kind && !ready.has(kind)) report.fail(rel(path.join(page, d)), `이번 빌드에 실리지 않는 자료(${ASSET_LABEL[kind]})의 페이지입니다`);
+    if (kind && !ready.has(kind) && !onlyNotices(dist, path.join(page, d))) report.fail(rel(path.join(page, d)), `이번 빌드에 실리지 않는 자료(${ASSET_LABEL[kind]})의 페이지입니다`);
   }
   const files = path.join(dist, 'files', lesson.id);
   const pdfs = new Set(c.printJobs(lesson).map((j) => path.basename(j.file)));
@@ -123,7 +153,7 @@ export function strayMaterials(dist, lesson, report) {
 
 async function checkLesson(dist, lesson, report, publicBuild) {
   const id = lesson.id;
-  const secrets = teacherOnly(id);
+  const secrets = teacherOnly(lesson);
   for (const job of c.printJobs(lesson)) {
     const { draft } = job;
     const file = path.join(dist, job.file);
@@ -146,6 +176,8 @@ async function checkLesson(dist, lesson, report, publicBuild) {
       let url;
       try { url = c.absoluteUrl(c.lessonRoute(id)); } catch (e) { report.fail(where, e.message); continue; }
       if (!text.includes(squash(url))) report.fail(where, `PDF 에 안내 페이지 주소(${url})가 없습니다 (바닥글은 sheetFooter() 로 찍습니다)`);
+      const edition = c.editionLabel(c.loadMaterial(id, job.kind));
+      if (edition && !text.includes(squash(edition))) report.fail(where, `PDF 에 판("${edition}")이 없습니다 (바닥글은 sheetFooter() 로 찍습니다)`);
     }
     if (job.part !== 'teacher') for (const s of secrets.get(job.kind) ?? []) if (text.includes(squash(s.text))) report.fail(where, `교사용 글이 ${job.label} PDF 에 있습니다 (${s.path}): "${s.text.slice(0, 40)}"`);
     if (publicBuild && LOCAL_HOST.test(pdf.text)) report.fail(where, 'PDF 의 글에 localhost·127.0.0.1 주소가 있습니다. 주소는 absoluteUrl() 로 만듭니다');
@@ -220,6 +252,36 @@ function strayThumbs(dist, ids, report) {
 
 // ───────────── html ─────────────
 
+/**
+ * 화면 폭 규칙의 새 꼴: @media (width<=760px). iPadOS·iOS 16.4 와 Chrome 104 부터 읽는다. 그보다 옛 태블릿은 그 규칙을 통째로 버린다.
+ * @container 는 보지 않는다. 그것을 아는 브라우저는 처음부터 두 꼴을 모두 읽는다.
+ */
+export function rangeMedia(css) {
+  return [...css.matchAll(/@media([^{;]*)/gi)].map((m) => m[1].trim()).filter((q) => /[<>]/.test(q));
+}
+/** html 안의 <style> 과 media="…" */
+const styleOf = (html) => [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n')
+  + [...html.matchAll(/<(?:link|source|style)\b[^>]*\smedia="([^"]*)"/gi)].map((m) => `@media ${decode(m[1])}{}`).join('');
+const tooNew = (report, where, css) => {
+  const found = rangeMedia(css);
+  if (found.length) report.fail(where, `화면 폭 규칙 ${found.length}곳이 옛 태블릿(iPadOS·iOS 16.3 까지)이 읽지 못하는 꼴입니다 (@media ${found[0]}). astro.config.mjs 의 cssTarget 을 봅니다`);
+};
+
+/**
+ * 웹 활동 한 쪽이 받는 그림(/media/)의 크기를 더한다. 같은 그림은 한 번만 센다.
+ * 크기를 여럿 내주는 그림(srcset)은 가장 작은 파일로 센다. 카드의 작은 칸에 그릴 때 브라우저가 고르는 것이다.
+ */
+export function playWeight(dist, html) {
+  const sizes = new Map();
+  for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+    const attr = (name) => decode(new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1] ?? '');
+    const urls = [attr('src'), ...attr('srcset').split(',').map((x) => x.trim().split(/\s+/)[0])].filter((u) => u.includes('/media/'));
+    const found = urls.map((u) => path.join(dist, decodeURIComponent(u.slice(u.indexOf('/media/'))))).filter((f) => fs.existsSync(f)).map((f) => fs.statSync(f).size);
+    if (found.length) sizes.set(urls[0], Math.min(...found));
+  }
+  return [...sizes.values()].reduce((a, b) => a + b, 0);
+}
+
 function checkHtml(dist, report, publicBuild) {
   const files = walk(dist);
   const html = files.filter((f) => f.endsWith('.html'));
@@ -227,13 +289,24 @@ function checkHtml(dist, report, publicBuild) {
   for (const f of html) {
     const s = fs.readFileSync(f, 'utf8');
     const where = rel(f);
+    const size = fs.statSync(f).size;
+    if (size > LIMIT.html) report.fail(where, `한 쪽이 ${(size / MB).toFixed(1)}MB 입니다 (${LIMIT.html / MB}MB 까지). 되풀이되는 글이나 그림을 html 에 넣지 않습니다`);
+    tooNew(report, where, styleOf(s));
+    if (path.basename(path.dirname(f)) === ASSET_ROUTE.web_activity) {
+      const play = playWeight(dist, s);
+      if (play > LIMIT.play) report.note(where, `웹 활동의 그림이 모두 ${Math.round(play / 1024)}KB 입니다 (${LIMIT.play / 1024}KB 까지 권합니다). 한 반이 한꺼번에 여는 화면입니다. 그림을 줄입니다`);
+    }
     if (publicBuild && /\sdata-draft\b/.test(s)) report.fail(where, '공개 빌드에 초안의 페이지가 들어 있습니다 (data-draft). 주소 목록은 lessonPaths() 로 만듭니다');
     if (publicBuild && LOCAL_HOST.test(s)) report.fail(where, 'localhost·127.0.0.1 주소가 있습니다. 페이지 안 주소는 href(), 종이에 박는 주소는 absoluteUrl() 로 만듭니다');
     for (const u of externalLoads(s)) report.fail(where, `사이트 밖 주소를 불러옵니다: ${u}. 학교망에서 막힐 수 있으니 사이트 안에 둡니다`);
     const plain = decode(s).replace(/\s+/g, ' ');
     for (const x of focus) if (plain.includes(x.text)) report.fail(where, `차시표의 focus(${x.id})가 실렸습니다. focus 는 사실 대조를 거치지 않은 계획 글이라 사이트에 찍지 않습니다`);
   }
-  for (const f of files.filter((x) => x.endsWith('.css'))) for (const u of cssLoads(fs.readFileSync(f, 'utf8'))) report.fail(rel(f), `사이트 밖 주소를 불러옵니다: ${u}`);
+  for (const f of files.filter((x) => x.endsWith('.css'))) {
+    const css = fs.readFileSync(f, 'utf8');
+    for (const u of cssLoads(css)) report.fail(rel(f), `사이트 밖 주소를 불러옵니다: ${u}`);
+    tooNew(report, rel(f), css);
+  }
   return html;
 }
 
@@ -272,8 +345,7 @@ async function checkObjectFit(dist, pages, report) {
     // 사이트 밖으로는 아무것도 보내지 않는다 (검사하는 동안에도)
     await page.route('**/*', (route) => (route.request().url().startsWith(site.origin) ? route.continue() : route.abort()));
     for (const f of withMedia) {
-      const route = '/' + path.relative(dist, f).split(path.sep).join('/').replace(/index\.html$/, '');
-      await page.goto(site.origin + (base === '/' ? '' : base) + route, { waitUntil: 'load' });
+      await page.goto(site.origin + (base === '/' ? '' : base) + routeOf(dist, f), { waitUntil: 'load' });
       const bad = await page.evaluate(() => [...document.querySelectorAll('img')]
         .filter((img) => /\/media\//.test(img.getAttribute('src') ?? ''))
         .filter((img) => !['contain', 'scale-down'].includes(getComputedStyle(img).objectFit))
@@ -284,6 +356,13 @@ async function checkObjectFit(dist, pages, report) {
     site.close();
     await browser.close();
   }
+}
+
+/** 사이트 전체의 크기: 한도를 넘으면 실패, 80% 부터는 알림 */
+export function checkTotal(where, total, report) {
+  const size = `사이트 전체가 ${(total / MB).toFixed(0)}MB 입니다`;
+  if (total > LIMIT.site) report.fail(where, `${size} (${LIMIT.site / MB}MB 까지). 큰 파일을 줄입니다`);
+  else if (total >= LIMIT.site * SITE_WARN) report.note(where, `${size}. 한도(${LIMIT.site / MB}MB)의 ${Math.floor((total / LIMIT.site) * 100)}% 입니다. 차시를 더 올리기 전에 큰 파일을 줄입니다`);
 }
 
 // ───────────── 돌리기 ─────────────
@@ -305,15 +384,16 @@ async function main() {
 
   // 실리면 안 되는 묶음 (공개 빌드의 초안, 차시표에 없는 묶음)
   for (const [root, what] of [[dist, '페이지'], [path.join(dist, 'media'), '그림'], [path.join(dist, 'files'), '파일']]) {
-    for (const id of bundleDirs(root)) if (!ids.has(id)) report.fail(rel(path.join(root, id)), `이번 빌드에 실리지 않는 묶음의 ${what}입니다 (${publicBuild ? '공개 빌드에 초안이 섞였거나 ' : ''}visibleLessons() 에 없습니다)`);
+    for (const id of bundleDirs(root)) if (!ids.has(id) && !(root === dist && onlyNotices(dist, path.join(root, id)))) report.fail(rel(path.join(root, id)), `이번 빌드에 실리지 않는 묶음의 ${what}입니다 (${publicBuild ? '공개 빌드에 초안이 섞였거나 ' : ''}visibleLessons() 에 없습니다)`);
   }
   for (const lesson of visible) if (!only || lesson.id === only) await checkLesson(dist, lesson, report, publicBuild);
   for (const lesson of visible) if (!only || lesson.id === only) { checkThumbs(dist, lesson, report); strayMaterials(dist, lesson, report); }
   strayThumbs(dist, ids, report);
+  if (!only) checkWithheld(dist, report);
   const pages = checkHtml(dist, report, publicBuild);
   await checkObjectFit(dist, pages, report);
   const total = walk(dist).reduce((n, f) => n + fs.statSync(f).size, 0);
-  if (total > LIMIT.site) report.fail(rel(dist), `사이트 전체가 ${(total / MB).toFixed(0)}MB 입니다 (${LIMIT.site / MB}MB 까지). 큰 파일을 줄입니다`);
+  checkTotal(rel(dist), total, report);
 
   const lines = [`산출물 검사 · ${rel(dist)} · ${publicBuild ? '공개 빌드' : '미리 보기 빌드(SHOW_DRAFTS=1)'} · 묶음 ${only ? 1 : visible.length}개 · html ${pages.length}쪽 · ${(total / MB).toFixed(1)}MB`];
   for (const f of report.fails) lines.push(`  고칠 것  ${f}`);

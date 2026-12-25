@@ -90,5 +90,7 @@ export default defineConfig({
   trailingSlash: 'always',
   build: { format: 'directory' },
   integrations: [printFonts],
-  vite: { plugins: [devMedia] },
+  // 화면 폭 규칙을 @media (width<=760px) 꼴로 줄이지 않는다. 그 꼴은 iPadOS·iOS 16.4 와 Chrome 104 부터 읽어, 옛 학교 태블릿에서는 규칙이 통째로 빠진다.
+  // 그 꼴이 남으면 checks/outputs.mjs 가 빌드를 멈춘다.
+  vite: { build: { cssTarget: ['safari15', 'ios15', 'chrome100'] }, plugins: [devMedia] },
 });

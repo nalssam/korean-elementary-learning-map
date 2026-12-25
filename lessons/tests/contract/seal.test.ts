@@ -158,10 +158,16 @@ test('검수를 모두 거친 차시는 공개된다', () => {
   assert.deepEqual(c.reviewState(ONE), { fact: 'pass', originality: 'pass', voice: 'pass', print: 'pass', owner: 'pass' });
   assert.equal(c.reviewedOn(l), '2026-11-20');
   assert.equal(c.footerNotice(l), SITE.aiNotice);
-  // 인쇄물 바닥글에는 안내 페이지의 온전한 주소가 들어간다
+  // 인쇄물 바닥글에는 안내 페이지의 온전한 주소와 판(날쌤이 승인한 날)이 들어간다
   process.env.SITE_URL = 'https://example.org'; process.env.SITE_BASE = '/social';
-  assert.equal(c.sheetFooter(l), `${SITE.printFooter} · https://example.org/social/5-2/1/01/`);
+  assert.equal(c.editionLabel(l), '2026. 11. 20. 판');
+  assert.equal(c.sheetFooter(l), `${SITE.printFooter} · https://example.org/social/5-2/1/01/ · 2026. 11. 20. 판`);
   delete process.env.SITE_URL; delete process.env.SITE_BASE;
+  // 내려받는 파일의 이름에도 판이 붙는다. 사이트 안의 주소는 고쳐도 그대로다.
+  assert.deepEqual(c.printJobs(l).map((j) => [j.download, j.file]), [
+    ['5-2_1단원_1차시_학습지_2026-11-20.pdf', '/files/5-2/1/01/worksheet.pdf'], ['5-2_1단원_1차시_카드_2026-11-20.pdf', '/files/5-2/1/01/cards.pdf'],
+  ]);
+  assert.deepEqual(c.pptxFile(l), { file: '/files/5-2/1/01/slides.pptx', download: '5-2_1단원_1차시_수업 화면_2026-11-20.pptx' });
   // 공개 빌드에는 공개된 차시만 실린다
   delete process.env.SHOW_DRAFTS;
   assert.deepEqual(c.visibleLessons().map((x) => x.id), [ONE]);
@@ -524,6 +530,7 @@ test('초안에서도 어떤 검수가 남았는지 볼 수 있다', () => {
   assert.deepEqual(c.reviewState(ONE), { fact: 'pass', originality: 'pass', voice: 'fix', print: 'none', owner: 'none' });
   assert.equal(c.loadLesson(ONE).status, 'draft');
   assert.equal(c.reviewedOn(c.loadLesson(ONE)), undefined);
+  assert.equal(c.editionLabel(c.loadLesson(ONE)), undefined);
   t.edit(ONE, (l) => { l.tagline = '고친 소개'; });
   assert.equal(c.reviewState(ONE).fact, 'stale');
   t.reset();

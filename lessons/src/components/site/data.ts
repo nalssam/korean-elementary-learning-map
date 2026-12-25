@@ -101,9 +101,9 @@ export function prepareNote(item: { item: string; qty?: string }, row: Pick<Prin
 export function printRows(lesson: Lesson): { prepare: PrintRow[]; more: PrintRow[]; extra: Lesson['prepare'] } {
   const used = usedInFlow(lesson);
   const a = lesson.assets;
-  // 평가지와 방탈출의 종이판은 자료 카드와 '평가' 갈래에서 연다. 여기에는 인쇄 갈래만 둔다.
+  // 평가지와 방탈출의 종이판은 자료 카드와 '평가' 갈래에서 연다. 여기에는 인쇄 갈래만, 아이에게 나누어 주는 벌만 둔다 (학습지의 교사용 풀이는 뺀다).
   const row = (job: PrintJob): PrintRow => ({ job, title: job.title, ...(job.kind === 'cards' && a.cards.state === 'ready' ? { cards: deckCards(lesson).length, games: a.cards.games } : { games: [] }), notes: [] });
-  const rows = printJobs(lesson).filter((j) => KIND_GROUP[j.kind] === 'print').map(row);
+  const rows = printJobs(lesson).filter((j) => KIND_GROUP[j.kind] === 'print' && j.part === 'main').map(row);
   const inPrepare = (r: PrintRow) => r.job.kind === 'worksheet' || (used as ReadonlySet<string>).has(r.job.kind);
   const prepare = rows.filter(inPrepare);
   const extra = lesson.prepare.filter((p) => {

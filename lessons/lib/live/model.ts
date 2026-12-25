@@ -4,10 +4,11 @@
 // 방 하나의 자료 (실시간 서버에서는 rooms/<코드> 아래. backend/firebase/database.rules.json 이 같은 꼴을 지킨다):
 //   meta                  방을 연 교사의 익명 id, 갈래, 연 시각
 //   state                 지금 화면: 대기·진행·마무리, 몇 번째 물음인지, 정답을 공개했는지, 받기를 마쳤는지
-//   players/<id>          별명, 들어온 시각
+//   players/<id>          별명, 들어온 시각, 지금 이어져 있는지
 //   answers/<회차>/<id>   고른 보기, 낸 시각 (한 번만 쓴다)
 //   posts/<id>_<칸>       의견 글(60자까지), 가렸는지
 // 정답은 state 에 공개한 뒤에만 실린다. 그 전에는 교사의 기기에만 있다.
+// 방 밖에는 색인 하나가 있다: expiry/<코드> = 방을 연 시각. 닫지 않고 남은 방을 다음에 방을 여는 화면이 찾아 지우는 데 쓴다 (firebase.ts).
 
 /** 세 가지 갈래 */
 export const MODES = ['quiz', 'poll', 'board'] as const;
@@ -59,6 +60,15 @@ export interface Shown {
   choices: string[];
 }
 
+/** 퀴즈가 끝난 뒤 학생 화면에 보내는 문제 하나: 물음과 정답 */
+export interface Reviewed {
+  text: string;
+  /** 정답인 보기의 차례 (0부터) */
+  answer: number;
+  /** 정답인 보기의 글 */
+  label: string;
+}
+
 export interface RoomState {
   /** lobby: 대기 · live: 진행 · ended: 마무리 */
   phase: 'lobby' | 'live' | 'ended';
@@ -78,11 +88,17 @@ export interface RoomState {
   answer?: number;
   /** 보기마다 고른 사람 수. 공개한 뒤에만 있다. */
   counts?: number[];
+  /** 퀴즈가 끝난 뒤에만: 푼 문제의 물음과 정답 (푼 차례대로). 학생 화면이 제 답을 다시 읽어 저마다 센다. 순위는 싣지 않는다. */
+  answers?: Reviewed[];
+  /** 퀴즈가 끝난 뒤에만: 맞힌 수를 학생 화면에 보여도 되는가. false 이면 다시 볼 문제만 보인다 (무게가 있는 차시). */
+  scored?: boolean;
 }
 
 export interface Player {
   nickname: string;
   joinedAt: number;
+  /** false 이면 지금은 이어져 있지 않다 (화면을 닫았거나 인터넷이 끊겼다). 없으면 이어져 있다. */
+  online?: boolean;
 }
 
 export interface Answer {
@@ -177,6 +193,31 @@ export function openState(config: RoomConfig, index: number, start = 0): RoomSta
   return { phase: 'live', index, total: config.mode === 'quiz' ? config.questions.length : 1, round: roundKey(start + index), revealed: false, closed: false, q: shownOf(config, index) };
 }
 
+/**
+ * 퀴즈를 끝내는 상태. index 는 정답을 공개한 마지막 문제의 차례, start 는 openState 에 준 첫 문제의 회차다.
+ * 푼 문제의 물음과 정답을 함께 싣는다. 중간에 끝내면 그 뒤의 문제는 싣지 않는다 (아직 공개하지 않은 정답이 나가지 않는다).
+ */
+export function endState(config: Extract<RoomConfig, { mode: 'quiz' }>, index: number, start = 0): RoomState {
+  const done = config.questions.slice(0, index + 1);
+  return {
+    phase: 'ended', index, total: config.questions.length, round: roundKey(start + index), revealed: true, closed: true,
+    answers: done.map((q) => ({ text: q.text, answer: q.answer, label: q.choices[q.answer] })), scored: config.scored,
+  };
+}
+
+/** 끝난 퀴즈에서 푼 문제의 회차들 (answers 와 같은 차례). 학생 화면이 이 회차마다 제 답을 읽는다. */
+export function reviewRounds(state: RoomState): string[] {
+  const first = Number(state.round.slice(1)) - state.index;
+  return (state.answers ?? []).map((_, i) => roundKey(first + i));
+}
+
+const QUIZ_TONES = [0, 2, 3, 4] as const;
+/**
+ * 보기의 색 번호 (live.css 의 data-tone). 퀴즈의 보기는 노랑·파랑·보라·분홍만 쓴다: 초록은 맞음, 주황은 틀림에만 쓰는 색이다.
+ * 정답이 없는 투표는 여섯 색을 차례로 쓴다.
+ */
+export const toneOf = (kind: Shown['kind'], i: number): number => (kind === 'poll' ? i % 6 : QUIZ_TONES[i % QUIZ_TONES.length]);
+
 /** 방이 아직 쓸 수 있는 때인가 */
 export const isFresh = (createdAt: number, now: number): boolean => now - createdAt < ROOM_TTL_MS;
 
@@ -196,8 +237,9 @@ export const LIVE_COPY = {
     denied: '실시간 서버가 이 사이트의 연결을 받지 않았습니다. 다시 해 봐도 같으면 오류 제보로 알려 주세요.',
     quota: '이 학교 인터넷에서 한 시간에 새로 들어올 수 있는 수를 넘겼습니다. 들어온 적이 있는 기기는 들어올 수 있습니다.',
     slow: '실시간 서버에 이어지지 않았습니다. 학교 인터넷이 막았거나 지금 이어진 화면이 너무 많을 수 있습니다.',
+    crowded: '지금 들어온 사람이 많아 자리가 없을 수 있습니다. 잠깐 뒤에 다시 해 봅시다.',
   },
   offline: '연결이 끊겼습니다. 다시 잇고 있습니다.',
   trouble: '방금 누른 것이 닿지 않았습니다. 방을 연 지 12시간이 지났으면 방을 새로 만들어야 합니다.',
-  noName: '실제 이름 전체를 쓰지 않습니다. 번호나 모둠 이름을 써 봅시다.',
+  noName: '실제 이름 전체를 쓰지 않습니다. 3번, 해모둠 2번처럼 써 봅시다.',
 } as const;

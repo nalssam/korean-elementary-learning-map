@@ -4,7 +4,8 @@
 //
 // 지금 사이트의 /published.json 과 새로 빌드한 /published.json 을 견주어, 이번에 새로 공개되는 묶음·곁자료와 사이트에서 빠지는 묶음·곁자료를 적는다.
 // 둘 다 묶음 id("5-2/1/01")와 곁자료의 열쇠("5-2/1/01#test")의 JSON 배열이다 (3절). --current 를 주지 않으면 SITE_URL + SITE_BASE 의 /published.json 을 읽는다.
-// 사이트에서 빠지는 묶음은 종이에 박힌 QR 주소가 사라진다는 뜻이라 맨 위에 적는다. 마크다운을 표준 출력에 찍는다 ($GITHUB_STEP_SUMMARY 에 붙인다).
+// 사이트에서 빠지는 묶음은 종이에 박힌 QR 주소가 사라진다는 뜻이라 맨 위에 적는다. 급히 내린 자료(content/withheld.yaml)는 그 주소에 안내가 남으므로 따로 적는다.
+// 마크다운을 표준 출력에 찍는다 ($GITHUB_STEP_SUMMARY 에 붙인다).
 // 지금 사이트를 읽지 못해도(네트워크 오류, 404 가 아닌 HTTP 오류) 배포를 막지 않는다. 견주지 못했다는 줄과 새로 공개할 묶음 전부를 적고 0 으로 끝난다.
 // 승인자가 그 줄을 보고 빠지는 묶음이 없는지 직접 확인한다.
 import fs from 'node:fs';
@@ -53,13 +54,19 @@ const label = (key) => {
 export function summary(before, after, unreachable) {
   const was = new Set(before ?? []), now = new Set(after);
   const added = after.filter((id) => !was.has(id));
-  const removed = (before ?? []).filter((id) => !now.has(id));
+  const gone = (before ?? []).filter((id) => !now.has(id));
+  const down = gone.filter((id) => c.withheldBy(id)), removed = gone.filter((id) => !down.includes(id));
   const lines = ['## 배포 요약', ''];
   if (unreachable) lines.push(`지금 사이트의 \`/published.json\` 을 읽지 못해 견주지 못했습니다 (${unreachable}). 사이트에서 빠지는 묶음이 있는지 알 수 없으니, 승인하기 전에 지금 사이트와 아래 목록을 직접 견줍니다.`, '');
   else if (before === undefined) lines.push('지금 사이트에 `/published.json` 이 없습니다. 첫 배포로 봅니다.', '');
   if (removed.length) {
     lines.push(`### 사이트에서 빠지는 ${count(removed)}`, '', '종이에 박힌 QR 주소가 열리지 않게 됩니다. 고치는 중이라 draft 로 되돌린 것이면 다시 공개한 뒤에 배포합니다.', '');
     for (const id of removed) lines.push(`- ${label(id)}`);
+    lines.push('');
+  }
+  if (down.length) {
+    lines.push(`### 급히 내리는 ${count(down)}`, '', '종이에 박힌 주소에는 내린 날과 안내가 남습니다 (content/withheld.yaml). 드라이브에 올려 둔 사본은 따로 내립니다.', '');
+    for (const id of down) lines.push(`- ${label(id)}`);
     lines.push('');
   }
   if (unreachable) {

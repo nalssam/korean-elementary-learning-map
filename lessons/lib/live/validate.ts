@@ -12,17 +12,25 @@ const no = (message: string): Checked<never> => ({ ok: false, message });
 /** 화면에 보이는 글자 수 */
 export const textLength = (s: string): number => [...s].length;
 
+// 눈에 보이지 않는 글자와 글의 방향을 뒤집는 글자. 빈칸으로 바꾼다. 앞의 갈래는 그림글자 둘을 하나로 잇는 자리(U+200D)라 그대로 둔다: 가족, 선생님, 무지개 깃발은 여러 그림을 이어 만든 한 글자다.
+// 앞을 뒤돌아보는 식 (?<=…) 은 쓰지 않는다. 옛 아이패드(iPadOS 16.3 까지)는 그것을 읽지 못해 화면의 스크립트가 통째로 멈춘다. 그래서 앞의 그림까지 함께 고른 뒤 도로 놓는다.
+const UNSEEN = /(\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]*\u200d)(?=\p{Extended_Pictographic})|[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/gu;
+/** 보이는 글자가 하나도 없는가. 그림글자를 꾸미기만 하는 글자(U+FE0F)처럼 위에서 남겨 둔 것도 홀로 있으면 보이지 않는다. */
+const isBlank = (text: string): boolean => !text.replace(/[\p{Default_Ignorable_Code_Point}\u2800\s]+/gu, '');
+
 /**
  * 글을 고른다: 글자 꼴을 하나로 맞추고(NFC), 눈에 보이지 않는 글자와 줄바꿈을 빈칸으로 바꾸고, 이어진 빈칸을 하나로 줄이고, 앞뒤 빈칸을 뗀다.
+ * 보이는 글자가 하나도 없으면 빈 글('')을 준다. 그대로 두면 별명도 의견도 빈 상자로 칠판에 뜬다.
  * 줄바꿈을 없애는 것은 한 줄로 보여 주는 자리(이름표, 보기, 의견 카드)에 쓰기 때문이다.
  */
 export function cleanText(raw: string): string {
-  return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = raw.normalize('NFC').replace(UNSEEN, (_, joined?: string) => joined ?? ' ').replace(/\s+/g, ' ').trim();
+  return isBlank(text) ? '' : text;
 }
 
 // 살펴볼 낱말. 이 목록은 화면 묶음에 글자 그대로 실린다. 그래서 교실에서 흔한 것만 짧게 두고, 나머지는 교사의 '가리기'와 '내보내기'가 맡는다.
 // 바른 말 속에 같은 글자가 들어 있으면 그 꼴을 뺀다. 두 가지 뜻으로 쓰는 말(새끼줄, 불이 꺼져, 엄마를 졸라, 미친 영향)은 넣지 않는다.
-// 뒤돌아보는 식 (?<=…) 은 쓰지 않는다. 옛 아이패드(iPadOS 16.3 까지)는 그것을 읽지 못해 화면의 스크립트가 통째로 멈춘다.
+// 여기에서도 뒤돌아보는 식은 쓰지 않는다 (위의 UNSEEN 과 같은 까닭).
 const WORDS: readonly RegExp[] = [
   /씨발|씨팔|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|ㅄ|지랄|ㅈㄹ|존나|좆|썅|개새끼|느금마|니애미/,
   // '시발점', '시발 자동차'(우리나라의 첫 자동차), '다시발견', '9시발표' 는 바른 말이다
@@ -63,6 +71,15 @@ export function checkNickname(raw: string): Checked<string> {
   const flag = flagText(name);
   if (!flag.ok) return no(flag.reason === 'phone' ? '전화번호는 쓰지 않습니다. 다른 별명을 써 봅시다.' : '다른 별명을 써 봅시다.');
   return ok(name);
+}
+
+/** 같은 별명이 이미 있을 때 교사 화면이 고쳐 쓸 별명: '해모둠' → '해모둠 2'. 이미 쓰는 것은 건너뛰고, 10자를 넘지 않게 앞을 줄인다. */
+export function numberedNickname(name: string, taken: readonly string[]): string {
+  for (let n = 2; ; n++) {
+    const tail = ` ${n}`;
+    const out = [...name].slice(0, LIMIT.nickname - tail.length).join('').trimEnd() + tail;
+    if (!taken.includes(out)) return out;
+  }
 }
 
 /** 의견 한 편. 1~60자. 거친 말이 있어도 받는다 (교사 화면이 flagText 로 표시한다). */
