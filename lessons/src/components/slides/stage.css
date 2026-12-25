@@ -445,6 +445,30 @@ body[data-kind='stage'] { background: var(--bg); }
 }
 .qr-close:hover { background: var(--teal-soft); }
 
+/* ───────── 그림 크게 보기 (Z, zoom.ts) ─────────
+   그림은 자르지 않고 화면에 들어가는 가장 큰 크기로 (사진은 원본의 2배까지. --most). 단추와 출처는 그림을 가리지 않게 아래 한 줄에 둔다. */
+.zoom-layer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--navy); color: var(--card); }
+.zoom-layer[hidden] { display: none; }
+.zoom-stand { flex: 1; min-height: 0; display: grid; place-items: center; }
+/* 도해는 바탕이 비어 있어 남색 위에서 선이 보이지 않는다. 장과 같은 바탕을 깐다 */
+.zoom-img { --bar: 72px; width: min(100vw, var(--most), calc((var(--view-h) - var(--bar)) * var(--ratio))); height: auto; aspect-ratio: var(--ratio); object-fit: contain; background: var(--bg); }
+.zoom-img[data-vector] { padding: 24px; }
+.zoom-bar { flex: none; min-height: 72px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 24px; padding: 8px 24px; }
+.zoom-credit { margin: 0; font-size: clamp(16px, 1.25vw, 24px); line-height: 1.3; }
+.zoom-turn { grid-column: 2; margin: 0; display: flex; align-items: center; gap: 12px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zoom-turn[hidden] { display: none; }
+.zoom-bar button { min-height: 56px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
+.zoom-bar button:hover { background: var(--teal-soft); }
+.zoom-bar > [data-close] { grid-column: 3; justify-self: end; }
+@media (max-width: 720px) {
+  .zoom-img { --bar: 136px; }
+  .zoom-bar { grid-template-columns: 1fr auto; }
+  .zoom-credit { grid-column: 1 / -1; }
+  .zoom-turn { grid-column: 1; }
+  .zoom-bar button { padding: 0 10px; }
+  .zoom-bar > [data-close] { grid-column: 2; }
+}
+
 @media print {
   .hud, .notes, .stage-blank, .qr-layer { display: none !important; }
 }

@@ -63,8 +63,10 @@ export const STAGE_COPY = {
   qr: 'QR',
   /** 항목을 하나씩 드러내지 않고 모두 보이는 단추. 켜 두면 화면을 닫을 때까지 이어진다 */
   all: '한꺼번에',
+  /** 지금 장의 그림을 화면 가득 띄우는 단추 (zoom.ts) */
+  zoom: '크게',
   /** 단추 옆 글쇠 안내 */
-  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', desk: 'P', qr: 'Q', exit: 'Esc', all: 'A', timer: 'T' },
+  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', desk: 'P', qr: 'Q', exit: 'Esc', all: 'A', zoom: 'Z', timer: 'T' },
   /** 메모 창의 첫 줄. 뒤의 한 문장은 발표자 창을 열 수 있는 기기에서만 보인다 */
   notesSeen: '아이들이 보는 화면에도 나옵니다. 혼자 볼 때는 PPTX를 내려받아 메모란에서 봅니다.',
   notesDesk: '화면이 둘이면 발표자 창(P)에서 혼자 볼 수 있습니다.',
@@ -77,6 +79,16 @@ export const STAGE_COPY = {
   /** 화면 읽기 프로그램용 */
   slideLabel: (no: number, total: number) => `${total}장 가운데 ${no}번 장`,
   region: '수업 화면',
+} as const;
+
+/** 그림 크게 보기 (Z, zoom.ts) */
+export const ZOOM_COPY = {
+  /** 화면 읽기 프로그램이 읽는 창 이름 */
+  label: '그림 크게 보기',
+  prev: '이전 그림',
+  next: '다음 그림',
+  count: (no: number, total: number) => `${no} / ${total}`,
+  close: '닫기',
 } as const;
 
 /** 활동 장의 시계 (T, timer.ts). 상태는 켜지 않음(ready), 도는 중(run), 멈춤(stop), 끝(done) */

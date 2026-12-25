@@ -2,16 +2,17 @@
 //  - QR 창 (R25)
 //  - 발표자 창: 교사만 보는 창을 따로 연다
 //  - 활동 장의 시계 (T)
+//  - 그림 크게 보기 (Z)
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser, Page } from 'playwright';
-import { ROOT, answerText, loadLesson, scored, slideNotes } from '#lib/content.ts';
+import { ROOT, answerText, creditShort, getMedia, loadLesson, scored, slideNotes, visibleLessons } from '#lib/content.ts';
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { slideProblems } from './helpers.ts';
-import { SCORED_ID, type StageSite, addTimedSlide, current, jamo, load, stageSite } from './stage-site.ts';
-import { DESK_COPY, QR_COPY, STAGE_COPY, TIMER_COPY } from '#src/components/slides/copy.ts';
+import { SCORED_ID, type StageSite, addTimedSlide, current, jamo, load, putSlide, stageSite } from './stage-site.ts';
+import { DESK_COPY, QR_COPY, STAGE_COPY, TIMER_COPY, ZOOM_COPY } from '#src/components/slides/copy.ts';
 import { studentPages } from '#src/components/slides/qr.ts';
 import QRCode from 'qrcode';
 
@@ -26,12 +27,15 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await s?.close(); fs.rmSync(OUT, { recursive: true, force: true }); });
 
-/** 이 파일의 명세: 시험용 명세에 시간을 재는 활동 장을 하나 넣는다 */
+/** 이 파일의 명세: 시험용 명세에 시간을 재는 활동 장 하나와, 두 쪽의 그림이 다른 견주기 장(도해와 사진) 하나를 넣는다 */
 const ACTIVITY = 3;
+const PAIR = { id: '5-2/1/05', no: 3, media: ['01/stone', '02-03/sample'] };
 function content(): string {
   const dir = path.join(OUT, 'content');
   fs.cpSync(FIXTURES, dir, { recursive: true });
   assert.equal(addTimedSlide(dir, { layout: 'activity', title: '돌을 쌓아 봅시다', instructions: ['돌을 셉니다.', '돌을 쌓습니다.'], minutes: 4, materials: ['돌'] }), ACTIVITY);
+  const [left, right] = PAIR.media.map((media, i) => ({ label: ['그림', '사진'][i], points: ['돌을 봅니다.'], media }));
+  putSlide(dir, PAIR.id, PAIR.no, { layout: 'compare', title: '그림과 사진을 견주어 봅시다', left, right });
   return dir;
 }
 
@@ -100,6 +104,19 @@ test('QR 창 (R25): Q 와 단추로 열고, 학생 페이지의 QR 과 주소만
     await page.keyboard.press('q');
     await page.locator('.qr-close').click();
     assert.equal(await layer.isVisible(), false);
+    // 열린 동안 Tab 은 창 안에만 머물고 뒤의 단추를 누를 수 없다. 닫으면 연 단추로 초점이 돌아온다 (accessibility-8)
+    const behind = ['.screen', '.hud', '.notes'];
+    const covered = () => page.evaluate((all) => all.map((x) => document.querySelector(x)!.hasAttribute('inert')), behind);
+    await btn.focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await covered(), [true, true, true]);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate((all) => all.some((x) => document.querySelector(x)!.contains(document.activeElement)), behind), false, `Tab ${i + 1}번`);
+    }
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await covered(), [false, false, false]);
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.act), 'qr');
     // 준비된 학생 페이지가 없으면 싣지 않는다 (확인 퀴즈는 형식이 모든 차시에 요구하므로 실제로는 늘 하나 이상이다)
     const bare = { ...lesson, quiz: { items: [] }, assets: { ...lesson.assets, web_activity: { state: 'planned' } } } as unknown as typeof lesson;
     assert.deepEqual(studentPages(bare), []);
@@ -238,6 +255,100 @@ test('시간을 재지 않는 차시(scored 가 false)의 활동 장에는 분�
     await jamo(page, 'ㅅ');
     assert.equal(await page.locator(`#s${no}`).innerText(), before);
     assert.equal(await page.locator('[data-timer], [data-clock], .stage-clock').count(), 0);
+  } finally { await page.close(); }
+});
+
+test('그림 크게 보기 (Z·ㅋ): 지금 장의 그림을 자르지 않고 화면 가득 띄우고, 열린 동안 글쇠와 누르기는 그 창에서만 듣는다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const layer = page.locator('.zoom-layer');
+  const img = layer.locator('.zoom-img');
+  /** 그려진 크기와 원본의 크기 */
+  const size = (sel: string) => page.locator(sel).evaluate((e) => {
+    const i = e as HTMLImageElement; const r = i.getBoundingClientRect();
+    return { w: r.width, h: r.height, x: r.x, y: r.y, nw: i.naturalWidth, nh: i.naturalHeight };
+  });
+  const shown = () => img.evaluate((e) => new URL((e as HTMLImageElement).src).pathname);
+  const pair = loadLesson(PAIR.id);
+  try {
+    await load(page, `${s.url}/${PAIR.id}/slides/#${PAIR.no}`);
+    const [one, two] = await page.locator(`#s${PAIR.no} .media img`).evaluateAll((els) => els.map((e) => new URL((e as HTMLImageElement).src).pathname));
+    // 열기 전에는 그림을 받지 않는다
+    assert.equal(await img.getAttribute('src'), null);
+    await jamo(page, 'ㅋ');
+    assert.equal(await layer.isVisible(), true);
+    assert.equal(await shown(), one);
+    assert.equal(await layer.locator('.zoom-credit').textContent(), creditShort(getMedia(pair, PAIR.media[0])));
+    // 다음·이전 글쇠는 장이 아니라 그림을 옮긴다. 단추도 같다
+    await page.keyboard.press('PageDown');
+    assert.equal(await shown(), two);
+    assert.equal(await layer.locator('.zoom-count').textContent(), ZOOM_COPY.count(2, 2));
+    assert.equal(await layer.locator('.zoom-credit').textContent(), creditShort(getMedia(pair, PAIR.media[1])));
+    await img.evaluate((e) => (e as HTMLImageElement).decode());
+    const photo = await size('.zoom-img');
+    // 자르거나 찌그러뜨리지 않고, 사진은 원본의 2배까지, 화면과 아랫줄을 넘지 않는다
+    assert.ok(Math.abs(photo.w / photo.h - photo.nw / photo.nh) < 0.01, JSON.stringify(photo));
+    const bar = (await layer.locator('.zoom-bar').boundingBox())!;
+    assert.ok(photo.w <= photo.nw * 2 + 1 && photo.x >= 0 && photo.y >= 0 && photo.y + photo.h <= bar.y + 1, JSON.stringify({ photo, bar }));
+    await layer.getByRole('button', { name: ZOOM_COPY.next }).click();
+    assert.equal(await shown(), one);
+    // 도해는 흐려지지 않으므로 화면 높이를 다 쓴다
+    const drawing = await size('.zoom-img');
+    const onSlide = await size(`#s${PAIR.no} .media img >> nth=0`);
+    assert.ok(drawing.h > 1080 * 0.9 && drawing.h > 1.5 * onSlide.h, JSON.stringify({ drawing, onSlide }));
+    // 그림을 눌러도, 바깥을 눌러도 장은 넘어가지 않는다. 바깥을 누르면 닫힌다
+    await img.click();
+    assert.equal(await layer.isVisible(), true);
+    await page.mouse.click(10, 300);
+    assert.equal(await layer.isVisible(), false);
+    assert.equal(await img.getAttribute('src'), null);
+    assert.equal(await current(page), PAIR.no);
+    // Z, Esc, 닫기 단추로도 닫는다. Esc 는 차시 안내로 나가지 않는다
+    for (const close of ['z', 'Escape']) {
+      await page.keyboard.press('z');
+      assert.equal(await layer.isVisible(), true);
+      await page.keyboard.press(close);
+      assert.equal(await layer.isVisible(), false, close);
+    }
+    assert.equal(new URL(page.url()).pathname, `/${PAIR.id}/slides/`);
+    // 조작 단추의 '크게'. 그림이 없는 장에는 단추가 없고 Z 도 아무 일을 하지 않는다
+    await page.mouse.move(900, 500); await page.mouse.move(960, 540);
+    await page.locator('[data-act="zoom"]').click();
+    await layer.getByRole('button', { name: ZOOM_COPY.close }).click();
+    assert.equal(await layer.isVisible(), false);
+    await page.goto(`${s.url}/${PAIR.id}/slides/#4`);
+    assert.equal(await page.locator('.slide:not([hidden]) .media').count(), 0);
+    await page.keyboard.press('z');
+    assert.equal(await layer.isVisible(), false);
+    assert.equal(await page.locator('[data-act="zoom"]').evaluate((e) => (e as HTMLElement).hidden), true);
+    // 사진을 그냥 누르면 지금처럼 다음 장으로 간다
+    await page.goto(`${s.url}/${PAIR.id}/slides/#2`);
+    const r = (await page.locator('#s2 .media img').boundingBox())!;
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    assert.equal(await current(page), 3);
+  } finally { await page.close(); }
+});
+
+test('크게 본 그림에도 언제나 그 그림의 출처 표시가 있다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  const credit = page.locator('.zoom-credit');
+  try {
+    let seen = 0;
+    for (const lesson of visibleLessons()) {
+      for (let no = 1; no <= lesson.slides.length; no++) {
+        await load(page, `${s.url}/${lesson.id}/slides/#${no}`);
+        const want = await page.locator(`#s${no} .media`).evaluateAll((els) => els.map((e) => e.querySelector('.media-credit')?.textContent));
+        await page.keyboard.press('z');
+        assert.equal(await page.locator('.zoom-layer').isVisible(), want.length > 0, `${lesson.id} ${no}번 장`);
+        for (const text of want) {
+          assert.ok(text && await credit.isVisible(), `${lesson.id} ${no}번 장의 그림에 출처 표시가 없습니다`);
+          assert.equal(await credit.textContent(), text, `${lesson.id} ${no}번 장`);
+          await page.keyboard.press('ArrowRight');
+          seen++;
+        }
+        if (want.length) await page.keyboard.press('z');
+      }
+    }
+    assert.ok(seen >= 5, `그림 ${seen}개`);
   } finally { await page.close(); }
 });
 
