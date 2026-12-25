@@ -363,7 +363,7 @@ function fakeWake() {
     locks.push(lock);
     return lock;
   } } });
-  Object.assign(window, { log, answer, look: async (next: 'hidden' | 'visible') => {
+  Object.assign(window, { log, answer, held: () => locks.filter((lock) => !lock.released).length, look: async (next: 'hidden' | 'visible') => {
     state = next;
     // 창이 가려지면 브라우저가 스스로 놓는다
     if (next === 'hidden') for (const lock of locks) lock.released = true;
@@ -371,7 +371,7 @@ function fakeWake() {
     await new Promise((done) => setTimeout(done));
   } });
 }
-type Wake = Win & { look(next: 'hidden' | 'visible'): Promise<void>; answer: { now: () => Promise<void> } };
+type Wake = Win & { look(next: 'hidden' | 'visible'): Promise<void>; answer: { now: () => Promise<void> }; held(): number };
 
 test('화면 꺼짐 막기: 두 번 불러도 하나만 걸고, 화면이 다시 보이면 또 걸고, stop() 하면 놓는다', { skip }, async () => {
   await visit(trusted, async (page) => {
@@ -421,6 +421,30 @@ test('화면 꺼짐 막기: 거절당해도 조용하고 다시 보일 때 또 �
     assert.equal(log.at(-1), '놓기');
     assert.ok(log.filter((line) => line === 'screen 걸기').length >= 3);
   }, { init: fakeWake });
+});
+
+test('화면 꺼짐 막기: 누르기 전에는 거절하는 브라우저(사파리)에서는 처음 누를 때 걸고, stop() 뒤에는 눌러도 걸지 않는다', { skip }, async () => {
+  for (const press of [(page: Page) => page.click('#still'), (page: Page) => page.keyboard.press('ArrowRight')]) {
+    await visit(trusted, async (page) => {
+      const held = () => page.evaluate(async () => { await new Promise((done) => setTimeout(done)); return (window as unknown as Wake).held(); });
+      await page.evaluate(() => {
+        const { parts, answer } = window as unknown as Wake;
+        let pressed = false;
+        for (const type of ['click', 'keydown']) window.addEventListener(type, () => { pressed = true; }, true);
+        answer.now = async () => { if (!pressed) throw new DOMException('아직 누르지 않음', 'NotAllowedError'); };
+        const awake = parts.keepAwake();
+        document.querySelector('h1')!.addEventListener('click', () => awake.stop());
+      });
+      assert.equal(await held(), 0, '이 시험은 처음에 거절당해야 뜻이 있습니다');
+      await press(page);
+      assert.equal(await held(), 1);
+      await press(page);
+      assert.equal(await held(), 1, '이미 걸려 있으면 더 걸지 않습니다');
+      await page.click('h1');
+      await press(page);
+      assert.equal(await held(), 0);
+    }, { init: fakeWake });
+  }
 });
 
 // ───────── 누름 세기 ─────────
