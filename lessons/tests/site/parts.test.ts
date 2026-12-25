@@ -217,6 +217,9 @@ test('QR 그림 저장: 1024×1024 PNG 이고, 칸마다 QR 과 같고, 흰 테�
     }, JOIN);
     for (const [box, url, want] of [['#built', QUIZ, '5-2_1단원_1차시_확인 퀴즈_QR.png'], ['#late', JOIN, '함께하기_QR.png']] as const) {
       const { name, file } = await saveQr(page, box);
+      // 이 말은 2초만 보인다. 그림을 읽기 전에 먼저 본다.
+      assert.equal(await face(page, `${box} [data-qrt="save"]`), '내려받습니다');
+      assert.equal(await page.textContent(`${box} [role="status"]`), 'QR 그림을 내려받습니다');
       assert.equal(name, want);
       const seen = await readPng(page, file, url);
       assert.deepEqual({ width: seen.width, height: seen.height, square: seen.square, wrong: seen.wrong }, { width: 1024, height: 1024, square: true, wrong: 0 }, box);
@@ -224,9 +227,47 @@ test('QR 그림 저장: 1024×1024 PNG 이고, 칸마다 QR 과 같고, 흰 테�
       assert.ok(Number.isInteger(seen.cell), `한 칸이 ${seen.cell}px 입니다`);
       assert.deepEqual(seen.colours.sort(), ['19,44,61,255', '255,255,255,255'], '흰 바탕과 남색 칸뿐이어야 합니다');
       assert.ok(seen.quiet >= 4, `흰 테두리가 ${seen.quiet}칸입니다`);
-      assert.equal(await face(page, `${box} [data-qrt="save"]`), '내려받습니다');
-      assert.equal(await page.textContent(`${box} [role="status"]`), 'QR 그림을 내려받습니다');
     }
+  });
+});
+
+test('QR 그림 저장: 방이 바뀌어 주소만 다시 채워도 새 방의 QR 을 저장한다', { skip }, async () => {
+  const NEXT = 'https://example.kr/live/join/?c=WXYZ67';
+  await visit(trusted, async (page) => {
+    await page.evaluate(async ({ join, next }) => {
+      const { parts } = window as unknown as Win;
+      const [late, spot] = [document.querySelector('#late')!, document.querySelector('#late .spot')!];
+      const svg = await parts.qrSvg(join, '참여 주소 QR 코드');
+      spot.replaceChildren(svg);
+      parts.setQrTools(late, { url: join, file: '함께하기_QR.png', svg });
+      spot.replaceChildren(await parts.qrSvg(next, '참여 주소 QR 코드'));
+      parts.setQrTools(late, { url: next });
+    }, { join: JOIN, next: NEXT });
+    const { file } = await saveQr(page, '#late');
+    assert.equal((await readPng(page, file, NEXT)).wrong, 0, '앞 방의 QR 을 저장했습니다');
+  });
+});
+
+test('QR 그림 저장: 기다리게 하지 않고, 두 번 이어 눌러도 그림은 한 장이고, 말이 돌아온 뒤에 누르면 또 저장한다', { skip }, async () => {
+  await visit(trusted, async (page) => {
+    const save = '#built [data-qrt="save"]';
+    // 누름을 다 처리했을 때 내려받기가 이미 시작되어 있어야 한다. 1~2초 늦는 때가 있으면 눌리지 않은 줄 알고 또 누른다.
+    assert.equal(await page.evaluate((save) => {
+      const { click } = HTMLAnchorElement.prototype;
+      let begun = 0;
+      HTMLAnchorElement.prototype.click = () => { begun += 1; };
+      document.querySelector<HTMLElement>(save)!.click();
+      HTMLAnchorElement.prototype.click = click;
+      return begun;
+    }, save), 1);
+    await page.waitForSelector(`${save}:not([data-said])`);
+    const names: string[] = [];
+    page.on('download', (d) => names.push(d.suggestedFilename()));
+    await Promise.all([page.waitForEvent('download'), page.dblclick(save)]);
+    await page.waitForSelector(`${save}:not([data-said])`);
+    assert.equal(names.length, 1);
+    await saveQr(page, '#built');
+    assert.equal(names.length, 2);
   });
 });
 
@@ -308,6 +349,26 @@ test("'보내기'는 그 기능이 있는 기기에서만 보이고, 이름과 �
       const { fail } = window as unknown as { fail?: string };
       if (fail) throw new DOMException('보내지 못함', fail);
     };
+  } });
+});
+
+test("'보내기'를 두 번 이어 눌러도 한 번만 부르고, 복사해 둔 다른 글을 지우지 않는다. 앞의 보내기가 끝났다는 답이 없는 기기에서도 단추가 죽지 않는다", { skip }, async () => {
+  await visit(trusted, async (page) => {
+    const press = page.locator('#built [data-qrt="share"]');
+    const log = () => page.evaluate(() => (window as unknown as Win).log);
+    await press.dblclick();
+    assert.deepEqual(await log(), [{ title: '확인 퀴즈', url: QUIZ }]);
+    assert.equal(await page.locator('#built [data-said]').count(), 0);
+    await page.waitForTimeout(2100);
+    await press.click();
+    await page.waitForSelector('#built [data-qrt="copy"][data-said]', { timeout: 3000 });
+    assert.equal((await log()).at(-1), QUIZ);
+  }, { init: () => {
+    const log: unknown[] = [];
+    Object.assign(window, { log });
+    navigator.clipboard.writeText = async (text) => void log.push(text);
+    // 규격대로, 앞의 보내기가 끝나지 않았으면 InvalidStateError 로 거절한다
+    navigator.share = (data) => log.push(data) > 1 ? Promise.reject(new DOMException('앞의 보내기가 끝나지 않음', 'InvalidStateError')) : new Promise(() => {});
   } });
 });
 
