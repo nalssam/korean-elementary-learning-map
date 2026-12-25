@@ -9,7 +9,7 @@
 import { LIMIT, ROOM_TTL_MS, postKey } from './model.ts';
 import type { Answer, Mode, MyPost, Player, Post, RoomMeta, RoomState } from './model.ts';
 import { readAnswer, readAnswers, readMap, readMeta, readPlayer, readPost, readState } from './read.ts';
-import { ConnectError } from './transport.ts';
+import { ConnectError, within } from './transport.ts';
 import type { ConnectReason, Transport, Unsubscribe } from './transport.ts';
 import { checkNickname, checkPost } from './validate.ts';
 
@@ -246,14 +246,6 @@ export async function openTransport(sdk: Sdk, wait = CONNECT_WAIT_MS): Promise<F
     void sdk.close().catch(() => undefined);
     throw error instanceof ConnectError ? error : new ConnectError(connectReason(error), error);
   }
-}
-
-/** 정한 시간 안에 끝나지 않으면 그 까닭으로 던진다 */
-function within<T>(work: Promise<T>, wait: number, reason: ConnectReason): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new ConnectError(reason)), wait);
-    work.then(resolve, reject).finally(() => clearTimeout(timer));
-  });
 }
 
 /** 데이터베이스가 이어졌다고 할 때(.info/connected 가 true)까지 기다린다 */

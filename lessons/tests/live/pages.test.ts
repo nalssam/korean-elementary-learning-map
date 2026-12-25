@@ -399,7 +399,7 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
 
     await host.getByRole('button', { name: '마감' }).click();
     await host.waitForSelector(shown('end'));
-    await a.waitForFunction(() => document.querySelector<HTMLElement>('[data-el="post-closed"]')?.hidden === false);
+    await until(a, 'post-closed', '선생님이 의견 받기를 마쳤습니다.');
     assert.equal(await el(a, 'post-form').isVisible(), false, '마감 뒤에는 의견을 낼 수 없다');
     const [boardFile] = await Promise.all([host.waitForEvent('download'), host.getByRole('button', { name: '결과 내려받기 (CSV)' }).click()]);
     await boardFile.saveAs(path.join(OUT, 'board.csv'));
