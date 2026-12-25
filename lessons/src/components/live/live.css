@@ -62,7 +62,8 @@ body[data-kind='live'] .site-notice { margin-top: var(--s7); }
 .lv-btn-primary { background: var(--navy); color: var(--card); }
 .lv-btn-primary:hover { border-color: var(--teal); background: var(--teal); }
 .lv-btn-small { min-height: var(--tap); padding: var(--s1) var(--s4); border-width: 2px; border-radius: var(--radius-sm); font-size: var(--fs-sm); }
-.lv-btn[disabled], .lv-btn[aria-disabled='true'] { border-color: var(--line); background: var(--paper); color: var(--gray); cursor: default; }
+/* 단계가 막 바뀌어 잠깐 누르기를 받지 않는 단추(data-wait)는 회색으로 바꾸지 않는다 */
+.lv-btn[disabled], .lv-btn[aria-disabled='true']:not([data-wait]) { border-color: var(--line); background: var(--paper); color: var(--gray); cursor: default; }
 /* 화면마다 맨 아래의 단추 줄. 으뜸 단추가 하나이고 가장 크다. 긴 목록 아래에서도 보이도록 화면 아래에 붙는다. */
 .lv-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s6); padding: var(--s4) 0; border-top: 2px solid var(--line); background: var(--bg); }
 .lv-actions .lv-btn-primary { min-width: min(100%, 14em); font-size: var(--fs-xl); min-height: calc(var(--btn) * 1.25); }
@@ -155,6 +156,12 @@ textarea.lv-input { resize: vertical; line-height: 1.4; }
 /* Qr.astro 와 같은 색: 바탕은 늘 밝게, 칸은 늘 짙게 */
 .lv-qr .qr-ground { fill: var(--card); }
 .lv-qr .qr-ink { fill: var(--navy); }
+/* 연습 모드: QR 은 남기되 가운데를 띠로 덮어, 찍으면 들어올 수 있는 것처럼 보이지 않게 한다 (덮으면 읽히지도 않는다) */
+.lv-qr-box { position: relative; }
+.lv-qr-band { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: var(--s4) var(--s3); background: var(--navy); color: var(--card); font-size: var(--fs-lg); font-weight: var(--fw-heading); line-height: 1.35; text-align: center; }
+.lv-practice p { margin: 0; }
+.lv-practice-text { font-size: var(--fs-lg); font-weight: var(--fw-heading); line-height: 1.45; }
+.lv-practice p + p { margin-top: var(--s4); }
 .lv-people { display: grid; gap: var(--s4); align-content: start; padding: var(--s5); border: 3px solid var(--navy); border-radius: var(--radius); background: var(--card); }
 .lv-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .lv-chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: var(--s1) var(--s1) var(--s1) var(--s4); border-radius: var(--radius-pill); background: var(--tone, var(--paper)); font-size: var(--fs-md); font-weight: 700; }
