@@ -3,10 +3,10 @@
 // scripts/render-pdf.mjs 가 PDF 를 찍은 뒤에 같은 로컬 서버와 Chromium 으로 부른다. PDF 를 찍는 코드와 섞지 않으려고 파일을 나눴다.
 // 이 파일만 따로 돌리지 않는다 (node scripts/render-pdf.mjs 가 차례를 맡는다. --kind slides 처럼 주면 그 미리보기만 찍는다).
 //
-// visibleLessons() 의 차시마다, 페이지가 있는 자료(ASSET_ROUTE 의 일곱) 가운데 준비된 것 하나에 한 장 → thumbFile(id, kind)
-//   인쇄물(학습지·카드·컬러링 도안·페이퍼크래프트)  첫 쪽(.sheet)의 윗부분을 쪽 폭 그대로 4:3 으로     480 × 360 (가로 쪽은 쪽 전체 480 × 339)
+// visibleLessons() 의 차시마다, 페이지가 있는 자료(ASSET_ROUTE) 가운데 준비된 것 하나에 한 장 → thumbFile(id, kind)
+//   여는 페이지가 종이인 것(학습지·카드·평가지 등)  첫 쪽(.sheet)의 윗부분을 쪽 폭 그대로 4:3 으로     480 × 360 (가로 쪽은 쪽 전체 480 × 339)
 //   수업 화면                                     1번 장 전체를 1920 × 1080 무대에서                 480 × 270
-//   확인 퀴즈·웹 활동                              폭 360px 휴대폰 화면의 위쪽 480px                  270 × 360
+//   아이가 여는 화면(확인 퀴즈·웹 활동 등)          폭 360px 휴대폰 화면의 위쪽 480px                  270 × 360
 // JPEG, 폭 480px·60KB 이하. 찍기 전에 남의 그림(img[data-licence])을 가린다: 줄인 그림에서는 곁의 출처 표시를 읽을 수 없고,
 // 쪽의 윗부분만 찍으면 사진이 잘릴 수 있다 (5·6절). 가린 자리에는 '그림 자리'(종이색 바탕, 1px 선, 가운데 작은 그림 표시)를 얹고
 // 그 그림의 출처 표시도 함께 가린다 (coverLicensed). 빈 상자와 출처 한 줄만 남으면 카드에서 그림이 깨진 것처럼 읽혔다.
@@ -15,11 +15,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, lessonRoute, printJobs, readyKinds, thumbFile } from '#lib/content.ts';
-import { ASSET_LABEL, ASSET_ROUTE } from '#lib/site.ts';
+import { ASSET_LABEL, ASSET_ROUTE, opensPaper } from '#lib/site.ts';
 
 /** 미리보기 그림이 있는 자료 (페이지가 있는 자료, KIND 차례는 ASSET_ROUTE 의 차례) */
 export const THUMB_KINDS = Object.keys(ASSET_ROUTE);
-const PRINT = new Set(['worksheet', 'cards', 'coloring', 'papercraft']);
 /** 폭과 무게의 한도 (R52). checks/outputs.mjs 가 같은 값으로 본다. */
 export const THUMB_MAX = { width: 480, bytes: 60 * 1024 };
 // JPEG 의 질. 60KB 를 넘으면 한 단계씩 낮춰 다시 찍는다. 글자가 많은 쪽도 대개 첫 단계에서 30KB 남짓이다.
@@ -35,13 +34,13 @@ const SHEET_WIDTH = { portrait: 210 * MM, landscape: 297 * MM };
  * 큰 그림을 줄인 것보다 글자가 또렷하다.
  */
 function shotOf(kind, orientation) {
-  if (PRINT.has(kind)) {
+  if (opensPaper(kind)) {
     // 쪽 폭이 그대로 480px 이 되게 (찍는 자리는 shoot() 이 쪽의 윗부분 4:3 으로 정한다)
     const width = SHEET_WIDTH[orientation ?? 'portrait'];
     return { what: 'sheet', viewport: { width: Math.ceil(width) + 200, height: Math.ceil(width) + 200 }, scale: THUMB_MAX.width / width, size: [480, 360] };
   }
   if (kind === 'slides') return { what: 'screen', viewport: { width: 1920, height: 1080 }, scale: 0.25, size: [480, 270] };
-  // 확인 퀴즈·웹 활동: 아이가 휴대폰으로 연 첫 화면
+  // 아이가 휴대폰으로 연 첫 화면
   return { what: 'screen', viewport: { width: 360, height: 480 }, scale: 0.75, size: [270, 360], mobile: true };
 }
 

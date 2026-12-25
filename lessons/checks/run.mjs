@@ -19,10 +19,12 @@ import { UsageError, gitRoot, parseArgs, rel } from './lib.mjs';
 import { fileImageSize } from './files.mjs';
 import { REVIEW_LABEL } from '#lib/site.ts';
 import { REVIEW_KINDS } from '#schema/lesson.ts';
+import { ADDON_KINDS, ADDON_SCHEMA, isPlay } from '#schema/addon.ts';
 import { BANNED, CLASSROOM, EMOJI, PAIN_WORDS, SERVICES, fileNameTitle, isPlayPath, parseAllow, straightQuotes, svgProblems } from './rules.mjs';
 
 const USAGE = `쓰는 법: npm run check [-- --push] [-- --base <기준 가지>]
   --push   베끼기 검사 기록이 없거나 낡았으면 실패로 칩니다 (기본 가지의 CI 와 날쌤의 컴퓨터에서만 붙입니다)
+  --only   그 묶음(과 그 곁자료)만 봅니다. 예: --only 5-2/1/01, --only 5-2/1/01#test, --only 5-2/1
   --base   그 가지에서 공개되어 있던 차시의 사실이 바뀌었는지 봅니다. 예: --base origin/main`;
 
 const MB = 1024 * 1024;
@@ -40,10 +42,11 @@ class Section {
  * 검사 문구 앞의 자리("slides[3]", "media.stone", "사실 f1")를 교사가 찾을 수 있는 꼴로 바꾼다:
  * "52번째 줄 · slides · 4번째". 번호는 사람이 세는 대로 1부터 센다 (형식 오류 문구와 같다).
  */
-function locator(id) {
-  const file = c.lessonFile(id);
+function locator(key) {
+  const file = c.keyFile(key);
+  const { kind } = c.splitKey(key);
   let parsed;
-  try { parsed = c.parseSpecText(Lesson, fs.readFileSync(file, 'utf8'), file); } catch { return (s) => s; }
+  try { parsed = c.parseSpecText(kind ? ADDON_SCHEMA[kind] : Lesson, fs.readFileSync(file, 'utf8'), file); } catch { return (s) => s; }
   const { data, lineOf } = parsed;
   const toPath = (where) => {
     const fact = /^사실 (f\d+)$/.exec(where);
@@ -90,7 +93,7 @@ function readAllow(file) {
 }
 
 /** 차시표와 명세가 읽히는가 */
-function loadAll(out) {
+function loadAll(out, only) {
   const reg = new Section('registry', `차시표 (${rel(path.join(c.contentDir(), 'registry.yaml'))})`);
   out.push(reg);
   try {
@@ -104,17 +107,22 @@ function loadAll(out) {
     if (/\/[^/]*lesson[^/]*$/i.test(o)) reg.fail('형식', `${o}: 명세 파일 이름이 틀려 읽히지 않습니다. 이름을 소문자 lesson.yaml 로 고칩니다`);
     else reg.fail('형식', `${o}/lesson.yaml: 차시표에 없는 폴더라 읽히지 않습니다. 폴더 이름을 차시표(content/registry.yaml)의 묶음 id 와 같게 고칩니다 (예: 5-2/1/02)`);
   }
+  for (const o of c.orphanAddons()) reg.fail('형식', `${o}: 읽히지 않는 파일입니다. 곁자료는 content/<묶음 id>/add/<종류>.yaml, 그 그림은 add/media/ 에 둡니다 (종류: ${ADDON_KINDS.join(', ')})`);
   const lessons = [];
-  for (const id of c.lessonIds()) {
-    const sec = new Section(id, id);
+  // 차시 명세와 그 곁자료를 같은 길로 읽는다. doc 은 글을 뽑고 사실을 견줄 것, lesson 은 무게와 차시를 물을 것(곁자료면 그 보기)이다.
+  const keys = c.lessonIds().flatMap((id) => [id, ...c.addonKinds(id).map((k) => `${id}#${k}`)]).filter((k) => !only || k === only || k.startsWith(only.includes('#') ? only : `${only}#`) || k.startsWith(`${only}/`));
+  for (const key of keys) {
+    const sec = new Section(key, key);
     out.push(sec);
     try {
-      const lesson = c.loadLesson(id);
-      sec.title = `${id}  ${lesson.title}  (${c.isPublic(lesson) ? '공개' : '초안'})`;
-      lessons.push({ lesson, sec, loc: locator(id) });
+      const { id, kind } = c.splitKey(key);
+      const doc = kind ? c.loadAddon(id, kind) : c.loadLesson(id);
+      const own = kind ? doc.addon : doc;
+      sec.title = `${key}  ${own.title}  (${own.status !== 'published' ? '초안' : doc.held?.length ? `공개로 적었으나 ${doc.held.join(', ')} 를 기다림` : '공개'})`;
+      lessons.push({ key, doc, own, lesson: kind ? doc.view : doc, sec, loc: locator(key) });
     } catch (e) {
       if (!(e instanceof c.SpecError)) { sec.fail('형식', `읽다가 멈췄습니다: ${e.message}`); continue; }
-      sec.title = `${id}  (${rel(e.file)})`;
+      sec.title = `${key}  (${rel(e.file)})`;
       // 형식 오류는 '형식', 공개된 차시가 공개 조건을 잃은 것은 '검수 기록' 갈래로 보인다 (SpecError.category)
       for (const i of e.issues) sec.fail(e.category ?? '형식', i);
     }
@@ -122,14 +130,14 @@ function loadAll(out) {
   return { reg, lessons };
 }
 
-function checkFacts({ lesson, sec, loc }) {
-  for (const i of factIssues(lesson)) sec.fail('사실', loc(i));
-  for (const i of sourceIssues(lesson)) sec.fail('출처', loc(i));
+function checkFacts({ doc, sec, loc }) {
+  for (const i of factIssues(doc)) sec.fail('사실', loc(i));
+  for (const i of sourceIssues(doc)) sec.fail('출처', loc(i));
 }
 
-function checkWords({ lesson, sec, loc }) {
+function checkWords({ doc, lesson, sec, loc }) {
   const seen = new Set();
-  const strings = [...c.childStrings(lesson), ...c.teacherStrings(lesson)].filter((s) => !seen.has(s.path) && seen.add(s.path));
+  const strings = [...c.childStrings(doc), ...c.teacherStrings(doc)].filter((s) => !seen.has(s.path) && seen.add(s.path));
   for (const s of strings) {
     for (const b of BANNED) if (b.re.test(s.text)) sec.fail('표현', at(loc, s.path, b.say));
     // 출처 칸(사실의 출처, 그림의 credit, 읽기 자료·짧은 글의 source)은 남의 자료 이름을 밝히는 자리라 서비스 이름 검사에서 뺀다.
@@ -145,13 +153,13 @@ function checkWords({ lesson, sec, loc }) {
     }
   }
   // 교실에서 해 본 듯한 말은 교사가 읽는 글에서만 본다. 사실의 문장과 출처는 출처가 뒷받침하므로 뺀다.
-  for (const s of c.teacherStrings(lesson)) {
+  for (const s of c.teacherStrings(doc)) {
     if (/^facts\[/.test(s.path) || /\.credit\./.test(s.path)) continue;
     for (const r of CLASSROOM) if (r.re.test(s.text)) sec.note('표현', at(loc, s.path, r.say));
   }
   if (!c.scored(lesson)) {
-    for (const s of c.childStrings(lesson)) {
-      const w = isPlayPath(s.path) && PAIN_WORDS.exec(s.text);
+    for (const s of c.childStrings(doc)) {
+      const w = (doc.addon ? isPlay(doc.kind) : isPlayPath(s.path)) && PAIN_WORDS.exec(s.text);
       if (w) sec.note('표현', at(loc, s.path, `무게가 있는 차시의 놀이 자료에 피해 낱말("${w[0]}")이 나옵니다. 학습지의 읽기와 생각 쓰기로 옮길 수 있는지 봅니다`));
     }
   }
@@ -211,9 +219,9 @@ function checkStepPictures({ lesson, sec, loc }) {
   });
 }
 
-function checkMedia({ lesson, sec, loc }) {
-  lesson.media.forEach((m) => {
-    const file = path.join(c.lessonDir(lesson.id), m.file);
+function checkMedia({ key, own, sec, loc }) {
+  own.media.forEach((m) => {
+    const file = path.join(path.dirname(c.keyFile(key)), m.file);
     if (!fs.existsSync(file)) return; // 로더가 이미 알렸다
     const size = fs.statSync(file).size;
     if (size > MB) sec.fail('그림', at(loc, `media.${m.id}`, `파일이 1MB 를 넘습니다 (${(size / MB).toFixed(1)}MB, ${m.file}). 크기를 줄여 다시 저장합니다`));
@@ -226,6 +234,18 @@ function checkMedia({ lesson, sec, loc }) {
       for (const [line, why] of svgProblems(fs.readFileSync(file, 'utf8'))) sec.fail("그림", `${m.file} ${line}번째 줄: ${why}`);
     }
   });
+}
+
+// 코드에서 글자 상수만 모은다 (주석 속의 글은 뺀다)
+const literals = (code) => [...code.matchAll(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)]
+  .flatMap((m) => (m[1] ? [m[1].replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))] : []));
+/** 놀이 곁자료의 장면 코드. 글은 명세의 body 에 있어야 문장 다듬기·사실 대조·금지 표현 검사가 본다. */
+function checkScenes({ key, sec }) {
+  if (!c.splitKey(key).kind) return;
+  for (const file of c.moduleFiles(key)) {
+    const words = literals(fs.readFileSync(file, 'utf8')).filter((s) => /[가-힣]/.test(s));
+    if (words.length) sec.fail('형식', `${rel(file)}: 장면 코드에 글이 있습니다 (${words.slice(0, 3).join(', ')}${words.length > 3 ? ` 등 ${words.length}곳` : ''}). 글은 곁자료의 body 로 옮깁니다`);
+  }
 }
 
 /** 전개도 모듈 (11절 '전개도') */
@@ -261,15 +281,16 @@ async function checkPapercraft({ lesson, sec, loc }) {
 function checkTerms(lessons) {
   const allow = readAllow(path.join(c.ROOT, 'checks', 'terms-allow.txt'));
   const order = c.lessonIds();
-  for (const { lesson, sec, loc } of lessons) {
+  const specs = lessons.filter((x) => !x.doc.addon);
+  for (const { doc, lesson, sec, loc } of lessons) {
     const mine = new Set(lesson.terms.new.map((t) => t.term));
-    const later = lessons
+    const later = specs
       .filter((x) => order.indexOf(x.lesson.id) > order.indexOf(lesson.id))
       .flatMap((x) => x.lesson.terms.new.map((t) => ({ term: t.term, from: x.lesson.id })))
       .filter((t) => !mine.has(t.term));
     if (!later.length) continue;
     const hits = new Map();
-    for (const s of c.childStrings(lesson)) {
+    for (const s of c.childStrings(doc)) {
       let text = s.text;
       for (const a of allow) text = text.split(a).join(' ');
       for (const t of later) if (text.includes(t.term)) {
@@ -288,10 +309,10 @@ function checkTerms(lessons) {
 /** 검수 기록: 베끼기 검사 (12·13절) */
 function checkOriginality(lessons, reg, push) {
   const say = push ? 'fail' : 'note';
-  for (const { lesson, sec } of lessons) {
-    const s = c.reviewState(lesson.id).originality;
+  for (const { key, sec } of lessons) {
+    const s = c.reviewState(key).originality;
     if (s === 'pass') continue;
-    const cmd = `npm run check:originality -- ${lesson.id} --record`;
+    const cmd = `npm run check:originality -- ${key} --record`;
     if (s === 'none') sec[say]('검수 기록', `베끼기 검사 기록이 없습니다 (${cmd})`);
     else if (s === 'stale') sec[say]('검수 기록', `베끼기 검사를 받은 뒤에 내용이 바뀌었습니다. 다시 검사해 기록합니다 (${cmd})`);
     else sec[say]('검수 기록', `베끼기 검사의 마지막 기록이 fix 입니다. 고친 뒤 다시 검사해 기록합니다 (${cmd})`);
@@ -337,10 +358,10 @@ export function gapSummary(gaps) {
 }
 
 function checkProgress(lessons) {
-  for (const { lesson, sec } of lessons) {
-    if (lesson.status === 'published') continue; // 공개된 차시가 조건을 잃으면 로더가 이미 '검수 기록' 으로 막았다
+  for (const { key, own, sec } of lessons) {
+    if (own.status === 'published') continue; // 공개된 차시가 조건을 잃으면 로더가 이미 '검수 기록' 으로 막았다
     let gaps;
-    try { gaps = c.publishGaps(lesson.id); } catch { continue; } // 가리키는 묶음이 읽히지 않으면 그쪽에서 알렸다
+    try { gaps = c.publishGaps(key); } catch { continue; } // 가리키는 묶음이 읽히지 않으면 그쪽에서 알렸다
     sec.note('검수 기록', gapSummary(gaps));
   }
 }
@@ -366,25 +387,26 @@ function checkCorrections(base, out) {
   const where = path.relative(root, fs.realpathSync(repo)).split(path.sep).join('/');
   const listed = execFileSync('git', ['ls-tree', '-r', '--name-only', base, '--', where || '.'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * MB }).toString();
   const prefix = where ? `${where}/` : '';
-  const ids = listed.split('\n')
+  const keys = listed.split('\n')
     .map((f) => (f.startsWith(prefix) ? f.slice(prefix.length) : undefined))
-    .map((f) => f && /^([3-6]-[12]\/\d{1,2}\/\d{2}(?:-\d{2})?)\/lesson\.yaml$/.exec(f)?.[1])
-    .filter(Boolean);
-  for (const id of ids) {
+    .map((f) => f && /^([3-6]-[12]\/\d{1,2}\/\d{2}(?:-\d{2})?)\/(?:lesson|add\/([a-z_]+))\.yaml$/.exec(f))
+    .filter((m) => m && (!m[2] || ADDON_KINDS.includes(m[2])))
+    .map(([, id, kind]) => (kind ? `${id}#${kind}` : id));
+  for (const key of keys) {
     let old;
     try {
-      const before = execFileSync('git', ['show', `${base}:${prefix}${id}/lesson.yaml`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * MB }).toString();
-      old = c.parseLessonText(before, `${base}:${id}`);
+      const before = execFileSync('git', ['show', `${base}:${prefix}${path.relative(repo, c.keyFile(key)).split(path.sep).join('/')}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * MB }).toString();
+      old = c.parseKeyText(key, before, `${base}:${key}`);
     } catch { continue; } // 기준 가지의 명세를 지금 형식으로 읽을 수 없으면 견주지 않는다
     if (old.status !== 'published') continue;
-    const file = c.lessonFile(id);
-    const target = out.find((s) => s.key === id) ?? sec;
+    const file = c.keyFile(key);
+    const target = out.find((s) => s.key === key) ?? sec;
     if (!fs.existsSync(file)) {
-      sec.fail('검수 기록', `${id}: 공개되어 있던 묶음의 명세가 없어졌습니다. 이대로 합치면 종이에 박힌 이 묶음의 주소가 사이트에서 사라집니다. 명세를 되살립니다 (고치는 중이면 지우지 않고 draft 로 내렸다가 같은 PR 에서 다시 공개합니다)`);
+      sec.fail('검수 기록', `${key}: 공개되어 있던 묶음의 명세가 없어졌습니다. 이대로 합치면 종이에 박힌 이 묶음의 주소가 사이트에서 사라집니다. 명세를 되살립니다 (고치는 중이면 지우지 않고 draft 로 내렸다가 같은 PR 에서 다시 공개합니다)`);
       continue;
     }
     let now;
-    try { now = c.parseLessonText(fs.readFileSync(file, 'utf8'), file); } catch { continue; } // 형식 오류는 위에서 알렸다
+    try { now = c.parseKeyText(key, fs.readFileSync(file, 'utf8'), file); } catch { continue; } // 형식 오류는 위에서 알렸다
     if (now.status !== 'published') {
       target.fail('검수 기록', '공개되어 있던 묶음이 draft 로 바뀌었습니다. 이대로 합치면 종이에 박힌 주소가 사이트에서 사라집니다. 다시 검수를 마치고 날쌤이 published 로 적은 뒤에 합칩니다 (CONTRIBUTING.md 7절)');
     }
@@ -415,8 +437,9 @@ function print(out, push) {
     for (const [cat, text] of s.fails) lines.push(`  ${pad('고칠 것', 8)} ${pad(cat, 10)} ${text}`);
     for (const [cat, text] of s.notes) lines.push(`  ${pad('알림', 8)} ${pad(cat, 10)} ${text}`);
   }
-  const count = out.filter((s) => s.key !== 'registry' && s.key !== 'updates').length;
-  lines.push('', `명세 ${count}개 · 고칠 것 ${fails}건 · 알림 ${notes}건`);
+  const keys = out.map((s) => s.key).filter((k) => k !== 'registry' && k !== 'updates');
+  const adds = keys.filter((k) => k.includes('#')).length;
+  lines.push('', `명세 ${keys.length - adds}개${adds ? ` · 곁자료 ${adds}개` : ''} · 고칠 것 ${fails}건 · 알림 ${notes}건`);
   if (fails) lines.push('고칠 것이 있어 통과하지 못했습니다. 위의 줄을 고친 뒤 다시 npm run check 를 돌립니다.');
   else if (notes) lines.push('통과했습니다. 알림은 고치지 않아도 되지만 한 번 읽어 봅니다.');
   else lines.push('통과했습니다.');
@@ -432,20 +455,22 @@ function print(out, push) {
 
 async function main() {
   let args;
-  try { args = parseArgs(process.argv.slice(2), { flags: ['--base'], bools: ['--push'] }); } catch (e) {
+  try { args = parseArgs(process.argv.slice(2), { flags: ['--base', '--only'], bools: ['--push'] }); } catch (e) {
     if (e instanceof UsageError) { console.error(`${e.message}\n\n${USAGE}`); return 2; }
     throw e;
   }
   if (args._.length) { console.error(`모르는 인자입니다: ${args._.join(' ')}\n\n${USAGE}`); return 2; }
   const push = args.bools.has('--push');
   const out = [];
-  const { reg, lessons } = loadAll(out);
+  const { reg, lessons } = loadAll(out, args.flags['--only']);
   // 소식이 가리키는 묶음 id 는 차시표로 확인하므로 차시표가 읽힐 때만 본다
   if (!reg.fails.length) checkUpdates(out);
   for (const l of lessons) {
     checkFacts(l);
     checkWords(l);
     checkMedia(l);
+    checkScenes(l);
+    if (l.doc.addon) continue;
     checkStepPictures(l);
     await checkPapercraft(l);
   }

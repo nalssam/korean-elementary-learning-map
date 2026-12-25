@@ -40,7 +40,7 @@ function landscape(id: string, kind: string): boolean {
   }
 }
 
-test('찍는 자료와 크기: 페이지가 있는 자료 일곱 가지, 인쇄물 480 × 360 · 수업 화면 480 × 270 · 학생 페이지 270 × 360', () => {
+test('찍는 자료와 크기: 페이지가 있는 자료 전부, 여는 곳이 종이면 480 × 360 · 수업 화면 480 × 270 · 학생 페이지 270 × 360', () => {
   assert.deepEqual([...THUMB_KINDS].sort(), Object.keys(ASSET_ROUTE).sort());
   const saved = { ...process.env };
   Object.assign(process.env, ENV);
@@ -101,7 +101,8 @@ test('준비된 자료마다 폭 480px·60KB 이하의 JPEG 을 찍고, 다시 �
   assert.match(r.out, new RegExp(`미리보기 그림 ${slides}장: 새로 찍은 것 ${slides}장`));
   r = render('--kind', 'nothing');
   assert.equal(r.code, 1);
-  assert.match(r.err, /--kind 에는 worksheet · papercraft · coloring · cards · slides · quiz · web_activity 가운데 하나를 적습니다/);
+  // 고를 수 있는 것은 페이지가 있거나 인쇄물이 있는 종류 전부다 (표에서 얻는다)
+  assert.match(r.err, /--kind 에는 worksheet · papercraft · coloring · cards · test · performance · unit_test · escape · slides · quiz · web_activity · world 가운데 하나를 적습니다/);
 });
 
 test('남의 그림(data-licence)은 가리고 찍는다: 가린 그림과 그대로 둔 그림의 미리보기가 다르다', { skip }, () => {

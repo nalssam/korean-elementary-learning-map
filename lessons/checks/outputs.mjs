@@ -13,11 +13,13 @@
 //   - PPTX 안의 그림이 늘어나거나 잘리지 않았는가 (8절)
 //   - 준비된 자료(페이지가 있는 것)마다 미리보기 그림이 있고 폭 480px·60KB 이하의 JPEG 인가, 실리지 않는 자료의 미리보기가 없는가 (10절, R52)
 //   - 차시표의 focus 가 html 에 실리지 않았는가
+//   - 실리지 않는 자료의 페이지·PDF·그림이 묶음 폴더에 남지 않았는가 (공개된 차시에 붙은 초안 곁자료)
+//   - 아이에게 주는 PDF(학생용·짧은 판)에 교사용 벌의 글(정답 풀이, 채점 기준)이 섞이지 않았는가
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
-import { ASSET_LABEL, SITE } from '#lib/site.ts';
+import { ASSET_LABEL, ASSET_ROUTE, SITE } from '#lib/site.ts';
 import { CREDIT_COPY } from '#src/components/slides/copy.ts';
 import { UsageError, parseArgs, rel } from './lib.mjs';
 import { fileImageSize, imageSize, readPdf, readPptx, squash } from './files.mjs';
@@ -96,10 +98,34 @@ export function cssLoads(css) {
 
 // ───────────── 묶음마다 ─────────────
 
+/** 곁자료마다 교사용 벌에만 있어야 하는 글. 짧은 글(정답 낱말 하나)은 문제에도 나올 수 있어서 열 자부터 본다. */
+function teacherOnly(id) {
+  return new Map(c.visibleAddons(id).map((x) => [x.kind, c.teacherStrings(x).filter((s) => s.path.startsWith('body') && squash(s.text).length >= 10)]));
+}
+
+/** 실리는 묶음의 폴더 안에 실리지 않는 자료의 것이 남았는가. 차시가 공개되어도 곁자료는 초안일 수 있다. */
+export function strayMaterials(dist, lesson, report) {
+  const ready = new Set(c.readyKinds(lesson));
+  const addons = c.visibleAddons(lesson.id);
+  const list = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
+  const page = path.join(dist, lesson.id);
+  for (const d of list(page)) {
+    const kind = Object.keys(ASSET_ROUTE).find((k) => ASSET_ROUTE[k] === d);
+    if (kind && !ready.has(kind)) report.fail(rel(path.join(page, d)), `이번 빌드에 실리지 않는 자료(${ASSET_LABEL[kind]})의 페이지입니다`);
+  }
+  const files = path.join(dist, 'files', lesson.id);
+  const pdfs = new Set(c.printJobs(lesson).map((j) => path.basename(j.file)));
+  for (const f of list(files)) if (f.endsWith('.pdf') && !pdfs.has(f)) report.fail(rel(path.join(files, f)), '이번 빌드에 실리지 않는 자료의 PDF 입니다');
+  const media = path.join(dist, 'media', lesson.id, 'add');
+  const own = new Set(addons.flatMap((x) => x.addon.media.map((m) => path.basename(m.file))));
+  for (const f of list(media)) if (!own.has(f)) report.fail(rel(path.join(media, f)), '이번 빌드에 실리지 않는 곁자료의 그림입니다');
+}
+
 async function checkLesson(dist, lesson, report, publicBuild) {
   const id = lesson.id;
-  const draft = !c.isPublic(lesson);
+  const secrets = teacherOnly(id);
   for (const job of c.printJobs(lesson)) {
+    const { draft } = job;
     const file = path.join(dist, job.file);
     const where = rel(file);
     if (!fs.existsSync(file)) { report.fail(where, `${job.label} PDF 가 없습니다 (빌드 3단계 scripts/render-pdf.mjs 가 만듭니다)`); continue; }
@@ -121,6 +147,7 @@ async function checkLesson(dist, lesson, report, publicBuild) {
       try { url = c.absoluteUrl(c.lessonRoute(id)); } catch (e) { report.fail(where, e.message); continue; }
       if (!text.includes(squash(url))) report.fail(where, `PDF 에 안내 페이지 주소(${url})가 없습니다 (바닥글은 sheetFooter() 로 찍습니다)`);
     }
+    if (job.part !== 'teacher') for (const s of secrets.get(job.kind) ?? []) if (text.includes(squash(s.text))) report.fail(where, `교사용 글이 ${job.label} PDF 에 있습니다 (${s.path}): "${s.text.slice(0, 40)}"`);
     if (publicBuild && LOCAL_HOST.test(pdf.text)) report.fail(where, 'PDF 의 글에 localhost·127.0.0.1 주소가 있습니다. 주소는 absoluteUrl() 로 만듭니다');
   }
 
@@ -138,7 +165,7 @@ async function checkLesson(dist, lesson, report, publicBuild) {
   else if (extra.some((t) => !t.startsWith(CREDIT_COPY.heading))) report.fail(where, `${deck.slides}장입니다. 명세의 수업 화면은 ${n}장이고, 그 뒤의 ${extra.length}장이 모두 그림 출처 장이어야 합니다 (8절: 명세의 한 장이 PPTX 한 장)`);
   if (publicBuild && LOCAL_HOST.test(deck.xml)) report.fail(where, 'PPTX 에 localhost·127.0.0.1 주소가 있습니다. 주소는 absoluteUrl() 로 만듭니다');
   const text = squash(deck.text);
-  if (draft && text.includes(squash(SITE.aiNotice))) report.fail(where, `초안의 PPTX 에 "${SITE.aiNotice}" 가 있습니다. 표지에는 footerNotice(lesson) 을 찍습니다`);
+  if (!c.isPublic(lesson) && text.includes(squash(SITE.aiNotice))) report.fail(where, `초안의 PPTX 에 "${SITE.aiNotice}" 가 있습니다. 표지에는 footerNotice(lesson) 을 찍습니다`);
   // 그림은 늘이거나 자르지 않는다 (6·8절). 원본의 가로세로 비율을 지켜 틀 안에 맞춘다.
   const originals = c.shownMedia(lesson, 'slides').map((m) => path.join(c.lessonDir(m.lessonId), m.file));
   const originalBytes = new Map(originals.filter((f) => fs.existsSync(f)).map((f) => [fs.readFileSync(f).toString('base64'), f]));
@@ -281,7 +308,7 @@ async function main() {
     for (const id of bundleDirs(root)) if (!ids.has(id)) report.fail(rel(path.join(root, id)), `이번 빌드에 실리지 않는 묶음의 ${what}입니다 (${publicBuild ? '공개 빌드에 초안이 섞였거나 ' : ''}visibleLessons() 에 없습니다)`);
   }
   for (const lesson of visible) if (!only || lesson.id === only) await checkLesson(dist, lesson, report, publicBuild);
-  for (const lesson of visible) if (!only || lesson.id === only) checkThumbs(dist, lesson, report);
+  for (const lesson of visible) if (!only || lesson.id === only) { checkThumbs(dist, lesson, report); strayMaterials(dist, lesson, report); }
   strayThumbs(dist, ids, report);
   const pages = checkHtml(dist, report, publicBuild);
   await checkObjectFit(dist, pages, report);

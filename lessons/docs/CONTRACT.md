@@ -138,15 +138,16 @@ import { href } from '#src/lib/url.ts';
 |---|---|
 | 차시표 | `allBundles()`, `findBundle(id)`, `bundleOf(lesson)`(차시 번호·쪽수·단원·성취기준·role), `findByPage(학기, 쪽)`, `unitPages(unit)`, `standardsOf(id)`, `standardSummary(code)`, `loadRegistry()`(학기 여덟 개와 `blurb`. 차시표가 아직 없는 학기는 `allBundles()` 에 나오지 않으므로 첫 화면의 학기 타일은 여기에서 얻습니다) |
 | 차시 | `loadLesson(id)`, `visibleLessons()`, `lessonPaths(kind?)`, `readyAssets(lesson)`, `isPublic(lesson)`, `showDrafts()`, `lessonIds()`, `orphanLessons()` |
+| 곁자료 (`content/<id>/add/<kind>.yaml`) | `loadAddon(id, kind)`(읽은 곁자료: `addon`, 차시에 얹은 보기 `view`, 붙들고 있는 묶음 `held`), `visibleAddons(id)`(이번 빌드에 실리는 것), `loadMaterial(id, kind)`(차시 명세에도 곁자료에도 있는 종류의 페이지가 쓴다), `addonKinds(id)`, `orphanAddons()` |
 | 주소·이름 | `lessonRoute(id, sub?)`, `fileRoute(id, name)`, `absoluteUrl(route)`, `downloadName(id, label, ext)`, `lessonsLabel()`, `pagesLabel()`, `semesterLabel()`, `splitId()` |
-| 가리키는 것 | `getMedia(lesson, ref)`, `mediaRoute(lesson, ref)`, `mediaFile(lesson, ref)`, `getFact(lesson, ref)`, `getPassage(lesson, id)`, `termMeaning(lesson, term)`, `shownMedia(lesson, where?)`, `creditShort(m)`, `creditFull(m)`, `creditList(media)` |
+| 가리키는 것 | `getMedia(lesson, ref)`, `mediaRoute(lesson, ref)`, `mediaFile(lesson, ref)`, `getFact(lesson, ref)`, `getPassage(lesson, id)`, `getQuizItem(lesson, ref)`, `termMeaning(lesson, term)`, `shownMedia(lesson, where?)`, `creditShort(m)`, `creditFull(m)`, `creditList(media)` |
 | 흐름·퀴즈 | `flowByLesson(lesson)`, `quizByLesson(lesson)`, `answerText(item)`, `slideNotes(lesson, no)`, `scored(lesson)` |
-| 인쇄물 | `printJobs(lesson)`, `pptxFile(lesson)`, `deckCards(lesson)`, `worksheetKey(lesson)`, `splitFrame(frame)`, `papercraftModuleFile(lesson)`, `xmlText(s)` |
+| 인쇄물 | `printJobs(lesson)`, `printPaths(kind)`(곁자료 인쇄 페이지의 주소: 학생용·짧은 판·교사용 벌마다 하나), `pptxFile(lesson)`, `deckCards(lesson)`, `worksheetKey(lesson)`, `splitFrame(frame)`, `papercraftModuleFile(lesson)`, `xmlText(s)` |
 | 검수·공개 | `footerNotice(lesson?)`, `sheetFooter(lesson)`, `reviewedOn(lesson)`, `sealsOf(id)`, `reviewState(id)`, `publishGaps(id)`, `reviewerKey(by)`, `registrySeal()`, `registryOriginality()`, `COPY_GUARD` |
 | 검사용 글 | `childStrings(lesson)`, `teacherStrings(lesson)`, `recordStrings(lesson)`, `parseLessonText(text)` |
 | 검사 (`#lib/checks.ts`) | `factIssues(lesson)`, `sourceIssues(lesson)`, `factBoxes(lesson)`(사실 대조표에 찍을 글 묶음. 12절) |
-| 플랫폼 페이지 (R41~R52) | `catalog()`(이번 빌드에 실리는 자료 전부. 한 줄의 꼴은 아래), `readyKinds(lesson)`(준비된 자료 종류, `KIND_ORDER` 차례), `formatLine(lesson, kind)`(자료 카드의 한 줄 설명), `semesterProgress(학기)`, `unitProgress(학기, 단원)`, `lessonNeighbours(id)`(같은 학기 안 차시표의 앞뒤 묶음), `courseLine(id, sep?)`("5학년 2학기 1단원 1차시"), `stageFooter(lesson)`(수업 화면·PPTX 의 바닥글 줄. 8절), `slidePhase(lesson, no)`(장을 쓰는 흐름 단계와 "01 도입" 머리말. 8절), `thumbRoute(id, kind)`, `thumbFile(id, kind, argv?)`(미리보기 그림의 주소와 dist 의 자리. 10절), `loadUpdates()`, `visibleUpdates()`, `updatesFile()`(업데이트 소식. 5절) |
-| 파일 자리 | `ROOT`(저장소 뿌리), `hasLesson(id)`, `lessonFile(id)`, `lessonDir(id)`, `contentDir()` — 명세 파일을 고쳐 쓰는 도구(`sign`, `check:originality --record`, `migrate`)가 씁니다. `content/` 를 손으로 잇지 않습니다 (`CONTENT_DIR` 을 따르지 않게 되어 시험이 실제 명세에 서명합니다). `distDir()`, `cacheDir()` — 빌드한 사이트와 캐시의 자리 (10절) |
+| 플랫폼 페이지 (R41~R52) | `catalog()`(이번 빌드에 실리는 자료 전부. 한 줄의 꼴은 아래), `materialsOf(lesson)`(그 차시의 것만), `readyKinds(lesson)`(준비된 자료 종류, `KIND_ORDER` 차례), `formatLine(lesson, kind)`(자료 카드의 한 줄 설명), `semesterProgress(학기)`, `unitProgress(학기, 단원)`, `lessonNeighbours(id)`(같은 학기 안 차시표의 앞뒤 묶음), `courseLine(id, sep?)`("5학년 2학기 1단원 1차시"), `stageFooter(lesson)`(수업 화면·PPTX 의 바닥글 줄. 8절), `slidePhase(lesson, no)`(장을 쓰는 흐름 단계와 "01 도입" 머리말. 8절), `thumbRoute(id, kind)`, `thumbFile(id, kind, argv?)`(미리보기 그림의 주소와 dist 의 자리. 10절), `loadUpdates()`, `visibleUpdates()`, `updatesFile()`(업데이트 소식. 5절) |
+| 파일 자리 | `ROOT`(저장소 뿌리), `hasLesson(id)`, `lessonFile(id)`, `lessonDir(id)`, `splitKey(key)`, `keyFile(key)`, `hasKey(key)`, `parseKeyText(key, text, file)`, `moduleFiles(key)`(열쇠 `5-2/1/01` 이나 `5-2/1/01#test` 가 가리키는 파일), `contentDir()` — 명세 파일을 고쳐 쓰는 도구(`sign`, `check:originality --record`, `migrate`)가 씁니다. `content/` 를 손으로 잇지 않습니다 (`CONTENT_DIR` 을 따르지 않게 되어 시험이 실제 명세에 서명합니다). `distDir()`, `cacheDir()` — 빌드한 사이트와 캐시의 자리 (10절) |
 
 `lib/site.ts` 에는 고정 문구(`SITE`)와 이름표(`ASSET_LABEL`, `ASSET_ROUTE`, `LICENCE_LABEL`, `PER_LABEL`, `SIDES_LABEL`, `ORIENTATION_LABEL`, `REVIEW_LABEL`, `ROLE_LABEL`), 인쇄 기본값(`PRINT_DEFAULT`, `CARDS_PER_SIDE`), 인쇄 안내 한 줄(`printLine(print, pages)`), 양면 인쇄에서 종이를 넘기는 쪽(`DUPLEX_FLIP`. 안내 페이지의 인쇄 줄과 카드 인쇄 페이지의 '양면 맞추기'가 같은 말을 쓴다), 맞고 틀림의 표시(`MARK`, `MARK_LABEL`. 15절)와 따옴표 뒤 조사를 붙여 두는 `keepParticle(text)`(15절)가 있습니다. 같은 것은 여기 적힌 이름으로만 부릅니다.
 
@@ -158,6 +159,8 @@ import { href } from '#src/lib/url.ts';
 | `KIND_ORDER` | 자료 종류를 늘어놓는 차례 (R43) |
 | `KIND_GROUP`, `GROUP_ORDER`, `GROUP_LABEL` | 차시 자료실의 거르기 탭: 수업(`class`: 수업 화면), 인쇄(`print`: 학습지·카드·컬러링 도안·페이퍼크래프트·만들기 세트), 학생 활동(`student`: 확인 퀴즈·웹 활동·방탈출·3D) (R46) |
 | `OPEN_LABEL` | 자료 카드의 여는 단추: 띄우기(수업 화면), 인쇄 페이지(인쇄물), 열기(그 밖) (R47) |
+| `hasQr(kind)`, `isPrinted(kind)`, `opensPaper(kind)` | 종류의 성질. 위의 표에서 얻으므로 종류의 이름을 줄줄이 적은 조건문을 만들지 않습니다: 아이가 QR 로 여는 화면이 있는가, 인쇄물(PDF)이 있는가, 여는 페이지가 종이인가 |
+| `PART_LABEL` | 인쇄물의 벌에 붙는 말: 짧은 판, 교사용 |
 | `ACTIVITY_LABEL` | 웹 활동 네 가지의 이름 (분류하기, 짝 맞추기, 차례 맞추기, 그림에 이름표 놓기) |
 | `LESSON_STATE_LABEL`, `UPDATE_LABEL` | 상태 표의 말: 공개·초안·준비 중, 새 자료·고침·알림 |
 | `NAV`, `NAV_TOOLS`, `FOOT_LINKS` | 머리의 길잡이 셋(교과서 자료 · 자료 종류 · 함께하기), 찾기와 내 자료함 단추, 바닥글의 링크 여섯 (R61). 주소는 base 없는 경로라 `href()` 를 씌웁니다 |

@@ -4,7 +4,8 @@
 // 그 커밋들에서 바뀐 파일로 다시 검사할 것을 고른다:
 //   - content/registry.yaml                         → 차시표 (--registry)
 //   - content/<id>/lesson.yaml, content/<id>/media/*.svg → 그 묶음
-//   - generators/papercraft/modules/<이름>.ts        → 그 모듈을 쓰는 묶음
+//   - content/<id>/add/<kind>.yaml, content/<id>/add/media/*.svg → 그 곁자료
+//   - generators/papercraft/modules/<이름>.ts, src/play/scenes/<이름>.ts → 그 모듈이나 장면 코드를 쓰는 것
 // 기록이 이미 맞아 있어도 다시 돌린다. 주석은 지문에 들지 않으므로 기록은 주석을 지켜 주지 않는다.
 // 마지막으로 npm run check -- --push 를 돌린다. 하나라도 실패하면 올리기를 멈춘다.
 //
@@ -15,9 +16,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
+import { SCENE_DIR } from '#schema/addon.ts';
 import { gitRoot } from './lib.mjs';
 
 const ZERO = /^0+$/;
+const MODULE_DIRS = ['generators/papercraft/modules', SCENE_DIR];
 const git = (...args) => execFileSync('git', args, { cwd: c.ROOT, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).toString();
 
 /** 이번에 올리는 커밋들에서 바뀐 파일 (git 뿌리 기준 경로) */
@@ -45,15 +48,14 @@ export function targetsOf(files, prefix) {
     let m;
     if (p === `${content}/registry.yaml`) registry = true;
     else if ((m = new RegExp(`^${content}/([3-6]-[12]/\\d{1,2}/\\d{2}(?:-\\d{2})?)/(?:lesson\\.yaml|media/[^/]+\\.svg)$`, 'i').exec(p))) ids.add(m[1]);
-    else if ((m = /^generators\/papercraft\/modules\/([a-z0-9-]+)\.ts$/.exec(p))) modules.add(m[1]);
+    // 곁자료: 그 파일이 바뀌면 그것만, 곁자료의 그림이 바뀌면 그 묶음의 곁자료 전부
+    else if ((m = new RegExp(`^${content}/([3-6]-[12]/\\d{1,2}/\\d{2}(?:-\\d{2})?)/add/(?:([a-z_]+)\\.yaml|media/[^/]+\\.svg)$`, 'i').exec(p))) c.addonKinds(m[1]).filter((k) => !m[2] || m[2] === k).forEach((k) => ids.add(`${m[1]}#${k}`));
+    else if (MODULE_DIRS.some((d) => p.startsWith(`${d}/`)) && p.endsWith('.ts')) modules.add(path.join(c.ROOT, p));
   }
-  if (modules.size) for (const id of c.lessonIds()) {
-    try {
-      const l = c.parseLessonText(fs.readFileSync(c.lessonFile(id), 'utf8'), c.lessonFile(id));
-      if (l.assets.papercraft.state === 'ready' && modules.has(l.assets.papercraft.module)) ids.add(id);
-    } catch { /* 형식 오류는 npm run check 가 알린다 */ }
+  if (modules.size) for (const id of c.lessonIds()) for (const key of [id, ...c.addonKinds(id).map((k) => `${id}#${k}`)]) {
+    try { if (c.moduleFiles(key).some((f) => modules.has(f))) ids.add(key); } catch { /* 형식 오류는 npm run check 가 알린다 */ }
   }
-  return { ids: [...ids].filter((id) => c.hasLesson(id)).sort(), registry };
+  return { ids: [...ids].filter((key) => c.hasKey(key)).sort(), registry };
 }
 
 /** 작업 폴더가 올리는 커밋과 다른 까닭. 같으면 빈 목록 */
@@ -69,7 +71,7 @@ export function workTreeProblems(stdin) {
   }
   const dirty = [
     ...at(repo, 'status', '--porcelain', '--', '.').split('\n'),
-    ...at(c.ROOT, 'status', '--porcelain', '--', 'generators/papercraft/modules').split('\n'),
+    ...at(c.ROOT, 'status', '--porcelain', '--', ...MODULE_DIRS).split('\n'),
   ].filter(Boolean).map((l) => l.slice(3));
   if (dirty.length) out.push(`커밋하지 않은 고침이 있습니다 (${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ` 외 ${dirty.length - 5}개` : ''}). 커밋하거나 git stash 로 치운 뒤 다시 올립니다. 고친 글을 검사하고 고치기 전의 글을 올리게 됩니다`);
   return out;
