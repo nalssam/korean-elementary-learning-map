@@ -588,11 +588,26 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     });
     // 손가락·펜: 누를 때마다 깨운다. 화면 아래쪽 12% 는 조작 단추 자리라서 눌러도 장을 넘기지 않는다.
     let touchBar = false;
+    /** 조작 단추가 숨어 있을 때 댄 손가락인가 */
+    let blind = false;
     document.addEventListener('pointerdown', (e) => {
       touchBar = false;
+      blind = false;
       if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
       touchBar = e.clientY > innerHeight * 0.88;
+      blind = getComputedStyle(hud).pointerEvents === 'none';
       wake();
+    }, { capture: true });
+    // 그 손가락에 깨어난 단추가 바로 눌리면 메모가 아이들에게 보이거나 수업 화면에서 나가 버린다. 단추 대신 손가락이 본 것(그 아래의 장)을 누른다.
+    document.addEventListener('click', (e) => {
+      const unseen = blind && e.detail > 0 && hud.contains(e.target as Node);
+      blind = false;
+      if (!unseen) return;
+      e.stopPropagation();
+      e.preventDefault();
+      (document.activeElement as HTMLElement | null)?.blur();
+      const { clientX, clientY } = e;
+      document.elementsFromPoint(clientX, clientY).find((el) => !hud.contains(el))?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY, detail: 1 }));
     }, { capture: true });
 
     // 손가락으로 밀기: 가로로 60px 넘게, 세로의 두 배 넘게 움직이면 넘긴다. 두 손가락(벌려 키우기)과 키운 채로 미는 것은 브라우저에 맡긴다.

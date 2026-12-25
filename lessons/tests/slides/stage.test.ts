@@ -3,6 +3,7 @@
 //  - 명세의 장 하나가 화면 한 장이다. 글쇠·클릭·터치·주소의 #번호·퀴즈 정답 드러내기·교사 메모·화면 가리기·차시 안내로 돌아가기
 //  - 항목은 하나씩 드러나고, '한꺼번에'(A)를 켜면 모두 보인다
 //  - ○× 표시와 읽는 말은 lib 의 MARK·MARK_LABEL (R17)
+//  - 숨은 조작 단추는 손가락에 눌리지 않는다. 처음 누르면 보이기만 한다
 //  - 글자 키는 교사 메모 창에서 끈다. 끈 것은 이 브라우저에 남는다
 //  - 화면이 떠 있는 동안 컴퓨터의 화면이 꺼지지 않게 해 달라고 한다 (src/lib/wake.ts)
 //  - 조작 단추는 가만히 있으면 숨는다 (열자마자, 단추를 마우스로 누른 뒤에도)
@@ -415,4 +416,28 @@ test('수업 화면이 떠 있는 동안 컴퓨터의 화면이 꺼지지 않게
   await load(page, `${s.url}/5-2/1/01/slides/`);
   assert.deepEqual(await page.evaluate(() => (window as unknown as { asked: string[] }).asked), ['screen']);
   await page.close();
+});
+
+test('숨어 있는 조작 단추는 손가락에 눌리지 않는다: 처음 누르면 단추가 보이기만 하고, 그 위쪽이면 장이 넘어가고, 보인 뒤에 누르면 듣는다', { skip }, async () => {
+  for (const [width, height] of [[844, 390], [1180, 820]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const middle = async (act: string) => { const b = (await page.locator(`.hud [data-act="${act}"]`).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+    try {
+      for (const act of ['notes', 'qr', 'credits', 'exit', 'zoom']) {
+        await page.goto('about:blank');
+        await load(page, `${s.url}/5-2/1/01/slides/#2`);
+        assert.equal(await page.locator('.stage').evaluate((e) => e.classList.contains('is-awake')), false);
+        const [x, y] = await middle(act);
+        await page.touchscreen.tap(x, y);
+        await page.waitForFunction(() => document.querySelector('.stage')?.classList.contains('is-awake'));
+        assert.equal(await page.locator('.notes:visible, .qr-layer:visible, .zoom-layer:visible').count(), 0, `${width}×${height} ${act}`);
+        // 아래쪽 12% 는 단추 자리라 장이 그대로고, 그 위는 장이라 넘어간다
+        assert.equal(await current(page), y > height * 0.88 ? 2 : x < width / 3 ? 1 : 3, `${width}×${height} ${act} (${Math.round(x)}, ${Math.round(y)})`);
+      }
+      const [x, y] = await middle('notes');
+      await page.touchscreen.tap(x, y);
+      assert.equal(await page.locator('.notes').isVisible(), true);
+    } finally { await ctx.close(); }
+  }
 });
