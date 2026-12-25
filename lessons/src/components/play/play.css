@@ -1,30 +1,33 @@
 /* 학생 페이지(확인 퀴즈, 웹 활동)의 모양. StudentLayout.astro 가 싣는다.
-   QR 로 연 태블릿·휴대폰에서 손가락으로 누르는 화면이라 누르는 곳은 모두 높이 48px 이상으로 둔다.
-   색·글자·간격은 tokens.css 의 변수만 쓴다. 산호색은 한 화면에 한 곳, 퀴즈에서 고른 틀린 답에만 쓴다.
+   QR 로 연 태블릿·휴대폰에서 손가락으로 누르는 화면이라 글씨와 누르는 곳을 크게 둔다 (R59. 값은 tokens.css 의 data-kind='student').
+   색·글자·간격은 tokens.css 의 변수만 쓴다.
+   누르는 것(보기, 카드, 상자)은 함께하기의 답 단추처럼 남색 테두리와 남색 글씨를 갖는다. 보기와 분류 상자는 놓인 차례대로
+   노랑·파랑·보라·분홍을 깐다 (이름이나 뜻과 이어진 색이 아니다). 초록은 맞음, 주황은 틀림에만 쓴다.
    맞고 틀림은 색으로만 가리지 않고 '정답'·'고른 답'·'맞음'·'다시' 같은 글자를 함께 붙인다. */
 
 /* hidden 속성은 display 를 준 단추에도 늘 이긴다 */
 body[data-kind='student'] [hidden] { display: none !important; }
 body[data-kind='student'] p, body[data-kind='student'] li { text-wrap: pretty; }
 
-.student { max-width: 720px; margin: 0 auto; padding: var(--s5) var(--s4) 0; }
-.student-head { margin-bottom: var(--s5); }
-.student-eyebrow { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--gray); }
+.student { max-width: 720px; margin: 0 auto; padding: var(--s4) var(--s4) 0; }
+.student-head { margin-bottom: var(--s4); }
+.student-eyebrow { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0 0 var(--s1); font-size: var(--fs-sm); color: var(--gray); }
 .student-kind { font-weight: 700; color: var(--teal); }
-.student-title { margin: 0; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.01em; }
+.student-title { margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: var(--lh-tight); letter-spacing: -0.01em; }
+/* 퀴즈에서는 물음이 가장 큰 글씨다. 차시 이름은 그보다 작게 둔다. */
+.student[data-asset='quiz'] .student-title { font-size: var(--fs-lg); }
 .student-lead { margin: var(--s3) 0 0; font-size: var(--fs-lg); line-height: 1.5; }
 .student-noscript { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 body[data-kind='student'] .site-notice { max-width: 720px; margin-top: var(--s7); }
-@media (min-width: 600px) {
-  .student { padding-top: var(--s7); }
-  .student-title { font-size: var(--fs-2xl); }
-}
+@media (min-width: 600px) { .student { padding-top: var(--s6); } }
+/* 컴퓨터와 TV: 가운데 좁은 기둥에 몰리지 않게 넓힌다 */
+@media (min-width: 1200px) { .student, body[data-kind='student'] .site-notice { max-width: 1100px; } }
 
 /* ───────── 단추 ───────── */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 52px; padding: 0 var(--s5); border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--btn); padding: var(--s2) var(--s5); border: 2px solid transparent; border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; }
 .btn-primary { background: var(--teal); color: #fff; }
 .btn-primary:hover { background: #12625a; }
-.btn-quiet { background: var(--card); color: var(--navy); border-color: var(--line); }
+.btn-quiet { background: var(--card); color: var(--navy); border-color: var(--navy); }
 .btn-quiet:hover { border-color: var(--teal); color: var(--teal); }
 .btn[aria-disabled='true'] { background: var(--paper); color: var(--gray); border-color: var(--line); cursor: default; }
 button, .board .bin, .board .slot, .board .tray, .chip, .row { -webkit-tap-highlight-color: transparent; }
@@ -37,75 +40,90 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .quiz-screen-title { margin: 0 0 var(--s4); font-size: var(--fs-xl); }
 .quiz-screen-title:focus, .q-text:focus, .feedback-head:focus { outline: none; }
 .quiz-pick-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
-.pick-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: 72px; padding: var(--s3) var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--navy); font: inherit; text-align: left; cursor: pointer; }
-.pick-btn:hover { border-color: var(--teal); }
-.pick-main { font-size: var(--fs-lg); font-weight: 700; }
-.pick-sub { font-size: var(--fs-sm); color: var(--gray); }
+.pick-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: calc(var(--tap) * 1.5); padding: var(--s3) var(--s5); border: 4px solid var(--navy); border-radius: var(--radius); background: var(--box-yellow); color: var(--navy); font: inherit; text-align: left; cursor: pointer; }
+.quiz-pick-list li:nth-child(2n) .pick-btn { background: var(--box-blue); }
+.pick-main { font-size: var(--fs-lg); font-weight: 800; }
+.pick-sub { font-size: var(--fs-md); }
 
-.q-progress { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s4); }
+.q-progress { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s3); }
 .q-count { display: flex; gap: var(--s2); margin: 0; font-size: var(--fs-sm); color: var(--gray); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .q-count b { color: var(--navy); }
 .q-lesson { font-weight: 700; color: var(--teal); }
 .q-steps { display: flex; flex: 1; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
-.q-steps li { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-.q-steps li.done, .q-steps li.now { background: var(--teal); }
-.q-steps li.now { opacity: 0.45; }
-.q-text { margin: 0 0 var(--s5); font-size: var(--fs-lg); line-height: 1.5; font-weight: 700; text-wrap: balance; }
-@media (min-width: 600px) { .q-text { font-size: var(--fs-xl); line-height: 1.45; } }
+.q-steps li { flex: 1; height: 10px; border-radius: 5px; background: var(--line); }
+.q-steps li.done { background: var(--teal); }
+.q-steps li.now { background: var(--navy); }
+/* 고대비(강제 색) 화면은 바탕색을 지운다. 푼 문제와 지금 문제를 글자색으로 채워 막대가 남게 한다. */
+@media (forced-colors: active) {
+  .q-steps li { border: 1px solid CanvasText; }
+  .q-steps li.done, .q-steps li.now { forced-color-adjust: none; background: CanvasText; }
+}
+.q-text { margin: 0 0 var(--s4); font-size: var(--fs-xl); line-height: 1.35; font-weight: 800; text-wrap: balance; }
 
-.ans { position: relative; font: inherit; color: var(--navy); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.ans:not(:disabled):hover { border-color: var(--teal); }
+/* 답 단추(보기, OX). 답하기 전에는 놓인 차례의 색(--tone)을 깔고, 답한 뒤에는 색을 걷어 정답(초록)과 고른 틀린 답(주황)에만 색이 남는다. */
+.ans { position: relative; font: inherit; color: var(--navy); background: var(--card); border: 4px solid var(--navy); border-radius: var(--radius); cursor: pointer; }
+.ans:not(:disabled) { background: var(--tone); }
+.ans:not(:disabled):active { background: var(--card); }
+@media (hover: hover) { .ans:not(:disabled):hover { background: var(--card); } }
 .ans:disabled { cursor: default; }
-.ans.is-right { border-color: var(--teal); background: var(--teal-soft); }
-.ans.is-wrong { border-color: var(--coral); background: var(--coral-soft); }
-.ans.is-dim { color: var(--gray); }
+.ans.is-right { background: var(--box-green); }
+.ans.is-wrong { background: var(--box-orange); }
+.ans.is-dim { border-color: var(--line); color: var(--gray); }
 .ans-tag:empty { display: none; }
-.ans-tag { font-size: var(--fs-xs); font-weight: 700; padding: 2px var(--s2); border-radius: 999px; background: var(--card); border: 1px solid currentColor; white-space: nowrap; }
-.is-right > .ans-tag { color: var(--teal); }
-.is-wrong > .ans-tag { color: var(--navy); }
+.ans-tag { padding: 0 var(--s3); border: 2px solid var(--navy); border-radius: 999px; background: var(--card); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; white-space: nowrap; }
+.choices > li:nth-child(4n + 1), .ox-btn:nth-child(1), .bin:nth-child(1), .board-sort .pick-to:nth-child(1) { --tone: var(--box-yellow); }
+.choices > li:nth-child(4n + 2), .ox-btn:nth-child(2), .bin:nth-child(2), .board-sort .pick-to:nth-child(2) { --tone: var(--box-blue); }
+.choices > li:nth-child(4n + 3), .bin:nth-child(3), .board-sort .pick-to:nth-child(3) { --tone: var(--box-purple); }
+.choices > li:nth-child(4n), .bin:nth-child(4), .board-sort .pick-to:nth-child(4) { --tone: var(--box-pink); }
 
 .ox { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 /* 맞고 틀림의 표시는 MARK 의 글자 그대로 크게 찍는다 (그림으로 그리지 않는다). 아래에 읽는 말(MARK_LABEL)을 작게 붙인다.
    '고른 답'·'정답' 표는 단추 위쪽의 제 띠에 둔다. 표시 위에 겹치지 않게, 답하기 전에도 띠의 자리는 비워 둔다 (답한 뒤 표시가 움직이지 않게). */
-.ox-btn { display: grid; grid-template-rows: 26px auto auto; justify-items: center; align-content: center; gap: var(--s1); min-height: 148px; padding: var(--s2) var(--s2) var(--s3); }
+.ox-btn { display: grid; grid-template-rows: 30px auto auto; justify-items: center; align-content: center; gap: var(--s1); min-height: 160px; padding: var(--s2) var(--s2) var(--s3); }
 .ox-btn .ans-tag { grid-row: 1; align-self: start; }
 .ox-btn .ans-tag:empty { display: block; visibility: hidden; padding: 0; border: 0; }
-.ox-mark { grid-row: 2; font-size: 72px; font-weight: 400; line-height: 1; }
-.ox-say { grid-row: 3; font-size: var(--fs-sm); font-weight: 700; color: var(--gray); }
-.ox-btn.is-dim .ox-mark { color: var(--gray); opacity: 0.6; }
-@media (min-width: 600px) { .ox-btn { min-height: 184px; } .ox-mark { font-size: 92px; } }
+/* 두 표시의 크기를 눈으로 맞춘다: 글꼴의 곱하기 표는 동그라미의 절반쯤으로 그려져 있다. 글자를 키우고 굵기를 낮추면
+   크기와 선 굵기가 비슷해진다. 줄 높이를 조금 낮추어 두 표시의 가운데를 맞춘다. 자리의 높이는 같아서(--ox) 아래의 말도 같은 줄에 선다. */
+.ox { --ox: 72px; }
+.ox-mark { grid-row: 2; height: var(--ox); font-size: var(--ox); font-weight: 400; line-height: var(--ox); }
+.ox-btn[data-value='false'] .ox-mark { font-size: calc(var(--ox) * 1.72); font-weight: 200; line-height: calc(var(--ox) - 0.14em); }
+.ox-say { grid-row: 3; font-size: var(--fs-md); font-weight: 800; }
+@media (min-width: 600px) { .ox { --ox: 92px; } .ox-btn { min-height: 196px; } }
 .answer-mark { font-size: var(--fs-xl); font-weight: 400; line-height: 1; }
 
 .choices { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
-.choice-btn { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s3) var(--s4); text-align: left; font-size: var(--fs-md); line-height: 1.45; }
-.choice-no { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--teal-soft); color: var(--teal); font-weight: 800; font-variant-numeric: tabular-nums; }
-.choice-text { flex: 1; }
-.choice-btn.is-right .choice-no { background: var(--teal); color: #fff; }
-.choice-btn.is-wrong .choice-no { background: var(--card); color: var(--navy); }
-@media (min-width: 600px) { .choice-btn { font-size: var(--fs-lg); min-height: 68px; } }
+/* 함께하기의 답 단추(live.css 의 .lv-answer)와 같은 모양: 남색 번호, 화면 폭을 다 쓰는 높이 84px 의 단추 */
+.choice-btn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s1) var(--s4); width: 100%; min-height: calc(var(--tap) * 1.5); padding: var(--s3) var(--s4); text-align: start; font-size: var(--fs-lg); font-weight: 800; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.choice-no { display: grid; place-items: center; inline-size: 1.7em; block-size: 1.7em; border-radius: 50%; background: var(--navy); color: var(--card); font-variant-numeric: tabular-nums; }
+.is-dim > .choice-no { background: var(--paper); color: var(--gray); }
+/* 휴대폰에서는 표가 글 아래 줄에 붙는다. 옆에 붙이면 답하는 순간 글의 줄이 다시 갈린다. */
+.choice-btn .ans-tag { grid-column: 2; justify-self: start; }
+@media (min-width: 600px) {
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .choice-btn .ans-tag { grid-column: 3; }
+}
 
-.short-label { display: block; margin-bottom: var(--s2); font-size: var(--fs-sm); color: var(--gray); }
+.short-label { display: block; margin-bottom: var(--s2); font-size: var(--fs-md); }
 .short-row { display: flex; gap: var(--s2); }
-.short-input { flex: 1; min-width: 0; height: 56px; padding: 0 var(--s4); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); }
-.short-input:focus { border-color: var(--teal); outline: none; }
+.short-input { flex: 1; min-width: 0; height: var(--btn); padding: 0 var(--s4); border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 700; }
+.short-input:focus { outline: none; }
 .short-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.short-input.is-right { border-color: var(--teal); background: var(--teal-soft); }
-.short-input.is-wrong { border-color: var(--coral); background: var(--coral-soft); }
-.short-submit { min-height: 56px; }
+.short-input.is-right { background: var(--box-green); }
+.short-input.is-wrong { background: var(--box-orange); }
 .short-hint:empty { display: none; }
-.short-hint { margin: var(--s2) 0 0; font-size: var(--fs-sm); color: var(--gray); }
+.short-hint { margin: var(--s3) 0 0; font-size: var(--fs-md); font-weight: 700; }
 
-.feedback { margin-top: var(--s5); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.feedback { margin-top: var(--s4); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .feedback-head { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-lg); font-weight: 800; }
 .fb-icon { flex: none; width: 26px; height: 26px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fb-right { stroke: var(--teal); }
 .fb-wrong { stroke: var(--navy); }
 .feedback.is-right .fb-wrong, .feedback.is-wrong .fb-right { display: none; }
 .feedback-answer { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s3); font-size: var(--fs-md); }
-.answer-label { flex: none; padding: 0 var(--s2); border-radius: 999px; background: var(--teal-soft); color: var(--teal); font-size: var(--fs-xs); font-weight: 700; line-height: 22px; }
-.feedback-explain { margin: 0 0 var(--s5); font-size: var(--fs-md); line-height: 1.7; max-width: var(--measure); }
+.answer-label { flex: none; padding: 0 var(--s3); border-radius: 999px; background: var(--box-green); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.6; }
+.feedback-explain { margin: 0 0 var(--s4); font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
 .next-btn { width: 100%; }
-@media (min-width: 600px) { .next-btn { width: auto; min-width: 200px; } }
+@media (min-width: 600px) { .feedback { margin-top: var(--s5); padding: var(--s5); } .next-btn { width: auto; min-width: 240px; } }
 
 .quiz-end { padding: var(--s6) var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .quiz-end-score { margin: 0 0 var(--s5); font-size: var(--fs-lg); font-weight: 700; line-height: 1.5; text-wrap: pretty; }
@@ -113,21 +131,21 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 @media (min-width: 600px) { .quiz-end-actions { flex-direction: row; flex-wrap: wrap; } }
 /* 끝 화면의 '다시 읽어 볼 문제': 틀린 문제의 물음, 정답, 풀이 */
 .review { margin: 0 0 var(--s6); }
-.review-title { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 800; }
+.review-title { margin: 0 0 var(--s3); font-size: var(--fs-lg); font-weight: 800; }
 .review-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
 .review-item { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
 .review-q { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 700; line-height: 1.5; }
 .review-no { color: var(--teal); font-variant-numeric: tabular-nums; }
 .review-item .feedback-answer { margin-bottom: var(--s2); }
-.review-explain { margin: 0; font-size: var(--fs-md); line-height: 1.7; }
+.review-explain { margin: 0; font-size: var(--fs-md); line-height: var(--lh); }
 
 /* ───────── 웹 활동 ───────── */
 .board { display: block; }
-.board-how { margin: 0 0 var(--s4); font-size: var(--fs-sm); color: var(--gray); }
+.board-how { margin: 0 0 var(--s4); font-size: var(--fs-md); }
 .board-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
 .board-actions .btn { flex: 1 1 160px; }
 @media (min-width: 600px) { .board-actions .btn { flex: 0 0 auto; min-width: 160px; } }
-.board-status { min-height: 1.65em; margin: var(--s4) 0 0; font-size: var(--fs-md); font-weight: 600; }
+.board-status { min-height: 1.6em; margin: var(--s4) 0 0; font-size: var(--fs-md); font-weight: 600; }
 .board-status:empty { margin: 0; }
 /* 고르는 동안에는 같은 안내가 아래 안내 줄에 보이므로 결과 줄은 눈에서만 숨긴다 (화면 읽기는 그대로 읽는다) */
 .is-picking .board-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -137,22 +155,24 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
    표는 그림이 있든 없든 늘 같은 자리(이름 바로 아래, 글 칸의 왼쪽 끝)에 같은 너비로 붙는다. 이름 옆에 두면 좁은 카드에서 이름이 갈린다.
    이름은 낱말 가운데에서 줄을 바꾸지 않는다 (keep-all). */
 .drop { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.chip { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.chip { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .chip-body { min-width: 0; padding: 0 var(--s4); }
-.chip-btn { display: block; width: 100%; min-width: 0; min-height: 48px; padding: var(--s2) 0; border: 0; border-radius: 6px; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.35; text-align: left; word-break: keep-all; overflow-wrap: normal; cursor: inherit; }
-.chip:hover { border-color: var(--teal); }
-.chip.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 2px solid var(--teal); outline-offset: 2px; }
+.chip-btn { display: block; width: 100%; min-width: 0; min-height: var(--tap); padding: var(--s2) 0; border: 0; border-radius: 6px; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.35; text-align: left; word-break: keep-all; overflow-wrap: normal; cursor: inherit; }
+/* 그림이 없는 카드는 글이 카드의 전부다 */
+.chip:not(.chip-media) .chip-btn { font-size: var(--fs-lg); line-height: 1.3; }
+@media (hover: hover) { .chip:not(.is-ok):hover { background: var(--teal-soft); } }
+.chip.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 3px solid var(--teal); outline-offset: 2px; }
 .chip.is-dragging { opacity: 0.35; }
-.chip.is-ok { border-color: var(--teal); cursor: default; }
+.chip.is-ok { cursor: default; }
 .chip.is-ok .chip-btn { cursor: default; }
-.chip.is-again { border-style: dashed; border-color: var(--navy); }
+.chip.is-again { border-style: dashed; }
 /* 상태 줄: 표 하나와 (맞았으면) 까닭. 까닭이 표 옆에 들어가지 않으면 표 아래로 내려간다. */
 .chip-state { display: none; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: calc(-1 * var(--s1)) 0 0; padding: 0 0 var(--s3); }
 .chip.is-ok .chip-state, .chip.is-again .chip-state { display: flex; }
-.chip-mark { flex: none; box-sizing: border-box; min-width: 3.4em; padding: 0 var(--s2); border: 1px solid currentColor; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center; }
-.chip.is-ok .chip-mark { color: #fff; background: var(--teal); border-color: var(--teal); }
-.chip.is-again .chip-mark { color: var(--navy); background: var(--card); }
-.chip-why { flex: 1 1 11em; min-width: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--gray); word-break: keep-all; }
+.chip-mark { flex: none; box-sizing: border-box; min-width: 3.4em; padding: 0 var(--s2); border: 2px solid var(--navy); border-radius: 999px; color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; text-align: center; }
+.chip.is-ok .chip-mark { background: var(--box-green); }
+.chip.is-again .chip-mark { background: var(--box-orange); }
+.chip-why { flex: 1 1 11em; min-width: 0; font-size: var(--fs-sm); line-height: 1.5; word-break: keep-all; }
 /* 그림 카드: 글은 왼쪽(글 카드의 글과 같은 줄에서 시작), 그림은 오른쪽의 그림 칸. 그림 칸의 크기(너비 --box-w, 높이 --box-h)는
    PlayPage.astro 가 이 페이지의 그림 비율에서 정해 board 에 적는다. 모든 그림 카드가 같은 칸을 가져 높이가 같다.
    그림은 칸 안에 줄여 가운데 놓는다(자르지 않는다). --ar(가로÷세로)은 카드마다 적힌다.
@@ -170,20 +190,21 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
   .chip-media { grid-template-columns: minmax(0, 1fr); }
   .chip-picture { width: auto; margin: 0 var(--s2) var(--s2); }
 }
-/* 넓은 화면에서는 놓을 카드를 두 줄로 같은 너비로 늘어놓는다. 상자 안의 카드는 상자 너비를 다 쓴다. */
+/* 넓은 화면에서는 놓을 카드를 두 줄(컴퓨터에서는 세 줄)로 같은 너비로 늘어놓는다. 상자 안의 카드는 상자 너비를 다 쓴다. */
 @media (min-width: 600px) {
   .tray-drop { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .tray-drop > .pick-slot { grid-column: 1 / -1; }
 }
+@media (min-width: 1200px) { .tray-drop { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ghost { position: fixed; z-index: 10; margin: 0; pointer-events: none; border-color: var(--teal); background: var(--teal-soft); opacity: 0.95; }
 
 /* 놓을 카드 자리 */
 /* 빈 자리의 점선은 --gray 로 그린다 (--line 은 바탕과 1.3:1 밖에 안 되어 자리가 잘 보이지 않는다) */
 .tray { padding: var(--s4); border: 1px dashed var(--gray); border-radius: var(--radius); background: var(--paper); }
-.tray-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 32px; margin-bottom: var(--s3); }
-.tray-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--gray); }
-.tray-back { min-height: 40px; padding: 0 var(--s3); border: 1px solid var(--teal); border-radius: var(--radius-sm); background: var(--card); color: var(--teal); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
-.tray-empty { display: none; margin: 0; font-size: var(--fs-sm); color: var(--gray); }
+.tray-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); min-height: 32px; margin-bottom: var(--s3); }
+.tray-title { margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.4; }
+.tray-back { min-height: var(--tap); padding: 0 var(--s4); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
+.tray-empty { display: none; margin: 0; font-size: var(--fs-md); }
 .tray-done .tray-empty { display: block; }
 .tray-done .tray-drop { display: none; }
 .is-picking .tray.is-over, .tray.is-over { border-color: var(--teal); }
@@ -192,25 +213,26 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .bins { display: grid; gap: var(--s3); margin-top: var(--s4); }
 @media (min-width: 600px) { .bins { grid-template-columns: repeat(min(var(--bins), 2), 1fr); } }
 @media (min-width: 1000px) { .bins { grid-template-columns: repeat(var(--bins), 1fr); } }
-.bin { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); cursor: pointer; }
+/* 색 상자 하나가 통째로 놓는 자리다. 카드를 고르면 테두리가 남색으로 살아난다. */
+.bin { display: flex; flex-direction: column; border: 4px solid transparent; border-radius: var(--radius); background: var(--tone); cursor: pointer; }
 .bin-title { margin: 0; }
-.bin-btn { display: block; width: 100%; min-height: 52px; padding: var(--s3) var(--s4); border: 0; border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 800; text-align: left; cursor: pointer; }
-.bin-drop { flex: 1; min-height: 104px; padding: var(--s4) var(--s3); }
-.is-picking .bin { border-color: var(--teal); }
-.is-picking .bin-btn { color: var(--teal); }
-.bin.is-over, .is-picking .bin:hover { background: var(--teal-soft); }
+.bin-btn { display: block; width: 100%; min-height: 72px; padding: var(--s3) var(--s4); border: 0; border-radius: var(--radius) var(--radius) 0 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-xl); font-weight: 800; line-height: 1.25; text-align: left; cursor: pointer; }
+.bin-drop { flex: 1; min-height: 88px; padding: 0 var(--s3) var(--s3); }
+.is-picking .bin, .bin.is-over { border-color: var(--navy); }
+.bin.is-over { background: var(--card); }
+@media (hover: hover) { .is-picking .bin:hover { background: var(--card); } }
 
 /* 짝 맞추기·이름표 놓기의 빈칸 */
 .slot { position: relative; flex: 1; min-width: 0; }
 .slot-drop:empty { display: none; }
 .slot-drop .chip { width: 100%; }
-.slot-empty { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0 var(--s4); border: 2px dashed var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--gray); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.slot-empty { display: flex; align-items: center; width: 100%; min-height: var(--btn); padding: 0 var(--s4); border: 2px dashed var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--gray); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
 .is-picking .slot-empty { border-color: var(--teal); color: var(--teal); }
 .slot.is-over .slot-empty, .is-picking .slot-empty:hover, .slot.is-over .chip { background: var(--teal-soft); }
 
 .pairs, .spots { display: grid; gap: var(--s3); margin: var(--s4) 0 0; padding: 0; list-style: none; }
 .pair { display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.pair-left { margin: 0; font-size: var(--fs-md); font-weight: 800; }
+.pair-left { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.35; }
 @media (min-width: 600px) {
   .pair { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
 }
@@ -227,7 +249,7 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .is-picking .marker:not(.is-ok) { border-color: var(--teal); }
 .marker.is-over, .is-picking .marker:not(.is-ok):hover { background: var(--teal-soft); color: var(--navy); }
 .spot { display: flex; align-items: flex-start; gap: var(--s3); }
-.spot-no { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-top: 8px; border: 2px solid var(--navy); border-radius: 50%; font-weight: 800; font-variant-numeric: tabular-nums; }
+.spot-no { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-top: 8px; border-radius: 50%; background: var(--navy); color: var(--card); font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* 고른 카드 바로 아래에 펼치는 안내 칸. 화면에 떠 있지 않고 카드 목록 사이에 끼어들므로 어떤 카드도 가리지 않는다.
    놓을 곳(상자·빈칸·번호)을 단추로 늘어놓아, 상자가 화면 아래에 있어도 여기에서 고를 수 있다. */
@@ -236,14 +258,17 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 /* 위의 고른 카드를 가리키는 작은 꼭지 */
 .pickbar::before { content: ''; position: absolute; top: -8px; left: var(--notch, var(--s5)); width: 12px; height: 12px; border-top: 2px solid var(--teal); border-left: 2px solid var(--teal); background: var(--card); transform: rotate(45deg); }
 .pickbar[hidden] { display: none; }
-.pickbar-text { flex: 1 1 0; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 700; line-height: 1.45; }
+.pickbar-text { flex: 1 1 0; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.45; }
 .pickbar-targets { display: flex; flex-wrap: wrap; gap: var(--s2); flex: 1 0 100%; }
-.pickbar-targets .pick-to { flex: 1 1 88px; max-width: 220px; white-space: nowrap; }
+.pickbar-targets .pick-to { flex: 1 1 88px; min-width: 0; }
 .pickbar-targets:not(:has(button:not([hidden]))) { display: none; }
-.pick-to { min-height: 48px; padding: 0 var(--s4); border: 2px solid var(--teal); border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; cursor: pointer; }
-.pick-to:hover { background: var(--card); }
-.pick-back { border-style: dashed; background: var(--card); font-weight: 700; }
-.pickbar-cancel { flex: none; min-height: 44px; margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0; padding: 0 var(--s2); border: 0; background: none; color: var(--gray); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 놓을 곳의 단추. 분류하기에서는 아래의 상자와 같은 색이고 (차례로 준 색. 위의 --tone), 그 밖에는 흰 바탕이다. */
+.pick-to { min-height: var(--tap); padding: var(--s1) var(--s3); border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--tone, var(--card)); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.board-sort .pick-to { min-height: 72px; font-size: var(--fs-lg); }
+.pick-to:active { background: var(--card); }
+@media (hover: hover) { .pick-to:hover { background: var(--card); } }
+.pick-to.pick-back { border-style: dashed; background: var(--card); font-size: var(--fs-md); font-weight: 700; }
+.pickbar-cancel { flex: none; min-height: var(--tap); margin: calc(-1 * var(--s3)) calc(-1 * var(--s2)) calc(-1 * var(--s3)) 0; padding: 0 var(--s2); border: 0; background: none; color: var(--gray); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pickbar-cancel:hover { color: var(--navy); }
 /* 차례 맞추기의 줄 사이에 끼면 줄과 같은 너비로 */
 .order-list .pick-slot .pickbar { margin: 0; }
@@ -255,28 +280,25 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .credits-list a { color: var(--teal); text-underline-offset: 2px; white-space: nowrap; }
 
 /* 차례 맞추기 */
-.order-end { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--gray); }
+.order-end { margin: 0; font-size: var(--fs-md); font-weight: 800; }
 .order-first { margin-bottom: var(--s2); }
 .order-last { margin-top: var(--s2); }
 .order-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.row { position: relative; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s3); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; cursor: grab; }
-.row-no { flex: none; width: 28px; font-weight: 800; color: var(--teal); font-variant-numeric: tabular-nums; text-align: center; }
-.row-btn { flex: 1; min-width: 0; min-height: 48px; padding: var(--s2) var(--s1); border: 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.35; text-align: left; cursor: inherit; }
+.row { position: relative; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s2); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; cursor: grab; }
+.row-no { flex: none; width: 1.7em; font-size: var(--fs-md); font-weight: 800; color: var(--teal); font-variant-numeric: tabular-nums; text-align: center; }
+.row-btn { flex: 1; min-width: 0; min-height: var(--tap); padding: var(--s2) var(--s1); border: 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.35; text-align: left; cursor: inherit; }
 .row-move { flex: none; display: flex; gap: var(--s1); }
-.row-arrow { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--navy); cursor: pointer; }
+.row-arrow { display: grid; place-items: center; width: 48px; height: var(--tap); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--navy); cursor: pointer; }
 .row-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .row-arrow:hover { border-color: var(--teal); color: var(--teal); }
 .row-arrow[aria-disabled='true'] { color: var(--line); border-color: var(--line); cursor: default; }
-.row:hover { border-color: var(--teal); }
-.row.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 2px solid var(--teal); outline-offset: 2px; }
+.row.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 3px solid var(--teal); outline-offset: 2px; }
 .row.is-dragging { opacity: 0.35; }
 .row.is-over { border-color: var(--teal); background: var(--teal-soft); }
 .is-picking .row:not(.is-picked) { border-style: dashed; border-color: var(--teal); }
-.row.is-ok { border-color: var(--teal); }
-.row.is-again { border-style: dashed; border-color: var(--navy); }
+.row.is-again { border-style: dashed; }
 .row-mark:empty { display: none; }
-.row-mark { flex: none; padding: 0 var(--s2); border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; line-height: 20px; border: 1px solid currentColor; }
-.row.is-ok .row-mark { color: #fff; background: var(--teal); border-color: var(--teal); }
-.row.is-again .row-mark { color: var(--navy); }
+.row-mark { flex: none; padding: 0 var(--s2); border: 2px solid var(--navy); border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; }
+.row.is-ok .row-mark { background: var(--box-green); }
 .row.ghost { list-style: none; }
 .row.ghost .row-move { visibility: hidden; }

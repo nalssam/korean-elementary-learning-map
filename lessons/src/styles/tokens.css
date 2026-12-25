@@ -74,10 +74,11 @@ body[data-kind='print'] {
   --box-orange: #ffc999;  --box-orange-deep: #9a4513;
 }
 
-/* ───────── 사이트 화면의 큰 글씨 (R59) ─────────
-   사이트 화면(data-kind='site')과 함께하기 화면(data-kind='live')은 초등학생과 교사가 멀리서도 읽도록 글씨·단추·상자를 키운다.
-   인쇄물·수업 화면·학생 활동은 위의 기준값을 그대로 쓴다 (쪽 수와 슬라이드 짜임이 그 값에 맞춰져 있다). */
-body[data-kind='site'], body[data-kind='live'] {
+/* ───────── 화면의 큰 글씨 (R59) ─────────
+   사이트 화면(data-kind='site')과 함께하기 화면(data-kind='live')은 초등학생과 교사가 멀리서도 읽도록,
+   학생 활동(data-kind='student': 확인 퀴즈와 웹 활동)은 아이가 휴대폰·태블릿에서 읽고 누르도록 글씨·단추·상자를 키운다.
+   인쇄물과 수업 화면은 위의 기준값을 그대로 쓴다 (쪽 수와 슬라이드 짜임이 그 값에 맞춰져 있다). */
+body[data-kind='site'], body[data-kind='live'], body[data-kind='student'] {
   --fs-xs: 0.9375rem;    /* 15 */
   --fs-sm: 1.0625rem;    /* 17 */
   --fs-md: 1.25rem;      /* 20 본문 */
@@ -95,7 +96,7 @@ body[data-kind='site'], body[data-kind='live'] {
   --measure: 34em;
 }
 @media (max-width: 760px) {
-  body[data-kind='site'], body[data-kind='live'] {
+  body[data-kind='site'], body[data-kind='live'], body[data-kind='student'] {
     --fs-xs: 0.875rem;   /* 14 */
     --fs-sm: 1rem;       /* 16 */
     --fs-md: 1.125rem;   /* 18 */
@@ -105,5 +106,23 @@ body[data-kind='site'], body[data-kind='live'] {
     --fs-3xl: 2.5rem;    /* 40 */
     --btn: 60px;
     --radius: 16px;
+  }
+}
+/* 교실 TV (너비 1600px 이상). 뒷자리에서도 읽히도록 사이트 화면과 함께하기 화면을 한 단계 더 키운다.
+   학생 활동은 손에 들고 보는 화면이라 이 단계를 따르지 않는다. 본문 24px 는 1080px 높이 화면의 2.2% 다. */
+@media (min-width: 1600px) {
+  body[data-kind='site'], body[data-kind='live'] {
+    --fs-xs: 1.125rem;   /* 18 */
+    --fs-sm: 1.3125rem;  /* 21 */
+    --fs-md: 1.5rem;     /* 24 본문 */
+    --fs-lg: 1.875rem;   /* 30 */
+    --fs-xl: 2.5rem;     /* 40 */
+    --fs-2xl: 3.5rem;    /* 56 */
+    --fs-3xl: 4.75rem;   /* 76 첫 화면 머리글 */
+    --fs-kicker: 1.3125rem;
+    --tap: 68px;
+    --btn: 80px;
+    --radius: 24px;
+    --content: 1560px;
   }
 }
