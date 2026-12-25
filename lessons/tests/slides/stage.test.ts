@@ -13,7 +13,7 @@ import { ROOT, answerText, loadLesson, slideNotes, stageFooter } from '#lib/cont
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { MARK, MARK_LABEL } from '#lib/site.ts';
 import { slideProblems } from './helpers.ts';
-import { forgetUnits, open, stageSite } from './stage-site.ts';
+import { SCORED_ID, addTimedSlide, forgetUnits, open, stageSite } from './stage-site.ts';
 import { QR_COPY, SLIDE_COPY, STAGE_COPY } from '#src/components/slides/copy.ts';
 import { studentPages } from '#src/components/slides/qr.ts';
 import QRCode from 'qrcode';
@@ -76,6 +76,23 @@ test('크기 컨테이너(cqw)를 모르는 옛 브라우저에서도 모든 글
       assert.deepEqual(views[name].map((v) => v.length), views.now.map((v) => v.length));
     }
   } finally { await s.close(); }
+});
+
+test('활동 장의 시간 단추는 시계가 켜기 전에는 누르기를 받지 않는다: 누르면 곁의 글처럼 다음 장으로 간다', { skip }, async () => {
+  const content = path.join(OUT, 'timed-content');
+  fs.cpSync(FIXTURES, content, { recursive: true });
+  const at = addTimedSlide(content, { layout: 'activity', title: '돌을 쌓아 봅시다', instructions: ['돌을 셉니다.', '돌을 쌓습니다.'], minutes: 4, materials: ['돌'] });
+  const s = await site('timed', content);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  try {
+    await open(page, `${s.url}/${SCORED_ID}/slides/#${at}`);
+    const button = page.locator(`#s${at} button[data-timer]`);
+    assert.equal(await button.getAttribute('data-seconds'), '240');
+    assert.equal(await button.isDisabled(), true);
+    const box = (await button.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(new URL(page.url()).hash, `#${at + 1}`);
+  } finally { await page.close(); await s.close(); }
 });
 
 test('교사 메모 창은 장을 가리지 않는다 (R24): 장 전체가 메모 창 위에 들어가고, 닫으면 제 크기로 돌아온다', { skip }, async () => {

@@ -1,7 +1,10 @@
 // 수업 화면을 브라우저로 여는 시험이 같이 쓰는 것 (*.test.ts 가 아니라서 시험으로 돌지 않는다).
 //  - stage.test.ts: 조작(글쇠, 메모, QR, 단추)과 화면 크기 / layouts.test.ts: 장마다의 짜임
 // 두 파일은 저마다 제 폴더에 사이트를 빌드해 쓴다 (docs/CONTRACT.md 16절). 빌드한 사이트를 파일끼리 나눠 쓰지 않는다.
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Page } from 'playwright';
+import YAML from 'yaml';
 import { buildSite } from '../contract/helpers.ts';
 import { copyMedia, serve } from './helpers.ts';
 
@@ -22,6 +25,18 @@ export async function open(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+}
+
+/** 시간을 재어도 되는(scored) 시험용 차시. 시험용 명세에는 이런 차시의 활동 장이 없어 addTimedSlide() 로 넣는다. */
+export const SCORED_ID = '5-2/1/01';
+
+/** 시험용 명세 복사본(content)의 SCORED_ID 에 시간이 있는 활동 장(slide)을 넣고 그 장 번호를 돌려준다. 3번 장과 바꾸므로 장 수는 그대로다. */
+export function addTimedSlide(content: string, slide: Record<string, unknown>): number {
+  const file = path.join(content, ...SCORED_ID.split('/'), 'lesson.yaml');
+  const raw = YAML.parse(fs.readFileSync(file, 'utf8'));
+  raw.slides[2] = slide;
+  fs.writeFileSync(file, YAML.stringify(raw));
+  return 3;
 }
 
 /**

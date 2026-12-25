@@ -6,17 +6,20 @@
 //  - 견주기 장: 함께 보는 그림 하나는 두 칸 짜임, 쪽마다 그림이면 출처 표시와 첫 항목이 같은 높이 (R23)
 //  - 정답 표와 머리표 (R27)
 //  - 장의 둘레 (R55): 모든 장의 바닥글 줄(stageFooter), 표지가 아닌 장의 두 자리 장 번호, 제 머리말이 없는 장의 단계 머리말
+//  - 스크립트가 읽는 표시: 하나씩 드러낼 차례(data-step), 활동 장의 시간(data-timer·data-seconds)
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import type { Browser } from 'playwright';
-import { ROOT, loadLesson, visibleLessons } from '#lib/content.ts';
+import { ROOT, loadLesson, scored, visibleLessons } from '#lib/content.ts';
+import { keepParticle } from '#lib/site.ts';
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { sideProblems, slideProblems } from './helpers.ts';
-import { type StageSite, open, stageSite } from './stage-site.ts';
+import { SCORED_ID, type StageSite, addTimedSlide, open, stageSite } from './stage-site.ts';
 import { DOLMEN_STEPS, QUOTED_QUESTION, SMALL_LABEL, STRESS_ID, makeStress } from './stress.ts';
+import { SLIDE_COPY } from '#src/components/slides/copy.ts';
 import { PHASE_LAYOUTS, slideCounter, slideFrame } from '#src/components/slides/counter.ts';
 
 const OUT = path.join(ROOT, '.cache', 'tests', `slides-layouts-${process.pid}`);
@@ -33,7 +36,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await fixtures?.close(); await stress?.close(); fs.rmSync(OUT, { recursive: true, force: true }); });
 
-/** 시험용 명세를 복사해 두 차시 묶음을 가장 긴 글로 채운다. */
+/** 시험용 명세를 복사해 두 차시 묶음을 가장 긴 글로 채운다. 그 활동 장 하나는 시간을 재어도 되는 차시에도 넣는다 (시간 상자를 서로 견준다). */
 function stressContent(): string {
   const content = path.join(OUT, 'stress-content');
   fs.cpSync(FIXTURES, content, { recursive: true });
@@ -41,6 +44,7 @@ function stressContent(): string {
   const raw = YAML.parse(fs.readFileSync(file, 'utf8'));
   makeStress(content, raw);
   fs.writeFileSync(file, YAML.stringify(raw));
+  addTimedSlide(content, raw.slides.slice(6).find((x: { minutes?: number; materials?: string[] }) => x.minutes && x.materials));
   return content;
 }
 
@@ -330,5 +334,72 @@ test('장의 둘레 (R55): 바닥글 줄, 두 자리 장 번호, 단계 머리�
       }
     }
     assert.ok(phased >= 6, `단계 머리말이 있는 장 ${phased}`);
+  } finally { await page.close(); }
+});
+
+/** 하나씩 드러낼 항목의 글 (장에 놓인 차례) */
+function stepTexts(slide: ReturnType<typeof loadLesson>['slides'][number]): string[] {
+  if (slide.layout === 'points') return slide.points;
+  if (slide.layout === 'steps') return slide.steps.map((s) => s.text);
+  if (slide.layout === 'compare') return [...slide.left.points, ...slide.right.points];
+  return [];
+}
+
+test('하나씩 드러낼 차례 (data-step): 항목·단계·견주기 장의 항목마다 1부터 이어지고, 견주기는 왼쪽 다음에 오른쪽을 센다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const seen = new Set<string>();
+  try {
+    for (const s of [fixtures, stress]) {
+      s.use();
+      for (const lesson of visibleLessons()) {
+        await open(page, `${s.url}/${lesson.id}/slides/`);
+        const got = await page.locator('.slide').evaluateAll((slides) => slides.map((sl) => [...sl.querySelectorAll<HTMLElement>('[data-step]')]
+          .map((e) => [e.dataset.step, (e.querySelector('.sl-li-text, .sl-step-text') ?? e).textContent])));
+        // 항목이 하나도 빠지지 않고, 이름표·그림이나 다른 장에는 번호가 없다
+        assert.deepEqual(got, lesson.slides.map((x) => stepTexts(x).map((t, i) => [String(i + 1), keepParticle(t)])), lesson.id);
+        // 번호는 줄 전체(li)에 있다: 항목의 번호 동그라미, 단계의 표와 그림도 글과 함께 드러난다
+        assert.equal(await page.locator('[data-step]:not(li)').count(), 0);
+        for (const x of lesson.slides) if (stepTexts(x).length) seen.add(x.layout);
+      }
+    }
+    assert.deepEqual([...seen].sort(), ['compare', 'points', 'steps']);
+  } finally { await page.close(); }
+});
+
+test('활동 장의 시간: 시간을 재어도 되는 차시에서만 단추(data-timer, 초는 data-seconds)이고, 글자만 찍은 것과 똑같이 보인다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  try {
+    stress.use();
+    const seen = { button: 0, text: 0 };
+    for (const lesson of visibleLessons()) {
+      await open(page, `${stress.url}/${lesson.id}/slides/`);
+      const got = await page.locator('.slide').evaluateAll((slides) => slides.map((sl) => ({
+        timers: [...sl.querySelectorAll<HTMLElement>('[data-timer], [data-seconds]')].map((e) => [e.tagName, e.getAttribute('type'), e.dataset.seconds]),
+        time: sl.querySelector('.sl-aside-big')?.textContent,
+      })));
+      lesson.slides.forEach((x, i) => {
+        const minutes = x.layout === 'activity' ? x.minutes : undefined;
+        const timed = minutes !== undefined && scored(lesson);
+        assert.deepEqual(got[i].timers, timed ? [['BUTTON', 'button', String(minutes * 60)]] : [], `${lesson.id} ${i + 1}번 장`);
+        assert.equal(got[i].time, minutes === undefined ? undefined : `${minutes}${SLIDE_COPY.minuteUnit}`, `${lesson.id} ${i + 1}번 장`);
+        if (minutes !== undefined) seen[timed ? 'button' : 'text']++;
+      });
+    }
+    assert.ok(seen.button >= 1 && seen.text >= 1, JSON.stringify(seen));
+
+    // 같은 활동 장을 두 차시에 넣었다 (stressContent): 상자·이름·숫자·그 아래 준비물의 자리와 글꼴이 모두 같다
+    const at = loadLesson(SCORED_ID).slides.findIndex((x) => x.layout === 'activity') + 1;
+    const { title } = loadLesson(SCORED_ID).slides[at - 1] as { title: string };
+    const same = loadLesson(STRESS_ID).slides.findIndex((x) => x.layout === 'activity' && x.title === title && !!x.minutes) + 1;
+    const look = async (id: string, no: number) => {
+      await open(page, `${stress.url}/${id}/slides/#${no}`);
+      return page.locator(`#s${no} .sl-aside`).evaluate((aside) => [aside, ...aside.querySelectorAll('.sl-aside-block, .sl-aside-label, .sl-aside-big, li')].map((e) => {
+        const r = e.getBoundingClientRect(); const c = getComputedStyle(e);
+        return [r.x, r.y, r.width, r.height, c.fontFamily, c.fontSize, c.fontWeight, c.lineHeight, c.letterSpacing, c.textAlign, c.color, c.backgroundColor, c.borderTopWidth, e.textContent!.trim()];
+      }));
+    };
+    const button = await look(SCORED_ID, at);
+    assert.ok(button.length >= 7);
+    assert.deepEqual(button, await look(STRESS_ID, same));
   } finally { await page.close(); }
 });

@@ -7,6 +7,8 @@
 //  - 함께 보는 그림 하나(media): 글 곁에 그림 하나를 두는 두 칸 짜임(R12). 왼쪽에 두 상자를 위아래로 쌓고, 오른쪽에 그림.
 //    그림 칸의 폭과 항목 크기는 Stage.astro 의 스크립트가 sideCandidates() 의 차례대로 해 보고 고른다.
 // 상자 안의 목록은 점을 머리표로 쓴다 (R27).
+// 항목마다 data-step 에 차례를 적는다 (하나씩 드러낼 차례): 왼쪽 상자의 항목이 먼저이고 오른쪽 상자가 이어서 센다.
+// 이름표와 그림은 견줄 것을 알려 주므로 차례에 넣지 않는다.
 import { keepParticle } from '#lib/site.ts';
 import Media from '#src/components/Media.astro';
 import { STAGE_FIT, STAGE_PICTURE, STAGE_SIDE, sideCandidates } from './copy.ts';
@@ -14,7 +16,7 @@ import type { SlideProps } from './types.ts';
 
 type Props = SlideProps<'compare'>;
 const { lesson, slide, phase } = Astro.props;
-const sides = [slide.left, slide.right];
+const sides = [{ ...slide.left, from: 1 }, { ...slide.right, from: 1 + slide.left.points.length }];
 const shared = slide.media;
 const anyMedia = !shared && sides.some((s) => s.media);
 const fit = shared ? STAGE_FIT.compareShared : anyMedia ? STAGE_FIT.compareMedia : STAGE_FIT.compare;
@@ -31,7 +33,7 @@ const style = `--fit: ${fit.at(-1)}${side ? `; --pic: ${STAGE_SIDE.picture.at(-1
         {sides.map((s) => (
           <section class="sl-card">
             <h3 class="sl-label">{keepParticle(s.label)}</h3>
-            <ul class="sl-bullets sl-fit">{s.points.map((p) => <li>{keepParticle(p)}</li>)}</ul>
+            <ul class="sl-bullets sl-fit">{s.points.map((p, i) => <li data-step={s.from + i}>{keepParticle(p)}</li>)}</ul>
           </section>
         ))}
       </div>
@@ -43,7 +45,7 @@ const style = `--fit: ${fit.at(-1)}${side ? `; --pic: ${STAGE_SIDE.picture.at(-1
         <section class="sl-card">
           <h3 class="sl-label">{keepParticle(s.label)}</h3>
           {anyMedia && (s.media ? <Media lesson={lesson} id={s.media} caption={false} class="sl-media" /> : <span class="sl-media-gap" />)}
-          <ul class="sl-bullets sl-fit">{s.points.map((p) => <li>{keepParticle(p)}</li>)}</ul>
+          <ul class="sl-bullets sl-fit">{s.points.map((p, i) => <li data-step={s.from + i}>{keepParticle(p)}</li>)}</ul>
         </section>
       ))}
     </div>
