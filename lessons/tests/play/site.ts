@@ -36,9 +36,10 @@ export type Raw = Record<string, any>;
 
 /**
  * 시험용 명세 복사본과 그것으로 만든 작은 사이트. more 로 명세를 더 고칠 수 있다 (어떤 묶음을 고칠지, 어떻게 고칠지).
+ * files 는 명세 폴더에 더 넣을 파일이다 (자리 → 내용. more 에서 새 그림을 적을 때).
  * build() 를 부른 뒤에 out 을 읽는다. 끝나면 tmp.cleanup() 으로 지운다.
  */
-export function playSite(name: string, more: Record<string, (raw: Raw) => void> = {}) {
+export function playSite(name: string, more: Record<string, (raw: Raw) => void> = {}, files: Record<string, string> = {}) {
   const tmp = tempContent(name);
   const out = path.join(path.dirname(tmp.dir), 'site');
   /** 시험용 명세 복사본을 이 시험에 맞게 고친다. tmp.reset() 뒤에도 다시 부른다. */
@@ -63,6 +64,7 @@ export function playSite(name: string, more: Record<string, (raw: Raw) => void> 
       raw.quiz.items[1].q = QUOTED_Q;
       raw.quiz.items[1].explain = '‘눈으로 본 것’은 손가락으로 가리킬 수 있습니다.';
     });
+    for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(tmp.dir, ...file.split('/')), text);
     for (const [id, change] of Object.entries(more)) tmp.edit(id, change);
   };
   const build = () => {
