@@ -1,6 +1,7 @@
-// npm run new -- <묶음 id> — 새 묶음의 명세를 본보기에서 만든다 (docs/CONTRACT.md 10절 '새 묶음', R56).
+// npm run new -- <묶음 id> [<곁자료 종류>] — 새 묶음의 명세나, 있는 차시에 보태는 곁자료를 본보기에서 만든다 (docs/CONTRACT.md 10절 '새 묶음', R56).
 //
-//   npm run new -- 5-2/1/02
+//   npm run new -- 5-2/1/02             차시 명세 (docs/template/lesson.yaml)
+//   npm run new -- 5-2/1/02 coloring    그 차시의 곁자료 (docs/template/add/coloring.yaml → content/5-2/1/02/add/coloring.yaml)
 //
 // docs/template/lesson.yaml 을 content/<id>/lesson.yaml 로, 본보기가 가리키는 그림(docs/template/media/)을 content/<id>/media/ 로 복사한다.
 // 고치는 것은 셋뿐이다: id 를 그 묶음 id 로, status 를 draft 로, 맨 위에 차시표의 값(학기, 단원, 차시, 교과서 쪽수)을 주석 한 줄로.
@@ -11,15 +12,18 @@
 //   - 이미 명세가 있는 묶음 (이름을 잘못 적은 lesson.yml 따위도 명세로 본다)
 //   - content/ 밖으로 나가는 id
 //   - 본보기 그림과 이름이 같은데 내용이 다른 그림이 그 묶음의 media/ 에 이미 있을 때 (덮어쓰지 않는다)
+//   - 곁자료: 차시 명세가 아직 없을 때, 그 곁자료가 이미 있을 때, 본보기가 없는 종류일 때, 단원 정리가 아닌 묶음의 단원평가지
 // CONTENT_DIR 을 따른다. 시험은 .cache/tests/ 아래의 복사본에 만든다.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
-import { ROLE_LABEL } from '#lib/site.ts';
+import { ASSET_LABEL, ROLE_LABEL } from '#lib/site.ts';
+import { ADDON_KINDS, isAddonKind } from '#schema/addon.ts';
 import { UsageError, parseArgs, rel } from '../checks/lib.mjs';
 
-const USAGE = `쓰는 법: npm run new -- <묶음 id>
-  예: npm run new -- 5-2/1/02
+const USAGE = `쓰는 법: npm run new -- <묶음 id> [<곁자료 종류>]
+  예: npm run new -- 5-2/1/02            차시 명세
+      npm run new -- 5-2/1/02 escape     그 차시의 방탈출
   묶음 id 는 차시표(content/registry.yaml)에 적힌 학기/단원/묶음입니다.`;
 
 const TEMPLATE = path.join(c.ROOT, 'docs', 'template', 'lesson.yaml');
@@ -60,11 +64,32 @@ function fill(text, id, ref) {
   return `${headerLine(ref)}\n${swap(swap(text, 'id', id), 'status', 'draft')}`;
 }
 
+/** npm run new -- <묶음 id> <종류>: 곁자료의 본보기(docs/template/add/<종류>.yaml)를 그 묶음의 add/ 에 놓는다 */
+function addAddon(id, kind, ref) {
+  const key = `${id}#${kind}`, file = c.keyFile(key);
+  if (!c.hasLesson(id)) throw new Stop(`${id} 에 차시 명세가 아직 없습니다. 곁자료는 차시에 붙습니다. 먼저 npm run new -- ${id}`);
+  if (kind === 'unit_test' && ref.role !== 'review') throw new Stop(`단원평가지는 단원 정리 묶음에 만듭니다. 이 단원의 정리 묶음: ${ref.unit.bundles.filter((b) => b.role === 'review').map((b) => `${ref.semester.id}/${ref.unit.no}/${b.id}`).join(', ') || '없음'}`);
+  if (fs.existsSync(file)) throw new Stop(`${rel(file)} 가 이미 있습니다. 덮어쓰지 않습니다.`);
+  const template = path.join(c.ROOT, 'docs', 'template', 'add', `${kind}.yaml`);
+  if (!fs.existsSync(template)) throw new Stop(`${ASSET_LABEL[kind]}의 본보기(${rel(template)})가 아직 없습니다. 지금 만들 수 있는 곁자료: ${ADDON_KINDS.filter((k) => fs.existsSync(path.join(path.dirname(template), `${k}.yaml`))).map((k) => `${k}(${ASSET_LABEL[k]})`).join(', ')}`);
+  const text = fill(fs.readFileSync(template, 'utf8'), id, ref);
+  c.parseKeyText(key, text, file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  console.log([`만들었습니다: ${rel(file)}`, '', '이제 할 일',
+    '  1. 칸을 채웁니다. 차시의 사실은 f3, 차시의 문항은 q2, 앞 묶음의 것은 05/f3 처럼 가리킵니다. 새 사실은 f101 부터 적습니다.',
+    `  2. npm run check -- --only ${id}`, `  3. npm run factsheet -- ${key}`,
+    `  4. 검수 기록 넷과 새 사실의 두 확인: npm run sign -- ${key} voice --by "별명"`,
+    `  5. 날쌤이 읽고 승인한 뒤 공개합니다: npm run sign -- ${key} owner --by "날쌤". status: published 는 날쌤만 적습니다.`].join('\n'));
+  return 0;
+}
+
 function main() {
   let args;
   try {
     args = parseArgs(process.argv.slice(2));
-    if (args._.length !== 1) throw new UsageError(args._.length ? `묶음 id 는 하나만 적습니다 (지금: ${args._.join(' ')})` : '묶음 id 를 적습니다');
+    if (args._.length !== 1 && args._.length !== 2) throw new UsageError(args._.length ? `묶음 id 하나와 곁자료 종류 하나까지 적습니다 (지금: ${args._.join(' ')})` : '묶음 id 를 적습니다');
+    if (args._[1] && !isAddonKind(args._[1])) throw new UsageError(`묶음 id 는 하나만 적고, 그 뒤에는 곁자료의 종류를 적습니다: ${ADDON_KINDS.map((k) => `${k}(${ASSET_LABEL[k]})`).join(', ')} (지금: ${args._.join(' ')})`);
   } catch (e) {
     if (e instanceof UsageError) { console.error(`${e.message}\n\n${USAGE}`); return 2; }
     throw e;
@@ -77,6 +102,8 @@ function main() {
     const hint = nearby(id);
     throw new Stop(`차시표(${rel(path.join(c.contentDir(), 'registry.yaml'))})에 ${id} 가 없습니다.${hint ? ` ${hint}.` : ''}\n차시표에 없는 묶음은 만들지 않습니다. 묶음 id 를 고치거나 차시표에 먼저 적습니다.`);
   }
+
+  if (args._[1]) return addAddon(id, args._[1], ref);
 
   const root = path.resolve(c.contentDir());
   const dir = path.resolve(c.lessonDir(id));

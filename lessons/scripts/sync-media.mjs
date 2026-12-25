@@ -11,7 +11,7 @@
 // 공개된 차시는 공개된 묶음만 가리킬 수 있으므로 그 묶음도 visibleLessons() 에 들어 있다.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, SpecError, distDir, lessonDir, mediaRoute, visibleLessons } from '#lib/content.ts';
+import { ROOT, SpecError, distDir, mediaFile, mediaRoute, visibleAddons, visibleLessons } from '#lib/content.ts';
 
 try {
   const dist = distDir();
@@ -24,13 +24,14 @@ try {
   let files = 0;
   let lessons = 0;
   for (const lesson of visibleLessons()) {
-    if (lesson.media.length === 0) continue;
-    lessons += 1;
-    for (const m of lesson.media) {
+    // 차시의 그림과, 실리는 곁자료가 제 폴더(add/media/)에 둔 그림
+    const own = [...lesson.media.map((m) => [lesson, m.id]), ...visibleAddons(lesson.id).flatMap((a) => a.addon.media.map((m) => [a.view, m.id]))];
+    if (own.length) lessons += 1;
+    for (const [from, id] of own) {
       // 사이트 안 주소(/media/<id>/<파일>)와 같은 자리에 둔다. 주소는 mediaRoute() 가 정한다.
-      const to = path.join(dist, ...mediaRoute(lesson, m.id).split('/').filter(Boolean));
+      const to = path.join(dist, ...mediaRoute(from, id).split('/').filter(Boolean));
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.copyFileSync(path.join(lessonDir(lesson.id), m.file), to);
+      fs.copyFileSync(mediaFile(from, id), to);
       files += 1;
     }
   }

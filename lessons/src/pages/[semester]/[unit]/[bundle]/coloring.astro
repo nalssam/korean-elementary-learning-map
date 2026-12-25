@@ -7,11 +7,12 @@ import PrintLayout from '#src/components/print/PrintLayout.astro';
 import Sheet from '#src/components/print/Sheet.astro';
 import '#src/components/print/coloring.css';
 import { footReserve } from '#src/components/print/layout.ts';
-import { lessonPaths, loadLesson, printJobs, sheetFooter } from '#lib/content.ts';
+import { lessonPaths, loadMaterial, printJobs, sheetFooter } from '#lib/content.ts';
 import { keepParticle as k } from '#lib/site.ts';
 
 export function getStaticPaths() { return lessonPaths('coloring'); }
-const lesson = loadLesson(Astro.props.id);
+// 도안은 차시 명세에 있거나(assets.coloring) 곁자료(add/coloring.yaml)에 있다. 어느 쪽이든 같은 꼴로 온다.
+const lesson = loadMaterial(Astro.props.id, 'coloring');
 const job = printJobs(lesson).find((j) => j.kind === 'coloring')!;
 const coloring = lesson.assets.coloring;
 // 바닥글 앞의 틈(6mm, R29)을 남기려고 본문 아래에 비워 두는 높이 (coloring.css 의 .coloring padding-bottom)

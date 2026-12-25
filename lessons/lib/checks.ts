@@ -8,7 +8,9 @@
 // 숫자가 없는 문장이 사실에서 나오는지는 기계가 알 수 없다. 그것은 사실 대조(fact) 검수가 factBoxes() 의 표를 읽고 본다.
 import { factUses, leafBlocksOf, mediaUses } from '../schema/lesson.ts';
 import type { Lesson, QuizItem } from '../schema/lesson.ts';
-import { childStrings, getFact, teacherStrings } from './content.ts';
+import { addonRefs } from '../schema/addon.ts';
+import { childStrings, getFact, getQuizItem, teacherStrings } from './content.ts';
+import type { LoadedAddon } from './content.ts';
 
 // "3·1"·"6·25" 같은 날짜 이름, "8월 15일" 같은 날짜, "70만"·"5천"·"2억"처럼 큰 수를 한글로 적은 것, 세 자리 이상 숫자, "숫자+년/세기"
 // (큰 수 꼴을 세 자리 숫자보다 먼저 본다. "100만" 이 "100" 으로 읽히면 "100명"과 구분되지 않는다.)
@@ -62,7 +64,9 @@ export interface FactBox {
  * 묶는 단위: 낱말 풀이 하나, 그림 설명 하나, 읽기 자료 한 편, 수업 화면 한 장(진행 메모는 따로), 학습지 전체(풀이 포함), 퀴즈 문항 하나, 카드 한 장,
  * 그 밖의 선택 자료 하나, 흐름의 단계 하나, 그리고 사실을 가리킬 칸이 없는 교사용 글(소개, 목표, 준비물, 오개념, 평가, 교사 메모, 인쇄 안내).
  */
-export function factBoxes(lesson: Lesson): FactBox[] {
+export function factBoxes(from: Lesson | LoadedAddon): FactBox[] {
+  if ('addon' in from) return addonBoxes(from);
+  const lesson = from;
   const boxes = new Map<string, FactBox>();
   const put = (where: string, reader: FactBox['reader'], from: unknown, text: string) => {
     let box = boxes.get(where);
@@ -102,6 +106,50 @@ export function factBoxes(lesson: Lesson): FactBox[] {
   return [...boxes.values()];
 }
 
+// 곁자료의 상자. 몸의 꼴이 종류마다 다르므로 자리 이름이 아니라 짜임으로 묶는다:
+// 글은 그 글을 감싼 묶음 가운데 facts 칸이 있는 가장 가까운 것의 상자에 든다. 그런 묶음이 없으면 아무 사실도 가리키지 않는 글이다.
+const QUIZ_ITEM = (v: unknown): v is QuizItem => !!v && typeof v === 'object' && 'answer' in v && 'q' in v && 'explain' in v;
+function nodeAt(a: LoadedAddon, at: string): { where: string; node: unknown } {
+  let node: unknown = a.addon, where = '', best: { where: string; node: unknown } | undefined;
+  for (const m of at.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) {
+    node = (node as Record<string, unknown>)?.[m[1] ?? m[2]];
+    where += m[2] === undefined ? `${where && '.'}${m[1]}` : m[0];
+    if (node && typeof node === 'object' && Array.isArray((node as { facts?: unknown }).facts)) best = { where, node };
+  }
+  return best ?? { where: at.replace(/^(\w+(?:\.\w+)?(?:\[\d+\])?).*$/, '$1'), node: {} };
+}
+function addonBoxes(a: LoadedAddon): FactBox[] {
+  const boxes = new Map<string, FactBox>();
+  const put = (where: string, reader: FactBox['reader'], from: unknown, text: string) => {
+    const key = `${reader} ${where}`;
+    let box = boxes.get(key);
+    if (!box) boxes.set(key, (box = { where, reader, texts: [], refs: refs(from) }));
+    box.texts.push(text);
+  };
+  const each = (list: { path: string; text: string }[], reader: FactBox['reader']) => {
+    for (const { path: at, text } of list) {
+      if (/^facts\[|^media\.[^.]+\.credit\./.test(at)) continue;
+      const pic = /^media\.([^.]+)\./.exec(at)?.[1];
+      if (at === 'title') { if (reader === 'child') put('title', 'child', {}, text); } else if (pic) put(`media.${pic}`, 'child', a.addon.media.find((m) => m.id === pic), text);
+      else { const { where, node } = at.startsWith('body') ? nodeAt(a, at) : { where: at, node: {} }; put(where, reader, node, text); }
+    }
+  };
+  each(childStrings(a), 'child');
+  each(teacherStrings(a), 'teacher');
+  // 빌려 온 문항은 글이 차시에 있다. 이 자료에서 아이가 읽는 글이므로 대조표에 함께 찍는다.
+  for (const r of addonRefs(a.addon)) if (r.to === 'quiz') {
+    const q = getQuizItem(a.view, r.ref);
+    const where = `${r.path.slice(0, -1).map((k, i) => (typeof k === 'number' ? `[${k}]` : i ? `.${k}` : k)).join('')} (차시 퀴즈 ${r.ref})`;
+    boxes.set(`child ${where}`, { where, reader: 'child', texts: textsOf(q), refs: q.facts });
+  }
+  return [...boxes.values()];
+}
+// 상자마다 참이어야 하는 글: 문항이면 거짓으로 낸 문장과 틀린 보기를 뺀다
+function truthOf(a: LoadedAddon, b: FactBox): string[] {
+  const { node } = nodeAt(a, b.where);
+  return QUIZ_ITEM(node) ? truthsOf(node) : b.texts;
+}
+
 /**
  * 사실 대조에서 기계가 볼 수 있는 것.
  *  - 아이가 읽는 글의 숫자(세 자리 이상, "N년"·"N세기", "70만"·"5천" 같은 큰 수, "3·1" 같은 날짜 이름, "8월 15일" 같은 날짜)는 그 글이 가리킨 사실의 문장에 있어야 한다.
@@ -110,20 +158,23 @@ export function factBoxes(lesson: Lesson): FactBox[] {
  *  - 어디에서도 가리키지 않는 사실이 없어야 한다.
  *  - 사실의 문장은 한 문장이어야 한다 (둘이면 따로 확인할 수 있게 나눈다).
  */
-export function factIssues(lesson: Lesson): string[] {
+export function factIssues(from: Lesson | LoadedAddon): string[] {
   const out: string[] = [];
-  const truths = new Map(lesson.quiz.items.map((q, i) => [`quiz.items[${i}]`, truthsOf(q)]));
+  const addon = 'addon' in from ? from : undefined;
+  const lesson = 'addon' in from ? from.view : from;
+  const truths = addon ? undefined : new Map(lesson.quiz.items.map((q, i) => [`quiz.items[${i}]`, truthsOf(q)]));
 
-  for (const b of factBoxes(lesson)) {
-    if (b.reader !== 'child' || b.where === 'title') continue;
+  for (const b of factBoxes(from)) {
+    // 빌려 온 문항은 차시의 검사가 이미 보았다
+    if (b.reader !== 'child' || b.where === 'title' || b.where.includes(' (차시 퀴즈 ')) continue;
     const allowed = new Set(b.refs.flatMap((r) => numbersIn(getFact(lesson, r).claim)));
-    for (const text of truths.get(b.where) ?? b.texts) for (const n of new Set(numbersIn(text))) {
+    for (const text of addon ? truthOf(addon, b) : truths?.get(b.where) ?? b.texts) for (const n of new Set(numbersIn(text))) {
       if (!allowed.has(n)) out.push(`${b.where}: 숫자 "${n}" — 가리킨 사실(${b.refs.join(', ') || '없음'})의 문장에 이 숫자가 없습니다 (「${text.length > 40 ? text.slice(0, 40) + '…' : text}」)`);
     }
   }
 
-  const used = new Set(factUses(lesson).map((u) => u.ref));
-  for (const f of lesson.facts) {
+  const used = new Set(addon ? addonRefs(addon.addon).filter((r) => r.to === 'facts').map((r) => r.ref) : factUses(lesson).map((u) => u.ref));
+  for (const f of addon ? addon.addon.facts : lesson.facts) {
     if (!used.has(f.id)) out.push(`사실 ${f.id}: 어디에서도 가리키지 않습니다. 가리키게 하거나 지웁니다`);
     if (/[.?!]\s+\S/.test(f.claim)) out.push(`사실 ${f.id}: 문장을 하나로 씁니다. 둘이면 사실을 나누어 적습니다`);
   }
@@ -143,18 +194,22 @@ export const DENIED_HOST = /(^|\.)(vivasam\.com|visang\.com|chunjae\.co\.kr|mira
  * (제목에 "교과서"라는 낱말이 들어간 공공 기관 자료는 쓸 수 있다. 예: 우리역사넷의 "교과서 용어 해설")
  * media 에 적어 두고 어디에서도 쓰지 않는 그림도 알려 준다. 쓰지 않아도 /media/ 로 복사되어 공개되는데, 출처 표시는 쓰는 자리에만 찍힌다.
  */
-export function sourceIssues(lesson: Lesson): string[] {
+export function sourceIssues(from: Lesson | LoadedAddon): string[] {
   const out: string[] = [];
-  const shown = new Set(mediaUses(lesson).map((u) => u.ref));
-  for (const m of lesson.media) if (!shown.has(m.id)) out.push(`media.${m.id}: 어디에서도 쓰지 않는 그림입니다. 쓰는 자리를 적거나 media 에서 지웁니다 (쓰지 않아도 사이트에 실리고, 출처 표시는 찍히지 않습니다)`);
+  const addon = 'addon' in from ? from.addon : undefined;
+  const lesson = 'addon' in from ? from.view : from;
+  const { facts, media } = addon ?? lesson;
+  const shown = new Set(addon ? addonRefs(addon).filter((r) => r.to === 'media').map((r) => r.ref) : mediaUses(lesson).map((u) => u.ref));
+  for (const m of media) if (!shown.has(m.id)) out.push(`media.${m.id}: 어디에서도 쓰지 않는 그림입니다. 쓰는 자리를 적거나 media 에서 지웁니다 (쓰지 않아도 사이트에 실리고, 출처 표시는 찍히지 않습니다)`);
   const see = (where: string, name: string, url?: string, title = '') => {
     const byName = DENIED_NAME.test(name) || DENIED_PUBLISHER.test(name);
     if (byName || DENIED_PUBLISHER.test(title)) out.push(`${where}: 교과서 회사의 자료는 출처나 그림으로 쓰지 않습니다 (${byName ? name : `${name} · ${title}`})`);
     const host = url ? new URL(url).hostname : '';
     if (DENIED_HOST.test(host)) out.push(`${where}: 공개 출처로 쓰지 않는 곳입니다 (${host}). 기관이 낸 자료를 찾습니다`);
   };
-  for (const f of lesson.facts) for (const s of f.sources) see(`사실 ${f.id}`, s.name, s.url, s.title);
-  for (const m of lesson.media) see(`media.${m.id}`, m.credit.holder, m.credit.source_url, m.credit.title);
+  for (const f of facts) for (const s of f.sources) see(`사실 ${f.id}`, s.name, s.url, s.title);
+  for (const m of media) see(`media.${m.id}`, m.credit.holder, m.credit.source_url, m.credit.title);
+  if (addon) return out;
   for (const p of lesson.passages) see(`passages.${p.id}.source`, p.source);
   for (const { path, block } of leafBlocksOf(lesson.worksheet)) {
     if (block.type === 'note' && block.source) see(`worksheet.pages[${path[2]}].blocks[${path[4]}].source`, block.source);

@@ -12,7 +12,7 @@
 // 함께 쓰는 컴포넌트다 (계약. docs/CONTRACT.md 6절). 카드의 뼈대를 바꿀 것이 있으면 계약 담당에게 알린다.
 import { absoluteUrl, lessonRoute } from '#lib/content.ts';
 import type { CatalogItem } from '#lib/content.ts';
-import { KIND_GROUP, OPEN_LABEL } from '#lib/site.ts';
+import { KIND_GROUP, OPEN_LABEL, hasQr } from '#lib/site.ts';
 import { href } from '#src/lib/url.ts';
 import Qr from '#src/components/Qr.astro';
 import UrlText from '#src/components/UrlText.astro';
@@ -30,8 +30,8 @@ interface Props {
 }
 const { item, withLesson = false, level = 3, uid = '' } = Astro.props;
 const Heading = `h${level}` as 'h2' | 'h3' | 'h4';
-// 아이가 QR 로 여는 학생 페이지 (확인 퀴즈, 웹 활동)
-const student = item.kind === 'quiz' || item.kind === 'web_activity';
+// 아이가 QR 로 여는 학생 페이지 (확인 퀴즈, 웹 활동, 방탈출, 탐험 게임)
+const student = hasQr(item.kind);
 const qrId = `qr-${item.key.replace(/[^a-z0-9]+/gi, '-')}${uid ? `-${uid}` : ''}`;
 const qrUrl = student ? absoluteUrl(item.route) : '';
 // 단추의 말("띄우기", "내려받기")만으로는 어느 자료인지 모른다. 화면 읽기 프로그램에는 자료 이름을 붙여 읽힌다.

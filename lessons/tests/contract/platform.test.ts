@@ -6,9 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
 import {
-  ACTIVITY_LABEL, ASSET_LABEL, ASSET_ROUTE, FOOT_LINKS, GROUP_LABEL, GROUP_ORDER, KIND_GROUP, KIND_ORDER, NAV, NAV_TOOLS, OPEN_LABEL, SITE, UPDATE_LABEL,
+  ACTIVITY_LABEL, ASSET_LABEL, ASSET_ROUTE, FOOT_LINKS, GROUP_LABEL, GROUP_ORDER, KIND_GROUP, KIND_ORDER, NAV, NAV_TOOLS, OPEN_LABEL, PRINT_DEFAULT, SITE, UPDATE_LABEL,
+  hasQr, isPrinted, opensPaper,
 } from '#lib/site.ts';
+import { TOOLS } from '#lib/tools.ts';
+import type { ToolInfo } from '#lib/tools.ts';
+import { ADDON_KINDS } from '#schema/addon.ts';
+import type { MaterialKind } from '#schema/addon.ts';
 import { AssetKind } from '#schema/lesson.ts';
+import type { Lesson } from '#schema/lesson.ts';
 import { UPDATE_KINDS } from '#schema/updates.ts';
 import { FIXTURES, failsWith, passRows, tempContent } from './helpers.ts';
 
@@ -51,17 +57,59 @@ test('함께하기의 세 가지는 사이트의 이름표와 함께하기의 �
 });
 
 test('자료 종류의 차례와 갈래 (R43, R46, R47)', () => {
-  // 열 가지가 한 번씩, 정한 차례대로
-  assert.deepEqual([...KIND_ORDER].sort(), [...AssetKind.options].sort());
-  assert.deepEqual(KIND_ORDER.map((k) => ASSET_LABEL[k]), ['수업 화면', '학습지', '확인 퀴즈', '웹 활동', '페이퍼크래프트', '카드', '컬러링 도안', '만들기 세트', '방탈출', '3D·가상 체험']);
-  assert.deepEqual(GROUP_ORDER.map((g) => GROUP_LABEL[g]), ['수업', '인쇄', '학생 활동']);
+  // 차시 명세의 열 가지와 곁자료의 여섯 가지(컬러링·방탈출은 두 쪽에 다 있다)가 한 번씩, 정한 차례대로
+  assert.deepEqual([...KIND_ORDER].sort(), [...new Set([...AssetKind.options, ...ADDON_KINDS])].sort());
+  assert.deepEqual(KIND_ORDER.map((k) => ASSET_LABEL[k]), ['수업 화면', '학습지', '확인 퀴즈', '웹 활동', '방탈출', '탐험 게임', '페이퍼크래프트', '카드', '컬러링 도안', '만들기 세트', '평가지', '수행평가지', '단원평가지', '3D·가상 체험']);
+  assert.deepEqual(GROUP_ORDER.map((g) => GROUP_LABEL[g]), ['수업', '인쇄', '학생 활동', '평가']);
   const inGroup = (g: string) => KIND_ORDER.filter((k) => KIND_GROUP[k] === g);
   assert.deepEqual(inGroup('class'), ['slides']);
   assert.deepEqual(inGroup('print'), ['worksheet', 'papercraft', 'cards', 'coloring', 'making_kit']);
-  assert.deepEqual(inGroup('student'), ['quiz', 'web_activity', 'escape', 'virtual3d']);
+  assert.deepEqual(inGroup('student'), ['quiz', 'web_activity', 'escape', 'world', 'virtual3d']);
+  assert.deepEqual(inGroup('assess'), ['test', 'performance', 'unit_test']);
   assert.deepEqual([OPEN_LABEL.slides, OPEN_LABEL.worksheet, OPEN_LABEL.quiz, OPEN_LABEL.making_kit], ['띄우기', '인쇄 페이지', '열기', '열기']);
   assert.deepEqual(UPDATE_KINDS.map((k) => UPDATE_LABEL[k]), ['새 자료', '고침', '알림']);
   assert.deepEqual(Object.values(ACTIVITY_LABEL), ['분류하기', '짝 맞추기', '차례 맞추기', '그림에 이름표 놓기']);
+});
+
+test('종류마다의 성질은 표에서 나온다: QR 로 여는 것, 인쇄물이 있는 것, 여는 페이지가 종이인 것', () => {
+  const of = (f: (k: MaterialKind) => boolean) => KIND_ORDER.filter(f);
+  assert.deepEqual(of(hasQr), ['quiz', 'web_activity', 'escape', 'world']);
+  assert.deepEqual(of(isPrinted), ['worksheet', 'escape', 'papercraft', 'cards', 'coloring', 'test', 'performance', 'unit_test']);
+  // 방탈출은 종이판 PDF 도 있지만 여는 곳은 아이의 화면이다
+  assert.deepEqual(of(opensPaper), ['worksheet', 'papercraft', 'cards', 'coloring', 'test', 'performance', 'unit_test']);
+  for (const k of KIND_ORDER) {
+    // 큰 단추의 말이 그 성질과 어긋나지 않는다
+    assert.equal(OPEN_LABEL[k], k === 'slides' ? '띄우기' : opensPaper(k) ? '인쇄 페이지' : '열기', k);
+    // 인쇄물이 있거나 QR 이 있으면 여는 페이지가 있고, 표마다 줄이 하나씩 있다
+    if (isPrinted(k)) assert.ok(k in PRINT_DEFAULT && k in ASSET_ROUTE, k);
+    assert.ok(ASSET_LABEL[k] && KIND_GROUP[k], k);
+  }
+  assert.equal(Object.keys(ASSET_LABEL).length, KIND_ORDER.length);
+});
+
+test('여는 곳이 없는 종류가 준비되면 멈춘다 (새 종류를 더하고 주소를 적는 것을 잊은 때)', () => {
+  fixtures();
+  preview(() => {
+    const one = c.loadLesson('5-2/1/01');
+    // 만들기 세트는 페이지가 없어도 차시 자료실 안에 자리가 있다
+    assert.equal(c.materialsOf(c.loadLesson('5-2/1/02-03')).find((i) => i.kind === 'making_kit')?.route, '/5-2/1/02-03/#making-kit');
+    const forgotten = { ...one, assets: { ...one.assets, virtual3d: { state: 'ready', title: '시험용 입체' } } } as unknown as Lesson;
+    assert.throws(() => c.materialsOf(forgotten), /5-2\/1\/01: 3D·가상 체험\(virtual3d\)을 여는 주소가 없습니다\. lib\/site\.ts 의 ASSET_ROUTE 에 적습니다/);
+  });
+});
+
+test('도구 목록(lib/tools.ts): 저마다 다른 이름과 주소이고, 주소마다 페이지가 있다', () => {
+  const problems = (list: readonly ToolInfo[]) => list.flatMap((t, i) => [
+    ...(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(t.id) ? [] : [`${t.id}: id 는 영문 소문자·숫자·하이픈`]),
+    ...(list.findIndex((x) => x.id === t.id || x.route === t.route) === i ? [] : [`${t.id}: 앞의 것과 id 나 주소가 같음`]),
+    ...(/^\/tools\/[a-z0-9-]+\/$/.test(t.route) ? [] : [`${t.id}: 주소는 /tools/<이름>/`]),
+    ...([`${t.route.slice(1, -1)}.astro`, `${t.route.slice(1)}index.astro`].some((f) => fs.existsSync(path.join(c.ROOT, 'src', 'pages', f))) ? [] : [`${t.id}: 페이지가 없음`]),
+    ...(t.name && t.line && t.icon ? [] : [`${t.id}: 이름·한 줄·그림이 빔`]),
+  ]);
+  // 이 시험이 정말로 잡는지
+  const row = (over: Partial<ToolInfo>): ToolInfo => ({ id: 'timer', name: '시간 재기', line: '한 줄', route: '/tools/nowhere/', tone: 'blue', icon: 'M4 4h16', ...over });
+  assert.deepEqual(problems([row({}), row({ route: 'tools/x' })]), ['timer: 페이지가 없음', 'timer: 앞의 것과 id 나 주소가 같음', 'timer: 주소는 /tools/<이름>/', 'timer: 페이지가 없음']);
+  assert.deepEqual(problems(TOOLS), []);
 });
 
 test('readyKinds·formatLine: 준비된 자료와 한 줄 설명', () => {

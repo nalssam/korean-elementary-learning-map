@@ -5,7 +5,7 @@
 // 담은 것이 브라우저마다 달라서 검색 색인에 넣지 않는다 (index={false}).
 // 스크립트가 없거나 저장소가 막혀 있으면 빈 자료함과 안내가 보인다.
 import { absoluteUrl, catalog, lessonRoute } from '#lib/content.ts';
-import { KIND_ORDER } from '#lib/site.ts';
+import { KIND_ORDER, hasQr } from '#lib/site.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
 import PageHead from '#src/components/site/PageHead.astro';
@@ -24,7 +24,7 @@ const items: MyItem[] = catalog().map((i) => ({
   format: i.format,
   ...(i.thumb ? { thumb: href(i.thumb) } : {}),
   draft: i.draft,
-  ...(i.kind === 'quiz' || i.kind === 'web_activity' ? { qr: absoluteUrl(i.route) } : {}),
+  ...(hasQr(i.kind) ? { qr: absoluteUrl(i.route) } : {}),
 }));
 // <script> 안에 싣는 JSON. 글을 HTML 로 풀지 않고 브라우저가 JSON.parse 로만 읽는다.
 // 꺾쇠를 유니코드 탈출 꼴(\u003c)로 적어 글 안의 닫는 script 꼬리표가 이 요소를 닫지 못하게 한다 (줄 구분 문자 둘도 같은 꼴로 적는다).
