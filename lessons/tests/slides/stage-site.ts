@@ -23,3 +23,15 @@ export async function open(page: Page, url: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => [...document.images].every((i) => i.complete));
 }
+
+/**
+ * 옛 브라우저를 흉내 낸다: 이 페이지가 받는 CSS 에서 옛 브라우저가 모르는 단위(units. 예: cqw)를 아무도 모르는 단위로 바꿔, 지금 Chromium 도 버리게 한다.
+ * 진짜 옛 기기가 아니라 '모르는 값을 버린 뒤에 남는 모습'을 본다.
+ */
+export async function forgetUnits(page: Page, units: string[]): Promise<void> {
+  const known = new RegExp(`(\\d)(${units.join('|')})\\b`, 'g');
+  await page.route(/\.css(\?|$)|\/slides\/(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(known, '$1no$2') });
+  });
+}

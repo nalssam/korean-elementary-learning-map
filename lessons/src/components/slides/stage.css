@@ -1,16 +1,25 @@
 /* 수업 화면. 모든 치수는 1920 × 1080 무대의 px 이고 var(--u) 를 곱해 화면 크기에 맞춘다.
    --u 는 장(.slide, 크기 컨테이너)의 폭에서 나오므로 화면이 1024px 이든 3840px 이든 같은 모양으로 줄고 는다.
+   크기 컨테이너를 모르는 브라우저(iPadOS 15, Chromium 104 까지)에서는 같은 폭을 화면 크기에서 셈한다 (--slide-w).
    글자 크기는 copy.ts 의 STAGE_TYPE 과 같은 값이다 (PPTX 는 그 절반을 pt 로 쓴다). 색은 tokens.css 의 것만 쓴다. */
 
 body[data-kind='stage'] { background: var(--bg); }
 
 .stage { --pad-x: 120; --pad-t: 80; --pad-b: 88; }
 
-/* ───────── 무대 크기: 스크립트가 돌면 한 장씩, 아니면 모든 장을 위에서 아래로 ───────── */
+/* ───────── 무대 크기: 스크립트가 돌면 한 장씩, 아니면 모든 장을 위에서 아래로 ─────────
+   장의 폭(--slide-w)은 화면 폭과 장이 쓸 높이(--room-h)에 함께 들어가는 가장 큰 16:9 다. 교사 메모를 열면 --room-h 가 그만큼 준다.
+   한 장씩 볼 때의 화면 높이(--view-h)는 주소 막대를 뺀 높이(dvh)이고, dvh 를 모르는 브라우저(iPadOS 15.3, Chromium 107 까지)에서는 vh 다. */
+.stage {
+  --view-h: 100vh;
+  --room-h: var(--view-h);
+  --slide-w: min(100vw, calc(var(--room-h) * 16 / 9));
+}
+@supports (height: 1dvh) { .stage-js .stage { --view-h: 100dvh; } }
 .slide {
   position: relative;
   container-type: inline-size;
-  width: min(100vw, calc(100vh * 16 / 9));
+  width: var(--slide-w);
   aspect-ratio: 16 / 9;
   margin: 0 auto 24px;
   background: var(--bg);
@@ -19,8 +28,8 @@ body[data-kind='stage'] { background: var(--bg); }
 .stage-js body[data-kind='stage'] { overflow: hidden; }
 .stage-js .screen {
   position: fixed; inset: 0; margin: auto;
-  width: min(100vw, calc(100dvh * 16 / 9));
-  height: min(100dvh, calc(100vw * 9 / 16));
+  width: var(--slide-w);
+  height: min(var(--room-h), calc(100vw * 9 / 16));
   cursor: default;
 }
 .stage-js .slide { position: absolute; inset: 0; width: auto; margin: 0; border: 0; }
@@ -28,7 +37,7 @@ body[data-kind='stage'] { background: var(--bg); }
 .slide-notes { display: none; }
 
 .slide-in {
-  --u: calc(100cqw / 1920);
+  --u: calc(var(--slide-w) / 1920);
   position: absolute; inset: 0;
   display: flex; flex-direction: column;
   padding: calc(var(--pad-t) * var(--u)) calc(var(--pad-x) * var(--u)) calc(var(--pad-b) * var(--u));
@@ -36,6 +45,9 @@ body[data-kind='stage'] { background: var(--bg); }
   line-height: 1.4;
   color: var(--navy);
 }
+/* 두 값을 잇달아 적지 않고 @supports 로 묻는다. 사용자 정의 속성은 모르는 단위도 그대로 받으므로, 잇달아 적으면 옛 브라우저도 아래 값을 고른 뒤
+   쓰는 자리마다 버린다 (여백이 0 이 되고 모든 글이 17px 로 왼쪽 위에 몰린다). */
+@supports (width: 1cqw) { .slide-in { --u: calc(100cqw / 1920); } }
 .slide-in > :first-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* 브라우저 기본 여백을 지운다. :where 로 감싸 아래의 장별 규칙이 언제나 이기게 한다. */
 :where(.slide-in) :where(p, h2, h3, ol, ul, li, dl) { margin: 0; padding: 0; }
@@ -303,11 +315,8 @@ body[data-kind='stage'] { background: var(--bg); }
    메모 창은 장을 가리지 않는다 (R24). 창은 화면 아래 --notes-h 높이에 놓이고(길면 창 안에서 넘겨 읽는다),
    장은 창 위의 자리에 16:9 로 줄여 가운데에 그린다. 장의 크기는 .slide 의 폭에서 나오므로 글과 그림이 함께 준다. */
 .stage { --notes-h: clamp(180px, 34vh, 420px); }
-.stage-js .stage.has-notes .screen {
-  bottom: var(--notes-h);
-  width: min(100vw, calc((100dvh - var(--notes-h)) * 16 / 9));
-  height: min(calc(100dvh - var(--notes-h)), calc(100vw * 9 / 16));
-}
+.stage.has-notes { --room-h: calc(var(--view-h) - var(--notes-h)); }
+.stage-js .stage.has-notes .screen { bottom: var(--notes-h); }
 .notes {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; height: var(--notes-h); overflow: auto;
   padding: 20px max(24px, calc((100vw - 1040px) / 2)) 96px;

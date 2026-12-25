@@ -1,5 +1,5 @@
 // 수업 화면(/<id>/slides/)을 빌드해 Chromium 으로 열어 조작해 본다. 장마다의 짜임은 layouts.test.ts 가 잰다.
-//  - 명세의 장 하나가 화면 한 장이다.
+//  - 명세의 장 하나가 화면 한 장이다. 크기 단위 cqw·dvh 를 모르는 옛 브라우저(iPadOS 15, Chromium 100)에서도 글과 그림의 크기가 같다
 //  - 교사 메모 창은 장을 가리지 않는다 (R24). QR 창 (R25)
 //  - ○× 표시와 읽는 말은 lib 의 MARK·MARK_LABEL (R17)
 //  - 조작: 글쇠·클릭·터치·주소의 #번호·퀴즈 정답 드러내기·교사 메모·화면 가리기·차시 안내로 돌아가기
@@ -13,7 +13,7 @@ import { ROOT, answerText, loadLesson, slideNotes, stageFooter } from '#lib/cont
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { MARK, MARK_LABEL } from '#lib/site.ts';
 import { slideProblems } from './helpers.ts';
-import { open, stageSite } from './stage-site.ts';
+import { forgetUnits, open, stageSite } from './stage-site.ts';
 import { QR_COPY, SLIDE_COPY, STAGE_COPY } from '#src/components/slides/copy.ts';
 import { studentPages } from '#src/components/slides/qr.ts';
 import QRCode from 'qrcode';
@@ -28,6 +28,55 @@ after(async () => { await browser?.close(); fs.rmSync(OUT, { recursive: true, fo
 
 /** 이 파일의 폴더 아래에 사이트를 빌드해 내준다 */
 const site = (name: string, content: string) => stageSite(path.join(OUT, name), content);
+
+/** 보이는 장마다 안의 모든 요소의 자리, 안쪽 여백, 글자 크기 (px) */
+const drawn = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.slide')].filter((s) => s.offsetHeight > 0)
+  .flatMap((s) => [s, ...s.querySelectorAll('.slide-in, .slide-in *')].filter((e) => e.getClientRects().length > 0).map((e) => {
+    const r = e.getBoundingClientRect(); const c = getComputedStyle(e);
+    return { who: `${s.dataset.no}번 장 ${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`, px: [r.x, r.y, r.width, r.height, Number.parseFloat(c.paddingLeft), Number.parseFloat(c.fontSize)] };
+  })));
+
+test('크기 컨테이너(cqw)를 모르는 옛 브라우저에서도 모든 글과 그림이 지금 브라우저와 같은 크기로 그려진다: 한 장씩, 교사 메모를 연 채, 스크립트 없이', { skip }, async () => {
+  const s = await site('old', FIXTURES);
+  // iPadOS 15.4–15.8 은 cqw 를, iPadOS 15.0–15.3 과 Chromium 100–104 는 cqw 와 dvh 를 모른다
+  const browsers = { now: [], ipad: ['cqw'], chromium100: ['cqw', 'dvh'] };
+  const views: Record<string, Awaited<ReturnType<typeof drawn>>[]> = {};
+  try {
+    for (const [name, units] of Object.entries(browsers)) {
+      const got: Awaited<ReturnType<typeof drawn>>[] = views[name] = [];
+      for (const [w, h] of [[1180, 820], [820, 1180], [1366, 650]]) {
+        const page = await browser.newPage({ viewport: { width: w, height: h } });
+        if (units.length) await forgetUnits(page, units);
+        for (const no of [1, 2, 6]) {
+          await open(page, `${s.url}/5-2/1/02-03/slides/#${no}`);
+          got.push(await drawn(page));
+          // 교사 메모를 열면 장이 그만큼 준다. 글도 같은 비율로 준다
+          await page.keyboard.press('n');
+          got.push(await drawn(page));
+          await page.keyboard.press('n');
+        }
+        // 흉내가 실제로 되었는지: 지금 브라우저의 페이지에만 cqw 가 남아 있다
+        const cqw = await page.evaluate(() => [...document.styleSheets].some((x) => [...x.cssRules].some((r) => /\dcqw/.test(r.cssText))));
+        assert.equal(cqw, units.length === 0, name);
+        await page.close();
+      }
+      const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1180, height: 820 } });
+      const page = await ctx.newPage();
+      if (units.length) await forgetUnits(page, units);
+      await page.goto(`${s.url}/5-2/1/02-03/slides/`, { waitUntil: 'networkidle' });
+      got.push(await drawn(page));
+      await ctx.close();
+    }
+    for (const name of ['ipad', 'chromium100']) {
+      const far = views.now.flatMap((view, i) => view.flatMap((e, k) => {
+        const o = views[name][i][k];
+        return o?.who === e.who && e.px.every((v, n) => Math.abs(v - o.px[n]) <= 0.5) ? [] : [`${i + 1}째 모습 ${e.who}: ${e.px} → ${o?.who} ${o?.px}`];
+      }));
+      assert.deepEqual(far.slice(0, 5), [], `${name}: 다르게 그려진 요소 ${far.length}개`);
+      assert.deepEqual(views[name].map((v) => v.length), views.now.map((v) => v.length));
+    }
+  } finally { await s.close(); }
+});
 
 test('교사 메모 창은 장을 가리지 않는다 (R24): 장 전체가 메모 창 위에 들어가고, 닫으면 제 크기로 돌아온다', { skip }, async () => {
   const s = await site('notes', FIXTURES);
