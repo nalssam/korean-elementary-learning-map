@@ -436,6 +436,8 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
     track('print', { kind: 'cards', lesson: '5-2/1/02-03' });
     track('room', { kind: 'board' });
     track('room', { kind: 'quiz', lesson: '5-2/1/01' });
+    // 함께하기의 문제 묶음 id(QuizSet.id)는 차시 id 뒤에 #번호가 붙는다
+    track('room', { kind: 'quiz', lesson: '5-2/1/02-03#2' });
     track('tool', { tool: 'timer' });
     track('tool', { tool: '3d-map' });
     assert.deepEqual(sent, [
@@ -443,6 +445,7 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
       ['event', { name: '인쇄 페이지 열기', data: { kind: '카드', lesson: '5-2/1/02-03' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '의견 모으기' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/01' } }],
+      ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/02-03' } }],
       ['event', { name: '수업 도구 열기', data: { tool: 'timer' } }],
       ['event', { name: '수업 도구 열기', data: { tool: '3d-map' } }],
     ]);

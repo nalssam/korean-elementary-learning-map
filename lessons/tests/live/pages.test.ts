@@ -93,10 +93,12 @@ test('검색: 첫 화면은 공개 빌드에서 색인에 들어가고, 교사 �
   }
 });
 
-test('연습 모드: 서버 설정 없이 빌드하면 세 화면에 띠가 처음부터 들어 있고, 설정이 있으면 빠진다', () => {
-  assert.equal(LIVE_COPY.practice, '연습 모드입니다. 이 기기의 다른 탭하고만 이어집니다.');
-  for (const out of [PREVIEW, PUBLIC]) for (const p of LIVE_PAGES) assert.ok(html(out, p).includes(`<p class="lv-banner"`) && text(html(out, p)).includes(LIVE_COPY.practice), `${path.basename(out)}${p}`);
-  for (const p of LIVE_PAGES) assert.ok(!html(SERVER, p).includes(LIVE_COPY.practice), `server${p}`);
+test('연습 모드: 서버 설정 없이 빌드하면 세 화면에 띠가 처음부터 들어 있고, 설정이 있으면 빠진다. 교사와 학생에게 하는 말이 다르다', () => {
+  assert.equal(LIVE_COPY.practice, '연습 모드입니다. 학생 휴대폰은 아직 들어올 수 없습니다. 이 기기의 다른 탭하고만 이어집니다.');
+  assert.equal(LIVE_COPY.practiceJoin, '아직 연습 모드입니다. 휴대폰으로는 들어올 수 없습니다. 선생님께 알려 주세요.');
+  const banner = (p: string) => (p === '/live/join/' ? LIVE_COPY.practiceJoin : LIVE_COPY.practice);
+  for (const out of [PREVIEW, PUBLIC]) for (const p of LIVE_PAGES) assert.ok(html(out, p).includes(`<p class="lv-banner"`) && text(html(out, p)).includes(banner(p)), `${path.basename(out)}${p}`);
+  for (const p of LIVE_PAGES) assert.ok(!html(SERVER, p).includes(banner(p)), `server${p}`);
   assert.match(html(PREVIEW, '/live/host/'), /<live-host[^>]*\bdata-practice\b/);
   assert.ok(!/<live-host[^>]*\bdata-practice\b/.test(html(SERVER, '/live/host/')));
 });
@@ -158,11 +160,15 @@ test('사이트에서 들어오는 길: 차시 자료실은 그 차시의 퀴즈
     const page = html(PREVIEW, `/${id}/`);
     const row = page.slice(page.indexOf('<aside class="live-row"'), page.indexOf('</aside>', page.indexOf('<aside class="live-row"')));
     assert.ok(row.includes('aria-label="함께하기"') && row.includes('data-pagefind-ignore'), id);
+    // 서버 설정이 없으면 다른 기기가 들어올 수 없다는 말이 함께 있다
+    assert.ok(row.includes(LIVE_COPY.practiceSite), `${id}: 연습 모드라는 말이 없습니다`);
+    assert.ok(!html(SERVER, `/${id}/`).includes(LIVE_COPY.practiceSite), `server/${id}`);
     assert.deepEqual([...row.matchAll(/class="live-row-go" href="([^"]+)"/g)].map((m) => m[1]), [`/live/host/?mode=quiz&amp;set=${encodeURIComponent(id)}`], id);
   }
   // 단원 페이지: 물음을 비워 둔 채로 연다. 실시간 퀴즈는 차시마다 문제가 달라 단원에서는 내놓지 않는다.
   const unit = html(PREVIEW, '/5-2/1/');
   assert.deepEqual([...unit.matchAll(/class="live-row-go" href="([^"]+)"/g)].map((m) => m[1]), ['/live/host/?mode=poll', '/live/host/?mode=board']);
+  assert.ok(unit.includes(LIVE_COPY.practiceSite) && !html(SERVER, '/5-2/1/').includes(LIVE_COPY.practiceSite));
 });
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2' };
@@ -493,6 +499,16 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
     await host.waitForFunction(() => document.querySelectorAll('.lv-card.is-hidden').length === 0);
     await host.getByRole('button', { name: '해모둠의 의견 가리기' }).click();
     await host.waitForSelector('.lv-card.is-hidden');
+
+    // 앞의 의견이 지워지면 그 칸이 빈다. 화면을 다시 연 학생이 거기에 다시 낸다 (낸 편수를 칸으로 쓰면 이미 쓴 칸이라 막힌다).
+    await b.evaluate((prefix) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(prefix) && k.includes(':post:') && localStorage.getItem(k)!.includes('통나무를 깔고')) localStorage.removeItem(k);
+    }, LOCAL_PREFIX);
+    await until(host, 'board-count', '2개');
+    await a.reload();
+    await a.waitForSelector(shown('board'));
+    await say(a, '통나무를 깔고 여럿이 밧줄로 끌었을 것 같아요');
+    await until(host, 'board-count', '3개');
 
     await host.getByRole('button', { name: '마감' }).click();
     await host.waitForSelector(shown('end'));

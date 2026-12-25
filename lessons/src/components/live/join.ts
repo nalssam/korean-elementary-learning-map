@@ -4,8 +4,8 @@
 // 다른 학생의 별명·답·의견은 오지 않는다 (서버의 규칙이 읽기를 막는다).
 // 이 기기에 남기는 것은 없다. 화면을 다시 열면 주소의 ?code= 와 통로가 기억하는 익명 id 로 이어 간다.
 import { CODE_LENGTH, codeProblem, normalizeCode } from '#lib/live/code.ts';
-import { LIMIT, isFresh } from '#lib/live/model.ts';
-import type { Player, Post, RoomMeta, RoomState } from '#lib/live/model.ts';
+import { LIMIT, freeSlot, isFresh } from '#lib/live/model.ts';
+import type { MyPost, Player, RoomMeta, RoomState } from '#lib/live/model.ts';
 import type { Transport, Unsubscribe } from '#lib/live/transport.ts';
 import { checkNickname, checkPost, textLength } from '#lib/live/validate.ts';
 import { MARK } from '#lib/site.ts';
@@ -26,7 +26,7 @@ class LiveJoin extends HTMLElement {
   private mine = new Map<string, number>();
   /** 내 답을 서버에서 읽어 본 회차 (화면을 다시 열었을 때 한 번씩) */
   private asked = new Set<string>();
-  private posts: Post[] = [];
+  private posts: MyPost[] = [];
   private postsRead = false;
   private stops: Unsubscribe[] = [];
   private busy = false;
@@ -332,15 +332,15 @@ class LiveJoin extends HTMLElement {
       this.alert('post', checked.message);
       return;
     }
-    if (await this.transport.post(this.code, this.posts.length, checked.value)) {
-      this.posts = [...this.posts, { uid: this.transport.uid, text: checked.value, at: Date.now(), hidden: false }];
+    const slot = freeSlot(this.posts);
+    if (await this.transport.post(this.code, slot, checked.value)) {
+      this.posts = [...this.posts, { uid: this.transport.uid, text: checked.value, at: Date.now(), hidden: false, slot }];
       input.value = '';
       part(this, 'post-counter').textContent = `0 / ${LIMIT.post}`;
       this.alert('post');
     } else {
-      // 그 칸을 이미 썼을 수 있다 (다른 탭에서 냈다). 서버의 것을 다시 읽는다.
-      const posts = await this.transport.readMyPosts(this.code).catch(() => this.posts);
-      if (posts.length > this.posts.length) this.posts = posts;
+      // 그 칸을 이미 썼을 수 있다 (다른 탭에서 냈다). 어느 칸이 비었는지 서버의 것을 다시 읽는다.
+      this.posts = await this.transport.readMyPosts(this.code).catch(() => this.posts);
       this.alert('post', '의견을 받지 못했습니다. 선생님이 받기를 마쳤을 수 있습니다.');
     }
     this.render();
