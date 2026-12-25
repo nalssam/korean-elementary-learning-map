@@ -217,6 +217,9 @@ test('QR 그림 저장: 1024×1024 PNG 이고, 칸마다 QR 과 같고, 흰 테�
     }, JOIN);
     for (const [box, url, want] of [['#built', QUIZ, '5-2_1단원_1차시_확인 퀴즈_QR.png'], ['#late', JOIN, '함께하기_QR.png']] as const) {
       const { name, file } = await saveQr(page, box);
+      // 이 말은 2초만 보인다. 그림을 읽기 전에 먼저 본다.
+      assert.equal(await face(page, `${box} [data-qrt="save"]`), '내려받습니다');
+      assert.equal(await page.textContent(`${box} [role="status"]`), 'QR 그림을 내려받습니다');
       assert.equal(name, want);
       const seen = await readPng(page, file, url);
       assert.deepEqual({ width: seen.width, height: seen.height, square: seen.square, wrong: seen.wrong }, { width: 1024, height: 1024, square: true, wrong: 0 }, box);
@@ -224,9 +227,47 @@ test('QR 그림 저장: 1024×1024 PNG 이고, 칸마다 QR 과 같고, 흰 테�
       assert.ok(Number.isInteger(seen.cell), `한 칸이 ${seen.cell}px 입니다`);
       assert.deepEqual(seen.colours.sort(), ['19,44,61,255', '255,255,255,255'], '흰 바탕과 남색 칸뿐이어야 합니다');
       assert.ok(seen.quiet >= 4, `흰 테두리가 ${seen.quiet}칸입니다`);
-      assert.equal(await face(page, `${box} [data-qrt="save"]`), '내려받습니다');
-      assert.equal(await page.textContent(`${box} [role="status"]`), 'QR 그림을 내려받습니다');
     }
+  });
+});
+
+test('QR 그림 저장: 방이 바뀌어 주소만 다시 채워도 새 방의 QR 을 저장한다', { skip }, async () => {
+  const NEXT = 'https://example.kr/live/join/?c=WXYZ67';
+  await visit(trusted, async (page) => {
+    await page.evaluate(async ({ join, next }) => {
+      const { parts } = window as unknown as Win;
+      const [late, spot] = [document.querySelector('#late')!, document.querySelector('#late .spot')!];
+      const svg = await parts.qrSvg(join, '참여 주소 QR 코드');
+      spot.replaceChildren(svg);
+      parts.setQrTools(late, { url: join, file: '함께하기_QR.png', svg });
+      spot.replaceChildren(await parts.qrSvg(next, '참여 주소 QR 코드'));
+      parts.setQrTools(late, { url: next });
+    }, { join: JOIN, next: NEXT });
+    const { file } = await saveQr(page, '#late');
+    assert.equal((await readPng(page, file, NEXT)).wrong, 0, '앞 방의 QR 을 저장했습니다');
+  });
+});
+
+test('QR 그림 저장: 기다리게 하지 않고, 두 번 이어 눌러도 그림은 한 장이고, 말이 돌아온 뒤에 누르면 또 저장한다', { skip }, async () => {
+  await visit(trusted, async (page) => {
+    const save = '#built [data-qrt="save"]';
+    // 누름을 다 처리했을 때 내려받기가 이미 시작되어 있어야 한다. 1~2초 늦는 때가 있으면 눌리지 않은 줄 알고 또 누른다.
+    assert.equal(await page.evaluate((save) => {
+      const { click } = HTMLAnchorElement.prototype;
+      let begun = 0;
+      HTMLAnchorElement.prototype.click = () => { begun += 1; };
+      document.querySelector<HTMLElement>(save)!.click();
+      HTMLAnchorElement.prototype.click = click;
+      return begun;
+    }, save), 1);
+    await page.waitForSelector(`${save}:not([data-said])`);
+    const names: string[] = [];
+    page.on('download', (d) => names.push(d.suggestedFilename()));
+    await Promise.all([page.waitForEvent('download'), page.dblclick(save)]);
+    await page.waitForSelector(`${save}:not([data-said])`);
+    assert.equal(names.length, 1);
+    await saveQr(page, '#built');
+    assert.equal(names.length, 2);
   });
 });
 
@@ -311,6 +352,26 @@ test("'보내기'는 그 기능이 있는 기기에서만 보이고, 이름과 �
   } });
 });
 
+test("'보내기'를 두 번 이어 눌러도 한 번만 부르고, 복사해 둔 다른 글을 지우지 않는다. 앞의 보내기가 끝났다는 답이 없는 기기에서도 단추가 죽지 않는다", { skip }, async () => {
+  await visit(trusted, async (page) => {
+    const press = page.locator('#built [data-qrt="share"]');
+    const log = () => page.evaluate(() => (window as unknown as Win).log);
+    await press.dblclick();
+    assert.deepEqual(await log(), [{ title: '확인 퀴즈', url: QUIZ }]);
+    assert.equal(await page.locator('#built [data-said]').count(), 0);
+    await page.waitForTimeout(2100);
+    await press.click();
+    await page.waitForSelector('#built [data-qrt="copy"][data-said]', { timeout: 3000 });
+    assert.equal((await log()).at(-1), QUIZ);
+  }, { init: () => {
+    const log: unknown[] = [];
+    Object.assign(window, { log });
+    navigator.clipboard.writeText = async (text) => void log.push(text);
+    // 규격대로, 앞의 보내기가 끝나지 않았으면 InvalidStateError 로 거절한다
+    navigator.share = (data) => log.push(data) > 1 ? Promise.reject(new DOMException('앞의 보내기가 끝나지 않음', 'InvalidStateError')) : new Promise(() => {});
+  } });
+});
+
 test('누르는 자리는 --tap 이고, 좁은 화면에서도 옆으로 넘치지 않는다', { skip }, async () => {
   for (const width of [320, 360, 1920]) {
     await visit(trusted, async (page) => {
@@ -363,7 +424,7 @@ function fakeWake() {
     locks.push(lock);
     return lock;
   } } });
-  Object.assign(window, { log, answer, look: async (next: 'hidden' | 'visible') => {
+  Object.assign(window, { log, answer, held: () => locks.filter((lock) => !lock.released).length, look: async (next: 'hidden' | 'visible') => {
     state = next;
     // 창이 가려지면 브라우저가 스스로 놓는다
     if (next === 'hidden') for (const lock of locks) lock.released = true;
@@ -371,7 +432,7 @@ function fakeWake() {
     await new Promise((done) => setTimeout(done));
   } });
 }
-type Wake = Win & { look(next: 'hidden' | 'visible'): Promise<void>; answer: { now: () => Promise<void> } };
+type Wake = Win & { look(next: 'hidden' | 'visible'): Promise<void>; answer: { now: () => Promise<void> }; held(): number };
 
 test('화면 꺼짐 막기: 두 번 불러도 하나만 걸고, 화면이 다시 보이면 또 걸고, stop() 하면 놓는다', { skip }, async () => {
   await visit(trusted, async (page) => {
@@ -423,6 +484,30 @@ test('화면 꺼짐 막기: 거절당해도 조용하고 다시 보일 때 또 �
   }, { init: fakeWake });
 });
 
+test('화면 꺼짐 막기: 누르기 전에는 거절하는 브라우저(사파리)에서는 처음 누를 때 걸고, stop() 뒤에는 눌러도 걸지 않는다', { skip }, async () => {
+  for (const press of [(page: Page) => page.click('#still'), (page: Page) => page.keyboard.press('ArrowRight')]) {
+    await visit(trusted, async (page) => {
+      const held = () => page.evaluate(async () => { await new Promise((done) => setTimeout(done)); return (window as unknown as Wake).held(); });
+      await page.evaluate(() => {
+        const { parts, answer } = window as unknown as Wake;
+        let pressed = false;
+        for (const type of ['click', 'keydown']) window.addEventListener(type, () => { pressed = true; }, true);
+        answer.now = async () => { if (!pressed) throw new DOMException('아직 누르지 않음', 'NotAllowedError'); };
+        const awake = parts.keepAwake();
+        document.querySelector('h1')!.addEventListener('click', () => awake.stop());
+      });
+      assert.equal(await held(), 0, '이 시험은 처음에 거절당해야 뜻이 있습니다');
+      await press(page);
+      assert.equal(await held(), 1);
+      await press(page);
+      assert.equal(await held(), 1, '이미 걸려 있으면 더 걸지 않습니다');
+      await page.click('h1');
+      await press(page);
+      assert.equal(await held(), 0);
+    }, { init: fakeWake });
+  }
+});
+
 // ───────── 누름 세기 ─────────
 
 test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다. 방과 도구도 두 칸을 넘지 않는다', () => {
@@ -438,6 +523,8 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
     track('room', { kind: 'quiz', lesson: '5-2/1/01' });
     // 함께하기의 문제 묶음 id(QuizSet.id)는 차시 id 뒤에 #번호가 붙는다
     track('room', { kind: 'quiz', lesson: '5-2/1/02-03#2' });
+    // 자료의 열쇠(MaterialKey)는 차시 id 뒤에 #종류가 붙는다
+    track('print', { kind: 'unit_test', lesson: '5-2/1/12#unit_test' });
     track('tool', { tool: 'timer' });
     track('tool', { tool: '3d-map' });
     assert.deepEqual(sent, [
@@ -446,6 +533,7 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
       ['event', { name: '함께하기 방 만들기', data: { kind: '의견 모으기' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/01' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/02-03' } }],
+      ['event', { name: '인쇄 페이지 열기', data: { kind: '단원평가지', lesson: '5-2/1/12' } }],
       ['event', { name: '수업 도구 열기', data: { tool: 'timer' } }],
       ['event', { name: '수업 도구 열기', data: { tool: '3d-map' } }],
     ]);
@@ -486,7 +574,7 @@ test('누름 세기: 별명·물음·찾은 낱말·참여 코드는 형식 검�
   assert.deepEqual(countAttrs('download', { kind: 'slides', lesson: '5-2/1' }), { 'data-count': 'download', 'data-count-kind': '수업 화면', 'data-count-lesson': '5-2/1' });
 });
 
-test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어도, 다른 스크립트가 누름을 멈춰 세워도 센다', { skip }, async () => {
+test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어도, 두 번 이어 눌러도, 다른 스크립트가 누름을 멈춰 세워도 그렇다', { skip }, async () => {
   await visit(trusted, async (page) => {
     // va 가 없으면 눌러도 아무 일이 없다 (오류가 있으면 visit() 이 알린다)
     await page.evaluate(() => { const { parts } = window as unknown as Win; parts.listenCounts(); parts.listenCounts(); });
@@ -506,6 +594,8 @@ test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어
     assert.deepEqual(await counted(), [{ name: EVENTS.print, data: { kind: '학습지', lesson: '5-2/1/01' } }]);
     await page.click('a[href="#download"]', { button: 'middle' });
     assert.deepEqual(await counted(), [{ name: EVENTS.download, data: { kind: '수업 화면', lesson: '5-2/1/02-03' } }]);
+    await page.dblclick('a[href="#download"]');
+    assert.equal((await counted()).length, 1, '바탕 화면의 파일을 열듯 두 번 누르는 사람이 있습니다');
     await page.click('a[href="#download"]', { button: 'right' });
     await page.click('a[href="#other"]');
     await page.click('h1');
