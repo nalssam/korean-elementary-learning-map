@@ -109,6 +109,11 @@ const token = (page: Page, name: string) => page.evaluate((n) => {
   probe.remove();
   return colour;
 }, name);
+/** 화면이 바뀌며 초점을 받은 머리 글과 그 둘레의 선. 자판으로 온 사람에게만 선이 그려지므로, 자판으로 온 것이 맞는지도 본다. */
+const headRing = (page: Page) => page.evaluate(() => {
+  const head = document.activeElement as HTMLElement;
+  return [head.matches(':focus-visible') ? head.textContent!.trim() : '자판으로 온 초점이 아닙니다', getComputedStyle(head).outlineStyle];
+});
 const style = (page: Page, name: string, props: string[]) => el(page, name).evaluate((node, list) => list.map((p) => getComputedStyle(node).getPropertyValue(p)), props);
 
 // ───────────────────────── 들어가기 ─────────────────────────
@@ -177,8 +182,11 @@ test('별명: 실제 이름을 쓰지 말라고 하고 쓸 것을 보여 준다.
       await has(page, 'alert-name', '앞에서 쓴 별명입니다. 다른 별명을 써 봅시다.');
       assert.deepEqual(await r.find('p'), {}, `'${again}'로 다시 들어왔습니다`);
     }
-    await say(page, '7번');
+    // 휴대폰 자판의 '완료'로 낸다. 머리 글에 초점의 네모가 그려지지 않는다.
+    await el(page, 'name-input').fill('7번');
+    await el(page, 'name-input').press('Enter');
     await page.waitForSelector(shown('wait'));
+    assert.deepEqual(await headRing(page), ['들어왔습니다', 'none']);
     assert.deepEqual(Object.values(await r.find('p')).map((p) => p.nickname), ['7번']);
     assert.equal(await text(page, 'me'), '7번');
   });
@@ -244,8 +252,9 @@ test('정답 공개: 맞음은 초록에 체크, 틀림은 주황에 느낌표, 
       await r.show(page, openState(QUIZ, i), 'ask');
       if (c.pick !== undefined) {
         await unlocked(page);
-        await page.locator('.lv-answer').nth(c.pick).click();
+        await page.locator('.lv-answer').nth(c.pick).press('Enter');
         await page.waitForSelector(shown('sent'));
+        assert.deepEqual(await headRing(page), ['답을 냈습니다', 'none']);
       }
       await r.show(page, revealed(i), 'result');
       const box = el(page, 'verdict');
@@ -257,11 +266,10 @@ test('정답 공개: 맞음은 초록에 체크, 틀림은 주황에 느낌표, 
       // ○ 와 × 는 '맞다·아니다' 문제의 정답이다. 아이의 답이 맞았는지를 이 글자로 알리지 않는다.
       const words = await box.innerText();
       assert.ok(!words.includes(MARK.yes) && !words.includes(MARK.no), words);
-      // 상자가 밀지 않아도 한 화면에 다 보이고, 초점이 간 머리에 네모가 그려지지 않는다
+      // 밀지 않아도 상자가 한 화면에 다 보인다
       const place = (await box.boundingBox())!;
       assert.ok(place.y + place.height <= PHONE.height, `상자의 끝: ${place.y + place.height}`);
-      assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.el), 'verdict-text');
-      assert.deepEqual(await style(page, 'verdict-text', ['outline-style']), ['none']);
+      assert.deepEqual(await headRing(page), [c.says[0], 'none']);
     }
   });
 });
