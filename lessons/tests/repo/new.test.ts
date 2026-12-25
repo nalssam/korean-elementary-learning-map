@@ -48,6 +48,46 @@ test('차시표에 있는 묶음이면 본보기를 그림과 함께 복사하�
   }
 });
 
+test('두 차시 묶음에는 단계마다 차시 번호와 뒤 차시의 세 단계가 적히고, 읽기와 검사를 바로 통과한다', () => {
+  t.reset();
+  // 시험용 차시표의 두 차시 묶음에는 이미 명세가 있다. 명세가 없는 두 차시 묶음과 세 차시 묶음을 둘째 단원에 더한다.
+  t.editRegistry((r) => r.semesters[5].units[1].bundles.push({ id: '02-03', pages: [28, 33], focus: '시험용 두 차시 묶음' }, { id: '04-06', pages: [34, 41], focus: '시험용 세 차시 묶음' }));
+  process.env.CONTENT_DIR = t.dir;
+  for (const [id, lessons] of [['5-2/2/02-03', [2, 3]], ['5-2/2/04-06', [4, 5, 6]]] as const) {
+    const r = make(id);
+    assert.equal(r.code, 0, r.all);
+    const lesson = c.loadLesson(id);
+    const flow = c.flowByLesson(lesson);
+    assert.deepEqual(flow.map((f) => f.lesson), lessons);
+    for (const f of flow) {
+      assert.deepEqual(f.steps.map((s) => s.phase), ['도입', '전개', '정리'], `${f.lesson}차시`);
+      assert.equal(f.steps.reduce((n, s) => n + s.minutes, 0), 40, `${f.lesson}차시`);
+    }
+    // 본보기의 장은 모두 앞 차시의 것이고, 그 장이 띄우는 문항도 앞 차시의 것이다
+    assert.deepEqual(flow.map((f) => f.firstSlide), [1, ...lessons.slice(1).map(() => undefined)]);
+    assert.deepEqual(c.quizByLesson(lesson)[0].items.map((x) => x.no), [1]);
+
+    // 본보기의 줄은 하나도 빠지지 않고 차례대로 남는다. 단계의 첫 줄만 차시 번호 뒤로 밀린다.
+    const text = fs.readFileSync(t.file(id), 'utf8').split('\n');
+    let at = 0;
+    for (const l of TEMPLATE.replace(/^id: .*$/m, `id: ${id}`).split('\n')) {
+      const next = text.findIndex((x, i) => i >= at && x === l.replace(/^  - phase: /, '    phase: '));
+      assert.ok(next >= at, `본보기의 줄이 없어졌습니다: ${l}`);
+      at = next + 1;
+    }
+
+    // 뒤 차시에 무엇을 더 적을지 명세의 주석과 할 일이 알려 준다
+    for (const n of lessons.slice(1)) assert.ok(text.some((l) => l.startsWith(`  # 여기부터 ${n}차시입니다.`)), `${n}차시`);
+    assert.ok(r.out.includes(`묶음이라 흐름(flow)에 ${lessons.slice(1).map((n) => `${n}차시`).join(', ')}의 단계를 더해 두었습니다`), r.out);
+
+    const check = runNode('checks/run.mjs', ['--only', id], { CONTENT_DIR: t.dir });
+    assert.equal(check.code, 0, check.all);
+    assert.match(check.out, /명세 1개 · 고칠 것 0건/);
+  }
+  // 한 차시 묶음의 할 일에는 이 말이 없다
+  assert.doesNotMatch(make('5-2/2/01').out, /단계를 더해 두었습니다/);
+});
+
 test('이미 있는 묶음, 차시표에 없는 id, 폴더 밖을 가리키는 id 는 아무것도 쓰지 않고 멈춘다', () => {
   t.reset();
   const before = files();
