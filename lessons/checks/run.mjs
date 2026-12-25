@@ -2,7 +2,7 @@
 //
 //   npm run check                       PR 의 CI 와 기여자의 컴퓨터. 베끼기 검사 기록이 없는 것은 알림이다.
 //   npm run check -- --push             기본 가지의 CI(배포 포함)와 TEXTBOOK_STORE 가 있는 컴퓨터의 pre-push. 베끼기 검사 기록이 없으면 실패한다.
-//   npm run check -- --base origin/main 기준 가지에서 공개되어 있던 차시의 사실이 바뀌었는데 corrections 가 늘지 않았으면 실패한다.
+//   npm run check -- --base origin/main 기준 가지에서 공개되어 있던 차시의 주소가 사라지거나, 사실이 바뀌었는데 corrections 가 늘지 않았으면 실패한다.
 //
 // Python 과 Chromium 을 부르지 않는다. 내용만 고치는 사람이 npm ci 다음에 바로 돌릴 수 있어야 한다.
 // 결과를 읽는 사람은 교사다. 줄마다 "몇째 줄의 어느 칸을 어떻게 고치는지"를 적는다.
@@ -14,7 +14,9 @@ import * as c from '#lib/content.ts';
 import { factIssues, sourceIssues } from '#lib/checks.ts';
 import { factSeal } from '#lib/seal.ts';
 import { Lesson } from '#schema/lesson.ts';
+import { LivePrompts } from '#schema/live-prompts.ts';
 import { Updates } from '#schema/updates.ts';
+import { Withheld } from '#schema/withheld.ts';
 import { UsageError, gitRoot, parseArgs, rel } from './lib.mjs';
 import { fileImageSize } from './files.mjs';
 import { REVIEW_LABEL } from '#lib/site.ts';
@@ -25,7 +27,7 @@ import { BANNED, CLASSROOM, EMOJI, PAIN_WORDS, SERVICES, fileNameTitle, isPlayPa
 const USAGE = `쓰는 법: npm run check [-- --push] [-- --base <기준 가지>]
   --push   베끼기 검사 기록이 없거나 낡았으면 실패로 칩니다 (기본 가지의 CI 와 날쌤의 컴퓨터에서만 붙입니다)
   --only   그 묶음(과 그 곁자료)만 봅니다. 예: --only 5-2/1/01, --only 5-2/1/01#test, --only 5-2/1
-  --base   그 가지에서 공개되어 있던 차시의 사실이 바뀌었는지 봅니다. 예: --base origin/main`;
+  --base   그 가지에서 공개되어 있던 차시의 주소가 사라지거나 사실이 바뀌었는지 봅니다. 예: --base origin/main`;
 
 const MB = 1024 * 1024;
 
@@ -92,6 +94,19 @@ function readAllow(file) {
   try { return parseAllow(fs.readFileSync(file, 'utf8')); } catch { return []; }
 }
 
+/** 그 자료를 내리게 한 줄. 목록이나 명세를 읽지 못하면 없는 것으로 본다 (그 오류는 제자리에서 알린다). */
+function downBy(key, list) {
+  try { return c.withheldBy(key, list); } catch (e) { if (e instanceof c.SpecError) return undefined; throw e; }
+}
+
+/** 지금 어떤 처지인가: 초안, 공개, 공개로 적었으나 나오지 않는 까닭 */
+function standing(key, own, held) {
+  const down = downBy(key);
+  if (down) return `${own.status === 'published' ? '공개로 적었으나' : '초안,'} ${down.date} 에 내림`;
+  if (own.status !== 'published') return '초안';
+  return held?.length ? `공개로 적었으나 ${held.join(', ')} 를 기다림` : '공개';
+}
+
 /** 차시표와 명세가 읽히는가 */
 function loadAll(out, only) {
   const reg = new Section('registry', `차시표 (${rel(path.join(c.contentDir(), 'registry.yaml'))})`);
@@ -110,7 +125,7 @@ function loadAll(out, only) {
   for (const o of c.orphanAddons()) reg.fail('형식', `${o}: 읽히지 않는 파일입니다. 곁자료는 content/<묶음 id>/add/<종류>.yaml, 그 그림은 add/media/ 에 둡니다 (종류: ${ADDON_KINDS.join(', ')})`);
   const lessons = [];
   // 차시 명세와 그 곁자료를 같은 길로 읽는다. doc 은 글을 뽑고 사실을 견줄 것, lesson 은 무게와 차시를 물을 것(곁자료면 그 보기)이다.
-  const keys = c.lessonIds().flatMap((id) => [id, ...c.addonKinds(id).map((k) => `${id}#${k}`)]).filter((k) => !only || k === only || k.startsWith(only.includes('#') ? only : `${only}#`) || k.startsWith(`${only}/`));
+  const keys = everyKey().filter((k) => !only || k === only || k.startsWith(only.includes('#') ? only : `${only}#`) || k.startsWith(`${only}/`));
   for (const key of keys) {
     const sec = new Section(key, key);
     out.push(sec);
@@ -118,10 +133,12 @@ function loadAll(out, only) {
       const { id, kind } = c.splitKey(key);
       const doc = kind ? c.loadAddon(id, kind) : c.loadLesson(id);
       const own = kind ? doc.addon : doc;
-      sec.title = `${key}  ${own.title}  (${own.status !== 'published' ? '초안' : doc.held?.length ? `공개로 적었으나 ${doc.held.join(', ')} 를 기다림` : '공개'})`;
+      sec.title = `${key}  ${own.title}  (${standing(key, own, doc.held)})`;
       lessons.push({ key, doc, own, lesson: kind ? doc.view : doc, sec, loc: locator(key) });
     } catch (e) {
       if (!(e instanceof c.SpecError)) { sec.fail('형식', `읽다가 멈췄습니다: ${e.message}`); continue; }
+      // 내린 자료의 목록을 읽지 못하면 곁자료마다 같은 말이 나온다. 그 목록의 자리에서 한 번만 알린다 (checkWithheld).
+      if (e.file === c.withheldFile()) { out.pop(); continue; }
       sec.title = `${key}  (${rel(e.file)})`;
       // 형식 오류는 '형식', 공개된 차시가 공개 조건을 잃은 것은 '검수 기록' 갈래로 보인다 (SpecError.category)
       for (const i of e.issues) sec.fail(e.category ?? '형식', i);
@@ -165,38 +182,90 @@ function checkWords({ doc, lesson, sec, loc }) {
   }
 }
 
+// 명세가 아닌 목록 파일. 고칠 것도 알릴 것도 없으면 결과에 나오지 않고, 명세의 수에도 들지 않는다.
+const LISTS = ['registry', 'updates', 'withheld', 'live'];
+
 /**
- * 업데이트 소식(content/updates.yaml, R49)이 형식에 맞는가, 그 글(title, body)에 15절의 금지 표현이 없는가.
- * 소식은 첫 화면과 /updates/ 에 그대로 찍히는 글이라 명세의 글과 같은 '표현' 검사를 받는다.
+ * 명세 밖의 목록 파일 하나. 형식에 맞지 않으면 그것을 적고 끝난다.
+ * 맞으면 줄 번호를 얻으려고 적은 차례 그대로 다시 읽어 돌려준다 (loadUpdates() 는 날짜순으로 다시 늘어놓는다). 파일이 없거나 비어 있으면 undefined.
  */
+function readList(sec, load, schema, file) {
+  let value;
+  try { value = load(); } catch (e) {
+    if (!(e instanceof c.SpecError)) throw e;
+    for (const i of e.issues) sec.fail('형식', i);
+    return undefined;
+  }
+  const empty = Array.isArray(value) ? value.length === 0 : JSON.stringify(value) === JSON.stringify(schema.parse({}));
+  return empty ? undefined : c.parseSpecText(schema, fs.readFileSync(file, 'utf8'), file);
+}
+
+/** 화면에 그대로 찍히는 목록의 글 한 줄이 명세의 글과 같은 '표현' 규칙(15절)을 지키는가 */
+function checkLine(sec, where, text) {
+  for (const b of BANNED) if (b.re.test(text)) sec.fail('표현', `${where}: ${b.say}`);
+  const svc = SERVICES.exec(text);
+  if (svc) sec.fail('표현', `${where}: 다른 회사의 서비스 이름("${svc[0]}")을 쓰지 않습니다. 무엇을 하는지로 바꿔 씁니다`);
+  if (EMOJI.test(text)) sec.note('표현', `${where}: 이모지를 쓰지 않습니다 (14절)`);
+  const q = straightQuotes(text);
+  if (q) sec.note('표현', `${where}: 곧은 따옴표(${q.marks.join(' ')})를 ${q.marks.map((m) => (m === '"' ? '“ ”' : '‘ ’')).join(', ')} 로 바꿉니다: ${excerpt(q.fixed, q.at)}`);
+}
+
+/** 업데이트 소식(content/updates.yaml, R49). 첫 화면과 /updates/ 에 그대로 찍힌다. */
 function checkUpdates(out) {
   const file = c.updatesFile();
   const sec = new Section('updates', `업데이트 소식 (${rel(file)})`);
   out.push(sec);
-  try {
-    c.loadUpdates();
-  } catch (e) {
-    if (!(e instanceof c.SpecError)) throw e;
-    for (const i of e.issues) sec.fail('형식', i);
-    return;
-  }
-  if (!fs.existsSync(file)) return;
-  // 형식은 위에서 보았다. 여기서는 줄 번호를 얻으려고 적은 차례 그대로 다시 읽는다 (loadUpdates() 는 날짜순으로 다시 늘어놓는다).
-  const { data, lineOf } = c.parseSpecText(Updates, fs.readFileSync(file, 'utf8'), file);
-  data.forEach((u, i) => {
-    for (const field of ['title', 'body']) {
-      const text = u[field];
-      if (!text) continue;
-      const where = `${lineOf([i, field])}번째 줄 · ${i + 1}번째 소식(${u.date}) · ${field}`;
-      for (const b of BANNED) if (b.re.test(text)) sec.fail('표현', `${where}: ${b.say}`);
-      const svc = SERVICES.exec(text);
-      if (svc) sec.fail('표현', `${where}: 다른 회사의 서비스 이름("${svc[0]}")을 쓰지 않습니다. 무엇을 하는지로 바꿔 씁니다`);
-      if (EMOJI.test(text)) sec.note('표현', `${where}: 이모지를 쓰지 않습니다 (14절)`);
-      const q = straightQuotes(text);
-      if (q) sec.note('표현', `${where}: 곧은 따옴표(${q.marks.join(' ')})를 ${q.marks.map((m) => (m === '"' ? '“ ”' : '‘ ’')).join(', ')} 로 바꿉니다: ${excerpt(q.fixed, q.at)}`);
-    }
+  const list = readList(sec, c.loadUpdates, Updates, file);
+  list?.data.forEach((u, i) => {
+    for (const field of ['title', 'body']) if (u[field]) checkLine(sec, `${list.lineOf([i, field])}번째 줄 · ${i + 1}번째 소식(${u.date}) · ${field}`, u[field]);
   });
 }
+
+/**
+ * 함께하기의 물음(content/live-prompts.yaml). 아이가 보는 화면에 그대로 뜬다.
+ * 피해를 다루는 차시가 있는 단원에는 투표를 두지 않는다. 남의 아픔을 두고 고르거나 편을 가르게 하지 않는다.
+ */
+function checkLivePrompts(out, lessons) {
+  const file = c.livePromptsFile();
+  const sec = new Section('live', `함께하기의 물음 (${rel(file)})`);
+  out.push(sec);
+  const list = readList(sec, c.loadLivePrompts, LivePrompts, file);
+  if (!list) return;
+  const { data, lineOf } = list;
+  for (const [name, at, set] of [['어느 단원에나', ['common'], data.common], ...Object.entries(data.units).map(([id, s]) => [id, ['units', id], s])]) {
+    const say = (path, text) => checkLine(sec, `${lineOf([...at, ...path])}번째 줄 · ${name} · ${path[0] === 'poll' ? '투표' : '의견'} ${path[1] + 1}번째`, text);
+    set.poll.forEach((p, i) => { say(['poll', i, 'question'], p.question); p.options.forEach((o, j) => say(['poll', i, 'options', j], o)); });
+    set.board.forEach((text, i) => say(['board', i], text));
+    const heavy = at[0] === 'units' && set.poll.length > 0 && lessons.find((l) => l.key.startsWith(`${name}/`) && l.lesson.sensitivity.level !== 'none');
+    if (heavy) sec.fail('표현', `${lineOf([...at, 'poll'])}번째 줄 · ${name}: 피해를 다루는 차시(${heavy.key})가 있는 단원입니다. 투표 물음을 지우고 의견 주제만 둡니다`);
+  }
+}
+
+/**
+ * 급히 내린 자료(content/withheld.yaml). 적힌 동안에는 날마다의 검사에 한 줄씩 보인다. 내린 채로 잊지 않게 하려는 것이다.
+ * 공개한 적이 없는 초안을 적은 것은 실패다. 내리려던 것이 다른 자료인데 열쇠를 잘못 적은 것일 수 있다.
+ */
+function checkWithheld(out) {
+  const file = c.withheldFile();
+  const sec = new Section('withheld', `급히 내린 자료 (${rel(file)})`);
+  out.push(sec);
+  const list = readList(sec, c.loadWithheld, Withheld, file);
+  if (!list) return;
+  const keys = everyKey();
+  for (const [i, w] of list.data.entries()) {
+    const where = `${list.lineOf([i])}번째 줄 · ${w.id}`;
+    let doc;
+    try { doc = c.parseKeyText(w.id, fs.readFileSync(c.keyFile(w.id), 'utf8'), c.keyFile(w.id)); } catch { /* 명세의 자리에서 알린다 */ }
+    if (doc && !wasPublic(doc)) { sec.fail('내린 자료', `${where}: 공개한 적이 없는 초안입니다. 초안은 처음부터 공개 사이트에 없습니다. 내릴 자료의 id 를 다시 보거나 이 줄을 지웁니다`); continue; }
+    const along = keys.filter((k) => k !== w.id && downBy(k, [w]) && !list.data.some((x) => x.id === k) && !k.startsWith(`${w.id}#`));
+    sec.note('내린 자료', `${where}: ${w.date} 에 내렸습니다. 고쳐서 다시 검수를 마치면 이 줄을 지웁니다${along.length ? `. 이 묶음의 것을 빌려 쓰는 ${along.join(', ')} 도 함께 내려가 있습니다` : ''}`);
+  }
+}
+
+/** 차시 명세와 곁자료의 열쇠 전부 */
+const everyKey = () => c.lessonIds().flatMap((id) => [id, ...c.addonKinds(id).map((k) => `${id}#${k}`)]);
+/** 한 번이라도 공개한 것인가. 고치느라 draft 로 되돌려도 날쌤의 승인 기록은 남는다. */
+const wasPublic = (doc) => doc.status === 'published' || doc.reviews.some((r) => r.kind === 'owner' && r.result === 'pass');
 
 /** 단계 장의 그림 상자는 가로로 넓다 (R22, 2 × 2 칸에 폭 전체). 이 비율보다 좁은 우리 그림은 상자 안에서 작게 놓인다. */
 const STEPS_MIN_RATIO = 2;
@@ -366,9 +435,13 @@ function checkProgress(lessons) {
   }
 }
 
+/** 지금 바로 내려야 할 때의 길. 주소가 사라진다는 실패 문구 뒤에 붙인다. */
+const TAKE_DOWN = '지금 바로 내려야 하면 content/withheld.yaml 에 적습니다. 그 주소에는 안내가 남습니다';
+
 /**
  * 기준 가지와 견준다 (11절 '검수 기록'). 기준 가지에서 공개되어 있던 묶음마다:
  *  - 명세가 없어졌거나 draft 로 내려갔으면 실패. 그대로 합치면 종이에 박힌 주소가 사이트에서 사라진다 (12절: 고치기부터 다시 공개까지 한 PR 에서).
+ *    급히 내린 자료(content/withheld.yaml)는 지나친다. 그 주소에는 안내가 남는다. 그 줄을 지울 때에는 다시 공개되어 있어야 한다.
  *  - 사실이 바뀌었는데 corrections 가 늘지 않았으면 실패.
  */
 function checkCorrections(base, out) {
@@ -392,29 +465,34 @@ function checkCorrections(base, out) {
     .map((f) => f && /^([3-6]-[12]\/\d{1,2}\/\d{2}(?:-\d{2})?)\/(?:lesson|add\/([a-z_]+))\.yaml$/.exec(f))
     .filter((m) => m && (!m[2] || ADDON_KINDS.includes(m[2])))
     .map(([, id, kind]) => (kind ? `${id}#${kind}` : id));
+  const atBase = (file) => execFileSync('git', ['show', `${base}:${prefix}${path.relative(repo, file).split(path.sep).join('/')}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * MB }).toString();
+  // 기준 가지에서 이미 내려 둔 것. 고치는 동안에는 draft 일 수 있어서 status 만으로는 공개되어 있던 것인지 알 수 없다.
+  let was = [];
+  try { was = c.parseSpecText(Withheld, atBase(c.withheldFile()), `${base}:withheld.yaml`).data; } catch { /* 파일이 없거나 비어 있다 */ }
   for (const key of keys) {
     let old;
-    try {
-      const before = execFileSync('git', ['show', `${base}:${prefix}${path.relative(repo, c.keyFile(key)).split(path.sep).join('/')}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * MB }).toString();
-      old = c.parseKeyText(key, before, `${base}:${key}`);
-    } catch { continue; } // 기준 가지의 명세를 지금 형식으로 읽을 수 없으면 견주지 않는다
-    if (old.status !== 'published') continue;
+    try { old = c.parseKeyText(key, atBase(c.keyFile(key)), `${base}:${key}`); } catch { continue; } // 기준 가지의 명세를 지금 형식으로 읽을 수 없으면 견주지 않는다
+    const mending = old.status !== 'published';
+    if (mending && !(wasPublic(old) && downBy(key, was))) continue;
     const file = c.keyFile(key);
     const target = out.find((s) => s.key === key) ?? sec;
+    const down = downBy(key);
     if (!fs.existsSync(file)) {
-      sec.fail('검수 기록', `${key}: 공개되어 있던 묶음의 명세가 없어졌습니다. 이대로 합치면 종이에 박힌 이 묶음의 주소가 사이트에서 사라집니다. 명세를 되살립니다 (고치는 중이면 지우지 않고 draft 로 내렸다가 같은 PR 에서 다시 공개합니다)`);
+      if (!down) sec.fail('검수 기록', `${key}: 공개되어 있던 묶음의 명세가 없어졌습니다. 이대로 합치면 종이에 박힌 이 묶음의 주소가 사이트에서 사라집니다. 명세를 되살립니다 (고치는 중이면 지우지 않고 draft 로 내렸다가 같은 PR 에서 다시 공개합니다). ${TAKE_DOWN}`);
       continue;
     }
     let now;
     try { now = c.parseKeyText(key, fs.readFileSync(file, 'utf8'), file); } catch { continue; } // 형식 오류는 위에서 알렸다
-    if (now.status !== 'published') {
-      target.fail('검수 기록', '공개되어 있던 묶음이 draft 로 바뀌었습니다. 이대로 합치면 종이에 박힌 주소가 사이트에서 사라집니다. 다시 검수를 마치고 날쌤이 published 로 적은 뒤에 합칩니다 (CONTRIBUTING.md 7절)');
+    if (now.status !== 'published' && !down) {
+      if (mending) target.fail('검수 기록', `급히 내려 둔 자료를 ${rel(c.withheldFile())} 에서 지웠는데 아직 draft 입니다. 이대로 합치면 종이에 박힌 주소에 안내도 자료도 없습니다. 다시 공개할 때까지 그 줄을 둡니다`);
+      else target.fail('검수 기록', `공개되어 있던 묶음이 draft 로 바뀌었습니다. 이대로 합치면 종이에 박힌 주소가 사이트에서 사라집니다. 다시 검수를 마치고 날쌤이 published 로 적은 뒤에 합칩니다 (CONTRIBUTING.md 7절). ${TAKE_DOWN}`);
     }
     const seals = (l) => new Map(l.facts.map((f) => [f.id, factSeal(f)]));
     const a = seals(old), b = seals(now);
     const changed = [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
     if (changed.length && now.corrections.length <= old.corrections.length) {
-      target.fail('검수 기록', `공개되어 있던 차시의 사실(${changed.join(', ')})이 바뀌었습니다. corrections 에 날짜와 고친 내용을 한 줄 더 적습니다 (안내 페이지에 보입니다)`);
+      if (mending) target.note('검수 기록', `내려 둔 동안 사실(${changed.join(', ')})이 또 바뀌었습니다. corrections 에 적은 말이 지금 내용과 맞는지 봅니다`);
+      else target.fail('검수 기록', `공개되어 있던 차시의 사실(${changed.join(', ')})이 바뀌었습니다. corrections 에 날짜와 고친 내용을 한 줄 더 적습니다 (안내 페이지에 보입니다)`);
     }
   }
 }
@@ -430,14 +508,14 @@ function print(out, push) {
   let fails = 0, notes = 0;
   lines.push(`차시 명세 검사${push ? ' (--push: 베끼기 검사 기록이 없으면 실패)' : ''}`);
   for (const s of out) {
-    if ((s.key === 'registry' || s.key === 'updates') && !s.fails.length && !s.notes.length) continue;
+    if (LISTS.includes(s.key) && !s.fails.length && !s.notes.length) continue;
     fails += s.fails.length; notes += s.notes.length;
     lines.push('', s.title);
     if (!s.fails.length && !s.notes.length) { lines.push('  통과'); continue; }
     for (const [cat, text] of s.fails) lines.push(`  ${pad('고칠 것', 8)} ${pad(cat, 10)} ${text}`);
     for (const [cat, text] of s.notes) lines.push(`  ${pad('알림', 8)} ${pad(cat, 10)} ${text}`);
   }
-  const keys = out.map((s) => s.key).filter((k) => k !== 'registry' && k !== 'updates');
+  const keys = out.map((s) => s.key).filter((k) => !LISTS.includes(k));
   const adds = keys.filter((k) => k.includes('#')).length;
   lines.push('', `명세 ${keys.length - adds}개${adds ? ` · 곁자료 ${adds}개` : ''} · 고칠 것 ${fails}건 · 알림 ${notes}건`);
   if (fails) lines.push('고칠 것이 있어 통과하지 못했습니다. 위의 줄을 고친 뒤 다시 npm run check 를 돌립니다.');
@@ -463,8 +541,8 @@ async function main() {
   const push = args.bools.has('--push');
   const out = [];
   const { reg, lessons } = loadAll(out, args.flags['--only']);
-  // 소식이 가리키는 묶음 id 는 차시표로 확인하므로 차시표가 읽힐 때만 본다
-  if (!reg.fails.length) checkUpdates(out);
+  // 목록이 가리키는 묶음과 단원은 차시표로 확인하므로 차시표가 읽힐 때만 본다
+  if (!reg.fails.length) { checkWithheld(out); checkUpdates(out); checkLivePrompts(out, lessons); }
   for (const l of lessons) {
     checkFacts(l);
     checkWords(l);

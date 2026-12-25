@@ -183,8 +183,10 @@ test('이름표', () => {
   assert.equal(c.pagesLabel([6, 9]), '6~9쪽');
   assert.equal(c.pagesLabel([7, 7]), '7쪽');
   assert.equal(c.semesterLabel('5-2'), '5학년 2학기');
+  assert.equal(c.dateLabel('2027-01-10'), '2027. 1. 10.');
   assert.deepEqual(c.splitId('5-2/1/03-04'), { semester: '5-2', unit: '1', bundle: '03-04' });
   assert.equal(c.downloadName('5-2/2/03-04', '학습지', 'pdf'), '5-2_2단원_3~4차시_학습지.pdf');
+  assert.equal(c.downloadName('5-2/2/03-04', '학습지', 'pdf', '2027-01-10'), '5-2_2단원_3~4차시_학습지_2027-01-10.pdf');
   assert.equal(c.lessonRoute('5-2/1/01'), '/5-2/1/01/');
   assert.equal(c.lessonRoute('5-2/1/01', 'play'), '/5-2/1/01/play/');
   assert.equal(c.fileRoute('5-2/1/01', 'slides.pptx'), '/files/5-2/1/01/slides.pptx');
