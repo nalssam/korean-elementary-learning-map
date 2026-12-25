@@ -133,8 +133,8 @@ test('웹 활동: 분류 상자와 고르는 단추는 같은 차례의 색을 �
   await done();
 });
 
-test('폭: 컴퓨터와 TV 에서는 1100px 까지 넓히고, 아래 알림 줄도 같은 폭이다', { skip }, async () => {
-  for (const [width, want] of [[820, 720], [1199, 720], [1200, 1100], [1920, 1100]] as const) {
+test('폭: 눕힌 태블릿에서는 960px, 컴퓨터와 TV 에서는 1100px 까지 넓히고, 아래 알림 줄도 같은 폭이다', { skip }, async () => {
+  for (const [width, want] of [[820, 720], [899, 720], [1024, 960], [1199, 960], [1200, 1100], [1920, 1100]] as const) {
     const { page, done } = await open(`/${SCORED}/quiz/`, { width, height: 900 });
     for (const sel of ['.student', '.site-notice']) assert.equal(Math.round((await page.locator(sel).boundingBox())!.width), want, `${width}px ${sel}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: 가로 스크롤`);

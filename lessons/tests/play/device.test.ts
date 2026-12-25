@@ -96,6 +96,16 @@ test('눕힌 휴대폰에서도 그림에 이름표를 놓는 활동의 그림�
   await done();
 });
 
+test('넓은 화면에서도 이름표를 놓는 그림이 화면보다 커지지 않아, 그림과 이름표가 함께 보인다', { skip }, async () => {
+  for (const [width, height] of [[1024, 768], [1366, 768], [1920, 1080]] as const) {
+    const { page, done } = await open(`/${CARE}/play/`, { width, height });
+    const img = (await page.locator('.place-pic img').boundingBox())!, card = (await page.locator('.tray-drop .chip').first().boundingBox())!;
+    assert.ok(img.y >= 0 && img.y + img.height <= height, `${width}×${height}: 그림이 화면 밖으로 나갑니다 (${img.y + img.height})`);
+    assert.ok(card.y + card.height <= height, `${width}×${height}: 첫 이름표가 화면 밖에 있습니다 (${card.y + card.height})`);
+    await done();
+  }
+});
+
 test('카드를 고른 채 휴대폰을 눕히고 세워도 화면이 넘치지 않고, 안내 칸이 고른 카드 바로 아래를 따라간다 (740×360 ↔ 360×740)', { skip }, async () => {
   const { page, done } = await open(`/${SCORED}/play/`, { touch: true, ...LYING });
   // 안내 칸 위에 보이는 줄에 고른 카드가 있고, 꼭지가 그 카드의 폭 안을 가리킨다
