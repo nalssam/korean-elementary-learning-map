@@ -1,0 +1,12 @@
+---
+// 듣개만 싣는 쪽: Base.astro 가 페이지마다 싣는 것과 같은 꼴이다. 딸려 오는 글이 없는지 본다.
+---
+<html lang="ko">
+  <head><meta charset="utf-8" /><title>듣개만 싣는 쪽</title></head>
+  <body>
+    <script>
+      import { listenCounts } from '#src/lib/events-listen.ts';
+      listenCounts();
+    </script>
+  </body>
+</html>

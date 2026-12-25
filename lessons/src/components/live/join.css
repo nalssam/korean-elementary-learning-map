@@ -1,0 +1,46 @@
+/* 학생 화면(/live/join/)만의 모양. live.css 뒤에 싣는다 (src/pages/live/join.astro).
+   맞음은 초록, 틀림은 주황이다. 이 두 색은 퀴즈의 보기에 쓰지 않는다 (lib/live/model.ts 의 toneOf). 뜻은 그림과 글이 함께 전한다.
+   누를 것은 색 상자나 남색 단추, 읽을 것은 흰 바탕에 얇은 선, 써넣는 칸은 남색 테두리다. */
+
+/* 화면을 아래로 당겨도 새로 고쳐지지 않게 한다. 답을 고르다 당기면 처음부터 다시 이어야 한다. */
+html { overscroll-behavior-y: contain; }
+
+/* ───────── 한 줄 알림 (role="status") ─────────
+   비어 있을 때도 문서에 남아 있어야 화면 낭독기가 읽는다. 그래서 감추지 않는다. 빈 줄은 높이가 없고, 글이 있을 때만 둘레를 띄운다. */
+.lv-status { margin: 0; font-size: var(--fs-lg); font-weight: 700; line-height: 1.45; }
+.lv-status:focus { outline: none; }
+.lv-status:not(:empty) + .lv-actions { margin-top: var(--s4); }
+.lv-status[data-el='post-closed']:not(:empty) { padding: var(--s3) var(--s4); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+
+/* 글줄로 된 링크도 손가락으로 누를 만큼 높게 둔다 */
+.lv-more { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* ───────── 맞고 틀림 ───────── */
+.lv[data-role='join'] .lv-verdict { border-style: solid; background: var(--card); }
+.lv[data-role='join'] .lv-verdict[data-verdict='right'] { background: var(--box-green); }
+.lv[data-role='join'] .lv-verdict[data-verdict='wrong'] { background: var(--box-orange); }
+.lv[data-role='join'] .lv-verdict[data-verdict='wait'] { background: var(--paper); }
+.lv[data-role='join'] .lv-verdict-text:focus { outline: none; }
+.lv[data-role='join'] .lv-verdict-mark { display: none; inline-size: 120px; block-size: 120px; margin: 0; fill: none; stroke: var(--navy); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lv-verdict[data-verdict='right'] [data-mark='right'], .lv-verdict[data-verdict='wrong'] [data-mark='wrong'] { display: block; }
+
+/* ───────── 보기 ─────────
+   문제가 막 열려 아직 누를 수 없는 때(data-wait)에는 흐리게 하지 않는다. 물음과 보기를 읽는 때다. 보내는 동안에는 고른 것만 또렷이 둔다. */
+.lv-answers[data-wait] .lv-answer[disabled], .lv-answer[data-picked][disabled] { opacity: 1; }
+
+/* ───────── 의견 모으기 ───────── */
+.lv[data-role='join'] .lv-mine li, .lv-left-text { padding: var(--s3) var(--s4); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-md); font-weight: 700; overflow-wrap: anywhere; }
+.lv-left { display: grid; gap: var(--s3); }
+.lv-left-text { margin: 0; white-space: pre-line; }
+.lv-mine-note { display: block; font-weight: 400; color: var(--gray); }
+.lv[data-role='join'] .lv-result-title { margin: 0; }
+
+/* ───────── 끝난 뒤: 다시 읽어 볼 문제 ───────── */
+.lv-review { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.lv-review li { display: grid; gap: var(--s2); padding: var(--s4); border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.lv-review p { margin: 0; font-size: var(--fs-lg); line-height: 1.45; }
+.lv-review-no { font-weight: var(--fw-heading); color: var(--teal); font-variant-numeric: tabular-nums; }
+.lv-review-q { font-weight: 700; }
+.lv-review-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.lv-review-answer b { font-weight: var(--fw-heading); }
+.lv-review .lv-review-note { font-size: var(--fs-md); color: var(--gray); }

@@ -1,0 +1,452 @@
+/* 학생 페이지(확인 퀴즈, 웹 활동)의 모양. StudentLayout.astro 가 싣는다.
+   QR 로 연 태블릿·휴대폰에서 손가락으로 누르는 화면이라 글씨와 누르는 곳을 크게 둔다 (R59. 값은 tokens.css 의 data-kind='student').
+   색·글자·간격은 tokens.css 의 변수만 쓴다.
+   누르는 것(보기, 카드, 상자)은 함께하기의 답 단추처럼 남색 테두리와 남색 글씨를 갖는다. 보기와 분류 상자는 놓인 차례대로
+   노랑·파랑·보라·분홍을 깐다 (이름이나 뜻과 이어진 색이 아니다). 초록은 맞음, 주황은 틀림에만 쓴다.
+   맞고 틀림은 색으로만 가리지 않고 '정답'·'고른 답'·'맞음'·'다시' 같은 글자를 함께 붙인다. */
+
+/* 화면을 아래로 당겨도 새로 고침이 되지 않게 한다. 푼 것을 기기에 남기지 않으므로(9절) 새로 고치면 처음부터다.
+   화면에 이 값을 넘기는 것이 html 인 브라우저와 body 인 브라우저가 있어 둘 다 적는다. */
+html, body { overscroll-behavior-y: contain; }
+
+/* hidden 속성은 display 를 준 단추에도 늘 이긴다 */
+body[data-kind='student'] [hidden] { display: none !important; }
+body[data-kind='student'] p, body[data-kind='student'] li { text-wrap: pretty; }
+
+/* --view-h 는 그림의 크기를 정할 때 쓰는 화면 높이다. 휴대폰의 100vh 는 주소 줄이 접혔을 때의 높이라, 처음 열었을 때 보이는 것보다 80px 쯤 크다.
+   svh 는 주소 줄이 있을 때의 높이이고, 모르는 브라우저(아이패드 15.3, 크롬 107 까지)는 100vh 를 쓴다. */
+.student { --view-h: 100vh; max-width: 720px; margin: 0 auto; padding: var(--s4) var(--s4) 0; }
+@supports (height: 1svh) { .student { --view-h: 100svh; } }
+.student-head { margin-bottom: var(--s4); }
+.student-eyebrow { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0 0 var(--s1); font-size: var(--fs-sm); color: var(--gray); }
+.student-kind { font-weight: 700; color: var(--teal); }
+.student-title { margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: var(--lh-tight); letter-spacing: -0.01em; }
+/* 퀴즈에서는 물음이 가장 큰 글씨다. 차시 이름은 그보다 작게 둔다. */
+.student[data-asset='quiz'] .student-title { font-size: var(--fs-lg); }
+.student-lead { margin: var(--s3) 0 0; font-size: var(--fs-lg); line-height: 1.5; }
+.student-noscript { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+body[data-kind='student'] .site-notice { max-width: 720px; margin-top: var(--s7); }
+@media (min-width: 600px) { .student { padding-top: var(--s6); } }
+/* 눕힌 태블릿, 컴퓨터, TV: 가운데 좁은 기둥에 몰리지 않게 넓힌다 */
+@media (min-width: 900px) { .student, body[data-kind='student'] .site-notice { max-width: 960px; } }
+@media (min-width: 1200px) { .student, body[data-kind='student'] .site-notice { max-width: 1100px; } }
+
+/* ───────── 단추 ───────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--btn); padding: var(--s2) var(--s5); border: 2px solid transparent; border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; }
+.btn-primary { background: var(--teal); color: #fff; }
+.btn-primary:hover { background: #12625a; }
+.btn-quiet { background: var(--card); color: var(--navy); border-color: var(--navy); }
+.btn-quiet:hover { border-color: var(--teal); color: var(--teal); }
+.btn[aria-disabled='true'] { background: var(--paper); color: var(--gray); border-color: var(--line); cursor: default; }
+button, .board .bin, .board .slot, .board .tray, .chip, .row { -webkit-tap-highlight-color: transparent; }
+
+/* ───────── 확인 퀴즈 ───────── */
+.js .quiz [data-screen]:not(.is-current) { display: none; }
+html:not(.js) .quiz-pick, html:not(.js) .quiz-end { display: none; }
+html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-bottom: 1px solid var(--line); }
+
+.quiz-screen-title { margin: 0 0 var(--s4); font-size: var(--fs-xl); }
+.quiz-screen-title:focus, .q-text:focus, .feedback-head:focus { outline: none; }
+.quiz-pick-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.pick-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: calc(var(--tap) * 1.5); padding: var(--s3) var(--s5); border: 4px solid var(--navy); border-radius: var(--radius); background: var(--box-yellow); color: var(--navy); font: inherit; text-align: left; cursor: pointer; }
+.quiz-pick-list li:nth-child(2n) .pick-btn { background: var(--box-blue); }
+.pick-main { font-size: var(--fs-lg); font-weight: 800; }
+.pick-sub { font-size: var(--fs-md); }
+
+.q-progress { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s3); }
+.q-count { display: flex; gap: var(--s2); margin: 0; font-size: var(--fs-sm); color: var(--gray); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.q-count b { color: var(--navy); }
+.q-lesson { font-weight: 700; color: var(--teal); }
+.q-steps { display: flex; flex: 1; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
+.q-steps li { flex: 1; height: 10px; border-radius: 5px; background: var(--line); }
+.q-steps li.done { background: var(--teal); }
+.q-steps li.now { background: var(--navy); }
+/* 고대비(강제 색) 화면은 바탕색을 지운다. 푼 문제와 지금 문제를 글자색으로 채워 막대가 남게 한다. */
+@media (forced-colors: active) {
+  .q-steps li { border: 1px solid CanvasText; }
+  .q-steps li.done, .q-steps li.now { forced-color-adjust: none; background: CanvasText; }
+}
+.q-text { margin: 0 0 var(--s4); font-size: var(--fs-xl); line-height: 1.35; font-weight: 800; text-wrap: balance; }
+
+/* 보고 답하는 그림 (QuizPicture.astro). 높이(--pic-h)를 먼저 정하고 너비는 그림의 비율(--ar)을 따라간다. 자르지 않는다.
+   휴대폰과 세운 태블릿에서는 물음과 보기 사이에, 넓은 화면과 눕힌 휴대폰에서는 보기의 왼쪽에 놓는다. */
+.q-pic { --pic-h: clamp(180px, calc(var(--view-h) - 484px), 240px); margin: 0 0 var(--s4); }
+.q-pic .media { margin: 0; }
+.q-pic img { display: block; box-sizing: border-box; width: min(100%, calc(var(--pic-h) * var(--ar))); height: auto; aspect-ratio: var(--ar); margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.q-pic figcaption { justify-content: center; margin-top: var(--s1); line-height: 1.5; text-align: center; }
+.q-pic.is-review { --pic-h: 160px; margin-bottom: var(--s3); }
+.q-pic.is-review img { margin-left: 0; }
+/* 휴대폰: 물음, 그림, 보기가 한 화면에 들어오게 보기를 조금 낮추고 촘촘히 놓는다 (아래의 .choice-btn 보다 앞서게 .q-body 를 붙인다).
+   484px 은 그림을 뺀 나머지(머리, 두 줄 물음, 출처, 두 줄짜리가 섞인 보기 넷)의 높이다. */
+@media (max-width: 599px) {
+  .q-body.has-pic .choices { gap: var(--s2); }
+  .q-body.has-pic .choice-btn { min-height: 60px; padding-block: var(--s2); }
+}
+@media (min-width: 600px) { .q-pic { --pic-h: clamp(240px, calc(var(--view-h) * 0.34), 420px); } }
+@media (min-width: 900px) {
+  .q-body.has-pic { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; gap: var(--s5); }
+  .q-body > .q-pic { --pic-h: min(calc(var(--view-h) * 0.52), 440px); margin: 0; }
+}
+
+/* 답 단추(보기, OX). 답하기 전에는 놓인 차례의 색(--tone)을 깔고, 답한 뒤에는 색을 걷어 정답(초록)과 고른 틀린 답(주황)에만 색이 남는다. */
+.ans { position: relative; font: inherit; color: var(--navy); background: var(--card); border: 4px solid var(--navy); border-radius: var(--radius); cursor: pointer; }
+.ans:not(:disabled) { background: var(--tone); }
+.ans:not(:disabled):active { background: var(--card); }
+@media (hover: hover) { .ans:not(:disabled):hover { background: var(--card); } }
+.ans:disabled { cursor: default; }
+.ans.is-right { background: var(--box-green); }
+.ans.is-wrong { background: var(--box-orange); }
+.ans.is-dim { border-color: var(--line); color: var(--gray); }
+.ans-tag:empty { display: none; }
+.ans-tag { padding: 0 var(--s3); border: 2px solid var(--navy); border-radius: 999px; background: var(--card); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; white-space: nowrap; }
+.choices > li:nth-child(4n + 1), .ox-btn:nth-child(1), .bin:nth-child(1), .board-sort .pick-to:nth-child(1) { --tone: var(--box-yellow); }
+.choices > li:nth-child(4n + 2), .ox-btn:nth-child(2), .bin:nth-child(2), .board-sort .pick-to:nth-child(2) { --tone: var(--box-blue); }
+.choices > li:nth-child(4n + 3), .bin:nth-child(3), .board-sort .pick-to:nth-child(3) { --tone: var(--box-purple); }
+.choices > li:nth-child(4n), .bin:nth-child(4), .board-sort .pick-to:nth-child(4) { --tone: var(--box-pink); }
+
+.ox { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+/* 맞고 틀림의 표시는 MARK 의 글자 그대로 크게 찍는다 (그림으로 그리지 않는다). 아래에 읽는 말(MARK_LABEL)을 작게 붙인다.
+   '고른 답'·'정답' 표는 단추 위쪽의 제 띠에 둔다. 표시 위에 겹치지 않게, 답하기 전에도 띠의 자리는 비워 둔다 (답한 뒤 표시가 움직이지 않게). */
+.ox-btn { display: grid; grid-template-rows: 30px auto auto; justify-items: center; align-content: center; gap: var(--s1); min-height: 160px; padding: var(--s2) var(--s2) var(--s3); }
+.ox-btn .ans-tag { grid-row: 1; align-self: start; }
+.ox-btn .ans-tag:empty { display: block; visibility: hidden; padding: 0; border: 0; }
+/* 두 표시의 크기를 눈으로 맞춘다: 글꼴의 곱하기 표는 동그라미의 절반쯤으로 그려져 있다. 글자를 키우고 굵기를 낮추면
+   크기와 선 굵기가 비슷해진다. 줄 높이를 조금 낮추어 두 표시의 가운데를 맞춘다. 자리의 높이는 같아서(--ox) 아래의 말도 같은 줄에 선다. */
+.ox { --ox: 72px; }
+.ox-mark, .result-glyph { height: var(--ox); font-size: var(--ox); font-weight: 400; line-height: var(--ox); }
+.ox-btn[data-value='false'] .ox-mark, .is-no .result-glyph { font-size: calc(var(--ox) * 1.72); font-weight: 200; line-height: calc(var(--ox) - 0.14em); }
+.ox-mark { grid-row: 2; }
+.ox-say { grid-row: 3; font-size: var(--fs-md); font-weight: 800; }
+@media (min-width: 600px) { .ox { --ox: 92px; } .ox-btn { min-height: 196px; } }
+.answer-mark { font-size: var(--fs-xl); font-weight: 400; line-height: 1; }
+
+.choices { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+/* 함께하기의 답 단추(live.css 의 .lv-answer)와 같은 모양: 남색 번호, 화면 폭을 다 쓰는 높이 84px 의 단추 */
+.choice-btn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s1) var(--s4); width: 100%; min-height: calc(var(--tap) * 1.5); padding: var(--s3) var(--s4); text-align: start; font-size: var(--fs-lg); font-weight: 800; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.choice-no { display: grid; place-items: center; inline-size: 1.7em; block-size: 1.7em; border-radius: 50%; background: var(--navy); color: var(--card); font-variant-numeric: tabular-nums; }
+.is-dim > .choice-no { background: var(--paper); color: var(--gray); }
+/* 휴대폰에서는 표가 글 아래 줄에 붙는다. 옆에 붙이면 답하는 순간 글의 줄이 다시 갈린다. */
+.choice-btn .ans-tag { grid-column: 2; justify-self: start; }
+@media (min-width: 600px) {
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .choice-btn .ans-tag { grid-column: 3; }
+}
+
+.short-label { display: block; margin-bottom: var(--s2); font-size: var(--fs-md); }
+.short-row { display: flex; gap: var(--s2); }
+.short-input { flex: 1; min-width: 0; height: var(--btn); padding: 0 var(--s4); border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 700; }
+.short-input:focus { outline: none; }
+.short-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.short-input.is-right { background: var(--box-green); }
+.short-input.is-wrong { background: var(--box-orange); }
+.short-hint:empty { display: none; }
+.short-hint { margin: var(--s3) 0 0; font-size: var(--fs-md); font-weight: 700; }
+
+.feedback { margin-top: var(--s4); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.feedback-head { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-lg); font-weight: 800; }
+.fb-icon { flex: none; width: 26px; height: 26px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fb-right { stroke: var(--teal); }
+.fb-wrong { stroke: var(--navy); }
+.feedback.is-right .fb-wrong, .feedback.is-wrong .fb-right { display: none; }
+/* '고른 답'과 '정답' 두 줄. 이름표의 너비를 같게 해 두 답의 글이 나란히 선다. */
+.feedback-answer { display: flex; align-items: baseline; gap: var(--s3); margin: 0 0 var(--s2); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.answer-label { flex: none; min-width: 5em; padding: 0 var(--s2); border-radius: 999px; background: var(--box-green); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.6; text-align: center; }
+.feedback-mine .answer-label { background: var(--box-orange); }
+.feedback-explain { margin: var(--s3) 0 var(--s4); font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
+.next-btn { width: 100%; }
+@media (min-width: 600px) { .feedback { margin-top: var(--s5); padding: var(--s5); } .next-btn { width: auto; min-width: 240px; } }
+
+/* 결과 상자: 확인 퀴즈의 끝과, 웹 활동을 다 맞힌 뒤(BoardEnd.astro). 결과와 다음에 할 일이 한 상자에 있다.
+   모두 맞혔으면 초록, 틀린 것이 남았으면 노랑. 점수를 보여 주지 않는 차시에서는 색 없이 흰 카드다 (9절). */
+.result-box { display: grid; gap: var(--s4); padding: var(--s5) var(--s4); border-radius: var(--radius); background: var(--box-yellow); }
+.result-box.is-all { background: var(--box-green); }
+.result-box.is-plain { border: 1px solid var(--line); background: var(--card); }
+/* 색 상자 위의 큰 단추는 남색이다 (R60) */
+.result-box:not(.is-plain) .btn-primary { background: var(--navy); }
+.result-text { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.is-plain .result-text { font-size: var(--fs-lg); }
+.result-icon { flex: none; width: 1.6em; height: 1.6em; fill: var(--navy); stroke: none; }
+.result-icon path { fill: none; stroke: var(--card); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.result-actions { display: flex; flex-direction: column; gap: var(--s3); }
+@media (min-width: 600px) { .result-box { padding: var(--s5); } .result-actions { flex-direction: row; flex-wrap: wrap; } .result-actions .btn { min-width: 240px; } }
+
+.quiz-end .quiz-screen-title { margin: 0; font-size: var(--fs-lg); line-height: 1.35; }
+.quiz-end-score { margin: var(--s1) 0 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.35; }
+/* 문제마다 한 칸: 번호, 큰 표시, 말. 틀린 칸에만 주황을 깐다. 여섯 문제부터는 넓은 화면에서만 한 줄로 놓는다
+   (--n 과 --half 는 QuizPage.astro 가 문제 수로 정한다). */
+.result-marks { --ox: min(44px, 12vw); display: grid; grid-template-columns: repeat(var(--half), minmax(0, 1fr)); gap: var(--s2); max-width: calc(var(--half) * 140px); margin: 0; padding: 0; list-style: none; }
+.result-mark { display: grid; justify-items: center; min-width: 0; padding: var(--s2) 0; border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; }
+.result-mark.is-wrong { background: var(--box-orange); }
+.result-is { display: grid; justify-items: center; }
+.result-mark:not(.is-wrong) .is-no, .result-mark.is-wrong .is-yes { display: none; }
+.result-no { font-variant-numeric: tabular-nums; }
+@media (min-width: 600px) { .result-marks { --ox: 60px; } }
+@media (min-width: 1200px) { .result-marks { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 140px); } }
+/* 끝 화면의 '다시 읽어 볼 문제': 틀린 문제의 물음, 정답, 풀이 */
+.review { margin: var(--s6) 0 0; }
+.review-title { margin: 0 0 var(--s3); font-size: var(--fs-lg); font-weight: 800; }
+.review-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.review-item { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.review-q { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 700; line-height: 1.5; }
+.review-no { color: var(--teal); font-variant-numeric: tabular-nums; }
+.review-explain { margin: var(--s3) 0 0; font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
+/* 그림이 있던 문항은 풀이 옆에 그 그림을 작게 다시 보여 준다 (휴대폰에서는 물음 아래) */
+@media (min-width: 600px) {
+  .review-item.has-pic { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: var(--s5); }
+  .review-item.has-pic > * { grid-column: 2; }
+  .review-item.has-pic > .review-q { grid-column: 1 / -1; }
+  .review-item.has-pic > .q-pic { grid-column: 1; grid-row: 2 / span 3; width: min(240px, calc(var(--pic-h) * var(--ar))); margin: 0; }
+}
+
+/* ───────── 웹 활동 ───────── */
+.board { display: block; }
+.board-how { margin: 0 0 var(--s4); font-size: var(--fs-md); }
+/* 하는 방법은 두 가지를 찍어 두고, 손가락으로 쓰는 기기인지에 따라 하나만 보인다 (PlayPage.astro 의 WORDS) */
+.how-touch { display: none; }
+@media (pointer: coarse) { .how-touch { display: inline; } .how-mouse { display: none; } }
+.board-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+.board-actions .btn { flex: 1 1 160px; }
+@media (min-width: 600px) { .board-actions .btn { flex: 0 0 auto; min-width: 160px; } }
+.board-status { min-height: 1.6em; margin: var(--s4) 0 0; font-size: var(--fs-md); font-weight: 600; }
+.board-status:empty { margin: 0; }
+/* 같은 말이 다른 곳에 보이는 동안(고르는 동안의 안내 칸, 확인한 뒤의 제목 자리와 끝 상자) 결과 줄은 눈에서만 숨긴다 (화면 읽기는 그대로 읽는다) */
+.is-picking .board-status, .is-told .board-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 카드
+   한 장은 [글 칸 | 그림 칸] 이다. 글 칸에는 이름(누르는 단추)과 그 아래 '상태 줄'(맞음·다시 표와 까닭)이 있다.
+   표는 그림이 있든 없든 늘 같은 자리(이름 바로 아래, 글 칸의 왼쪽 끝)에 같은 너비로 붙는다. 이름 옆에 두면 좁은 카드에서 이름이 갈린다.
+   이름은 낱말 가운데에서 줄을 바꾸지 않는다 (keep-all). */
+.drop { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.chip { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.chip-body { min-width: 0; padding: 0 var(--s4); }
+.chip-btn { display: block; width: 100%; min-width: 0; min-height: var(--tap); padding: var(--s2) 0; border: 0; border-radius: 6px; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.35; text-align: left; word-break: keep-all; overflow-wrap: normal; cursor: inherit; }
+/* 그림이 없는 카드는 글이 카드의 전부다 */
+.chip:not(.chip-media) .chip-btn { font-size: var(--fs-lg); line-height: 1.3; }
+@media (hover: hover) { .chip:not(.is-ok):hover { background: var(--teal-soft); } }
+.chip.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 3px solid var(--teal); outline-offset: 2px; }
+.chip.is-dragging { opacity: 0.35; }
+.chip.is-ok { cursor: default; }
+.chip.is-ok .chip-btn { cursor: default; }
+.chip.is-again { border-style: dashed; }
+/* 상태 줄: 표 하나와 (맞았으면) 까닭. 까닭이 표 옆에 들어가지 않으면 표 아래로 내려간다. */
+.chip-state { display: none; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: calc(-1 * var(--s1)) 0 0; padding: 0 0 var(--s3); }
+.chip.is-ok .chip-state, .chip.is-again .chip-state { display: flex; }
+.chip-mark { flex: none; box-sizing: border-box; min-width: 3.4em; padding: 0 var(--s2); border: 2px solid var(--navy); border-radius: 999px; color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; text-align: center; }
+.chip.is-ok .chip-mark { background: var(--box-green); }
+.chip.is-again .chip-mark { background: var(--box-orange); }
+.chip-why { flex: 1 1 11em; min-width: 0; font-size: var(--fs-sm); line-height: 1.5; word-break: keep-all; }
+/* 그림 카드: 글은 왼쪽(글 카드의 글과 같은 줄에서 시작), 그림은 오른쪽의 그림 칸. 그림 칸의 크기(너비 --box-w, 높이 --box-h)는
+   PlayPage.astro 가 이 페이지의 그림 비율에서 정해 board 에 적는다. 모든 그림 카드가 같은 칸을 가져 높이가 같다.
+   그림은 칸 안에 줄여 가운데 놓는다(자르지 않는다). --ar(가로÷세로)은 카드마다 적힌다.
+   출처는 카드에 찍지 않고 활동 아래 '그림 출처'에 모은다. */
+.chip-media { grid-template-columns: minmax(0, 1fr) auto; }
+.chip-picture { display: flex; align-items: center; justify-content: center; width: var(--box-w); height: var(--box-h); margin: var(--s2) var(--s2) var(--s2) 0; pointer-events: none; }
+/* 카드 그림의 가는 테두리: 하늘이 흰 사진이 흰 카드에 녹아 그림이 작아 보이지 않게 (R26 은 카드에서 빼도 된다고 하지만 둘러 둔다) */
+.chip-picture img { display: block; box-sizing: border-box; width: min(100%, calc(var(--box-h) * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); border: 1px solid var(--line); border-radius: 4px; }
+/* 아주 넓은 그림이 있는 페이지, 또는 카드가 아주 좁을 때(320px 휴대폰): 그림 칸을 글 아래에 카드 너비로 둔다.
+   글 옆에 두면 이름이 한 낱말씩 세 줄로 쌓인다. 칸의 높이는 그대로라 그림 카드끼리 높이가 같다. */
+.drop { container: drop / inline-size; }
+.board-stack .chip-media { grid-template-columns: minmax(0, 1fr); }
+.board-stack .chip-picture { width: auto; margin: 0 var(--s2) var(--s2); }
+@container drop (max-width: 280px) {
+  .chip-media { grid-template-columns: minmax(0, 1fr); }
+  .chip-picture { width: auto; margin: 0 var(--s2) var(--s2); }
+}
+/* 넓은 화면에서는 놓을 카드를 두 줄(컴퓨터에서는 세 줄)로 같은 너비로 늘어놓는다. 상자 안의 카드는 상자 너비를 다 쓴다. */
+@media (min-width: 600px) {
+  .tray-drop { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .tray-drop > .pick-slot { grid-column: 1 / -1; }
+}
+@media (min-width: 1200px) { .tray-drop { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ghost { position: fixed; z-index: 10; margin: 0; pointer-events: none; border-color: var(--teal); background: var(--teal-soft); opacity: 0.95; }
+
+/* 놓을 카드 자리 */
+/* 빈 자리의 점선은 --gray 로 그린다 (--line 은 바탕과 1.3:1 밖에 안 되어 자리가 잘 보이지 않는다) */
+.tray { padding: var(--s4); border: 1px dashed var(--gray); border-radius: var(--radius); background: var(--paper); }
+.tray-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); min-height: 32px; margin-bottom: var(--s3); }
+.tray-title { margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.4; }
+/* 확인한 결과는 제목 자리에 크게 적는다 */
+.tray-title.is-result, .board-result { font-size: var(--fs-lg); line-height: 1.35; }
+.board-result { margin: 0 0 var(--s4); font-weight: 800; }
+.board-result:empty { display: none; }
+.tray-back { min-height: var(--tap); padding: 0 var(--s4); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
+/* 카드를 모두 놓으면 카드가 있던 자리에 '확인하기'가 나온다 */
+.tray-empty { display: none; gap: var(--s3); font-size: var(--fs-md); }
+.tray-empty p { margin: 0; }
+.tray-done .tray-empty { display: grid; }
+@media (min-width: 600px) { .tray-empty .btn { justify-self: start; min-width: 240px; } }
+.tray-done .tray-drop { display: none; }
+.is-picking .tray.is-over, .tray.is-over { border-color: var(--teal); }
+
+/* 다 맞히면 놓을 카드의 칸 자리에 결과 상자(BoardEnd.astro)가 나온다 */
+.is-complete .tray, .is-complete [data-check] { display: none; }
+.board-end { margin-bottom: var(--s4); }
+
+/* 분류하기의 상자 */
+.bins { display: grid; gap: var(--s3); margin-top: var(--s4); }
+@media (min-width: 600px) { .bins { grid-template-columns: repeat(min(var(--bins), 2), 1fr); } }
+@media (min-width: 1000px) { .bins { grid-template-columns: repeat(var(--bins), 1fr); } }
+/* 색 상자 하나가 통째로 놓는 자리다. 카드를 고르면 테두리가 남색으로 살아난다. */
+.bin { display: flex; flex-direction: column; border: 4px solid transparent; border-radius: var(--radius); background: var(--tone); cursor: pointer; }
+.bin-title { margin: 0; }
+.bin-btn { display: block; width: 100%; min-height: 72px; padding: var(--s3) var(--s4); border: 0; border-radius: var(--radius) var(--radius) 0 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-xl); font-weight: 800; line-height: 1.25; text-align: left; cursor: pointer; }
+.bin-drop { flex: 1; min-height: 88px; padding: 0 var(--s3) var(--s3); }
+.is-picking .bin, .bin.is-over { border-color: var(--navy); }
+.bin.is-over { background: var(--card); }
+@media (hover: hover) { .is-picking .bin:hover { background: var(--card); } }
+
+/* 짝 맞추기·이름표 놓기의 빈칸 */
+.slot { position: relative; flex: 1; min-width: 0; }
+.slot-drop:empty { display: none; }
+.slot-drop .chip { width: 100%; }
+.slot-empty { display: flex; align-items: center; width: 100%; min-height: var(--btn); padding: 0 var(--s4); border: 2px dashed var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--gray); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.is-picking .slot-empty { border-color: var(--teal); color: var(--teal); }
+.slot.is-over .slot-empty, .is-picking .slot-empty:hover, .slot.is-over .chip { background: var(--teal-soft); }
+
+.pairs, .spots { display: grid; gap: var(--s3); margin: var(--s4) 0 0; padding: 0; list-style: none; }
+.pair { display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.pair-left { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.35; }
+@media (min-width: 600px) {
+  .pair { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
+}
+
+/* 그림에 이름표 놓기 */
+.place-pic { position: relative; margin-bottom: var(--s4); }
+.place-pic .media img { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.place-pic .media figcaption { margin-top: var(--s1); }
+/* 넓은 화면에서 그림이 화면보다 커지지 않게: 그림과 그 아래의 이름표가 함께 보인다 (번호 판은 board.ts 의 layoutPicture 가 그림을 따라간다) */
+@media (min-width: 900px) { .place-pic .media img { width: auto; max-width: 100%; max-height: calc(var(--view-h) * 0.5); } }
+.place-layer { position: absolute; display: none; }
+.place-layer.is-ready { display: block; }
+.marker { position: absolute; left: clamp(22px, var(--x), calc(100% - 22px)); top: clamp(22px, var(--y), calc(100% - 22px)); display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 3px solid var(--navy); border-radius: 50%; background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; }
+.marker.is-filled { background: var(--navy); color: #fff; }
+.marker.is-ok { border-color: var(--teal); background: var(--teal); color: #fff; }
+.is-picking .marker:not(.is-ok) { border-color: var(--teal); }
+.marker.is-over, .is-picking .marker:not(.is-ok):hover { background: var(--teal-soft); color: var(--navy); }
+.spot { display: flex; align-items: flex-start; gap: var(--s3); }
+.spot-no { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-top: 8px; border-radius: 50%; background: var(--navy); color: var(--card); font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 고른 카드 바로 아래에 펼치는 안내 칸. 화면에 떠 있지 않고 카드 목록 사이에 끼어들므로 어떤 카드도 가리지 않는다.
+   놓을 곳(상자·빈칸·번호)을 단추로 늘어놓아, 상자가 화면 아래에 있어도 여기에서 고를 수 있다. */
+.pick-slot { min-width: 0; list-style: none; }
+.pickbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s1) 0 var(--s2); padding: var(--s3); border: 2px solid var(--teal); border-radius: var(--radius-sm); background: var(--card); }
+/* 위의 고른 카드를 가리키는 작은 꼭지 */
+.pickbar::before { content: ''; position: absolute; top: -8px; left: min(var(--notch, var(--s5)), calc(100% - 32px)); width: 12px; height: 12px; border-top: 2px solid var(--teal); border-left: 2px solid var(--teal); background: var(--card); transform: rotate(45deg); }
+.pickbar[hidden] { display: none; }
+.pickbar-text { flex: 1 1 0; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.45; }
+.pickbar-targets { display: flex; flex-wrap: wrap; gap: var(--s2); flex: 1 0 100%; }
+.pickbar-targets .pick-to { flex: 1 1 88px; min-width: 0; }
+.pickbar-targets:not(:has(button:not([hidden]))) { display: none; }
+/* 놓을 곳의 단추. 분류하기에서는 아래의 상자와 같은 색이고 (차례로 준 색. 위의 --tone), 그 밖에는 흰 바탕이다. */
+.pick-to { min-height: var(--tap); padding: var(--s1) var(--s3); border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--tone, var(--card)); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.board-sort .pick-to { min-height: 72px; font-size: var(--fs-lg); }
+.pick-to:active { background: var(--card); }
+@media (hover: hover) { .pick-to:hover { background: var(--card); } }
+.pick-to.pick-back { border-style: dashed; background: var(--card); font-size: var(--fs-md); font-weight: 700; }
+.pickbar-cancel { flex: none; min-height: var(--tap); margin: calc(-1 * var(--s3)) calc(-1 * var(--s2)) calc(-1 * var(--s3)) 0; padding: 0 var(--s2); border: 0; background: none; color: var(--gray); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pickbar-cancel:hover { color: var(--navy); }
+/* 차례 맞추기의 줄 사이에 끼면 줄과 같은 너비로 */
+.order-list .pick-slot .pickbar { margin: 0; }
+
+/* 활동에 실린 그림의 출처. 카드마다 찍지 않고 여기에 한 번 모은다 (9절) */
+.credits { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.credits-title { margin: 0 0 var(--s2); font-size: var(--fs-sm); font-weight: 700; color: var(--gray); }
+.credits-list { margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); line-height: 1.6; color: var(--gray); }
+.credits-list a { color: var(--teal); text-underline-offset: 2px; white-space: nowrap; }
+
+/* 차례 맞추기 */
+.order-end { margin: 0; font-size: var(--fs-md); font-weight: 800; }
+.order-first { margin-bottom: var(--s2); }
+.order-last { margin-top: var(--s2); }
+.order-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.row { position: relative; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s2); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; cursor: grab; }
+.row-no { flex: none; width: 1.7em; font-size: var(--fs-md); font-weight: 800; color: var(--teal); font-variant-numeric: tabular-nums; text-align: center; }
+.row-btn { flex: 1; min-width: 0; min-height: var(--tap); padding: var(--s2) var(--s1); border: 0; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.35; text-align: left; cursor: inherit; }
+.row-move { flex: none; display: flex; gap: var(--s1); }
+.row-arrow { display: grid; place-items: center; width: 48px; height: var(--tap); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--navy); cursor: pointer; }
+.row-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.row-arrow:hover { border-color: var(--teal); color: var(--teal); }
+.row-arrow[aria-disabled='true'] { color: var(--line); border-color: var(--line); cursor: default; }
+.row.is-picked { border-color: var(--teal); background: var(--teal-soft); outline: 3px solid var(--teal); outline-offset: 2px; }
+.row.is-dragging { opacity: 0.35; }
+.row.is-over { border-color: var(--teal); background: var(--teal-soft); }
+.is-picking .row:not(.is-picked) { border-style: dashed; border-color: var(--teal); }
+.row.is-again { border-style: dashed; }
+.row-mark:empty { display: none; }
+.row-mark { flex: none; padding: 0 var(--s2); border: 2px solid var(--navy); border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; }
+.row.is-ok .row-mark { background: var(--box-green); }
+/* 다 맞힌 줄은 더 움직이지 않는다. 화살표를 걷어 끝난 목록으로 보이게 한다. */
+.is-complete .row { cursor: default; }
+.is-complete .row-move { display: none; }
+.row.ghost { list-style: none; }
+.row.ghost .row-move { visibility: hidden; }
+
+/* ───────── 눕힌 휴대폰 (가로 화면이고 높이 480px 아래) ─────────
+   높이가 모자라다. 머리를 한 줄로 줄이고 보기를 두 칸으로 놓아 물음과 보기가 한 화면에 들어오게 한다.
+   물음과 보기의 글씨, 누르는 자리(--tap 이상)는 줄이지 않는다. 앞의 규칙들을 덮으므로 파일의 끝쪽에 둔다. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .student, body[data-kind='student'] .site-notice { max-width: 900px; }
+  .student { padding-top: var(--s2); }
+  .student-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin-bottom: var(--s2); }
+  .student-eyebrow { margin: 0; }
+  .student .student-title { font-size: var(--fs-md); }
+  .student-lead { flex: 1 0 100%; margin: 0; font-size: var(--fs-md); }
+
+  .q-progress { margin-bottom: var(--s2); }
+  .q-text { margin-bottom: var(--s3); }
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s3); height: 100%; min-height: calc(var(--tap) + var(--s3)); padding: var(--s1) var(--s3); }
+  .choice-btn .ans-tag { grid-column: 2; }
+  /* 그림이 있는 문항은 왼쪽에 그림, 오른쪽에 보기를 한 줄에 하나씩 놓는다 */
+  .q-body.has-pic { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--s4); }
+  .q-body > .q-pic { --pic-h: calc(var(--view-h) - 160px); margin: 0; }
+  .q-body.has-pic .choices { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .q-body.has-pic .choice-btn { min-height: 48px; padding-block: 0; }
+  .ox { --ox: 64px; }
+  .ox-btn { min-height: 0; padding-bottom: var(--s1); }
+  .feedback { margin-top: var(--s3); padding: var(--s3) var(--s4); }
+  .feedback-explain { margin: var(--s2) 0 var(--s3); }
+
+  .result-box { gap: var(--s3); padding: var(--s3) var(--s4); }
+  .result-marks { --ox: 44px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 120px); }
+  .result-mark { padding: var(--s1) 0; }
+  .result-actions .btn { flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s3); }
+
+  .board-how { margin-bottom: var(--s2); }
+  .tray { padding: var(--s3); }
+  /* 그림과 번호가 한 화면에 다 보이게 */
+  .place-pic .media img { width: auto; max-height: calc(var(--view-h) * 0.64); }
+}
+
+/* ───────── 종이로 뽑기 (Ctrl+P) ─────────
+   기기가 모자란 교실에서는 확인 퀴즈를 종이로 푼다. 문제를 모두 펴고, 풀이와 화면에서 누르는 것은 찍지 않는다.
+   풀던 화면에서 뽑아도 푼 흔적(고른 답, 쓴 글, 섞인 차례)은 종이에 나오지 않는다. 보기의 번호는 교사 안내와 같다 (--k 와 data-value).
+   반·이름 칸은 종이에만 있다. 화면에는 이름을 적는 칸을 두지 않는다 (9절). */
+@media print {
+  .student, body[data-kind='student'] .site-notice { max-width: none; padding: 0; }
+  .student[data-asset='quiz'] .student-head::before { content: '(      ) 학년   (      ) 반   (      ) 번     이름 (                                )'; display: block; margin-bottom: var(--s4); font-size: var(--fs-sm); text-align: end; white-space: pre; }
+
+  .quiz-pick, .quiz-end, .q [data-feedback], .q-steps, .q-count > :not(.q-lesson), .short-submit, .short-hint, .quiz .ans-tag { display: none !important; }
+  .js .quiz .q[data-screen] { display: block; margin: 0 0 var(--s5); padding: 0; border: 0; break-inside: avoid; }
+  .q-progress { margin: 0; }
+  .q-text { margin: 0 0 var(--s2); font-size: var(--fs-md); text-wrap: pretty; }
+  .q-text::before { content: attr(data-no) '. '; }
+
+  .q-body.has-pic { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--s5); }
+  .q-body > .q-pic { --pic-h: 42mm; margin: 0; }
+  /* 칸은 출처 한두 줄이 들어갈 만큼은 넓게 */
+  .q-pic .media { width: clamp(56mm, calc(var(--pic-h) * var(--ar)), 75mm); }
+  .q-pic img { border-color: var(--rule); }
+  .quiz .ans { border: 0; background: none; color: var(--navy); }
+  .choices { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .choices > li { order: var(--k); }
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); min-height: 0; padding: var(--s1) var(--s4); font-size: var(--fs-md); font-weight: 500; }
+  .choice-no { display: none; }
+  .choice-btn::before { content: attr(data-value); display: grid; place-items: center; width: 1.5em; height: 1.5em; border: 1.5px solid var(--navy); border-radius: 50%; font-size: var(--fs-sm); }
+  .ox { --ox: 26px; display: flex; gap: var(--s6); padding: 0 var(--s4); }
+  .ox-btn { display: flex; align-items: center; gap: var(--s2); min-height: 0; padding: var(--s1) 0; }
+  .ox-say { font-weight: 500; }
+  .short-label { margin: 0; padding: 0 var(--s4); }
+  .short-row { padding: 0 var(--s4); }
+  .quiz .short-input { flex: 0 1 360px; height: 44px; border: 0; border-bottom: 1.5px solid var(--navy); border-radius: 0; background: none; font-size: 0; }
+}
