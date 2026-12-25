@@ -314,9 +314,11 @@ test("'보내기'는 그 기능이 있는 기기에서만 보이고, 이름과 �
 test('누르는 자리는 --tap 이고, 좁은 화면에서도 옆으로 넘치지 않는다', { skip }, async () => {
   for (const width of [320, 360, 1920]) {
     await visit(trusted, async (page) => {
-      for (const [kind, tap] of [['site', 56], ['live', 56], ['stage', 44]] as const) {
+      // --tap 은 화면의 종류와 너비마다 다르다 (교실 TV 에서는 더 크다). 값은 tokens.css 가 정하고, 여기서는 그 아래로 내려가지 않는 바닥만 본다.
+      for (const [kind, least] of [['site', 56], ['live', 56], ['stage', 44]] as const) {
         await page.evaluate((kind) => { document.body.dataset.kind = kind; }, kind);
-        const now = await page.evaluate(() => ({
+        const { tap, ...now } = await page.evaluate(() => ({
+          tap: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--tap')),
           heights: [...document.querySelectorAll('#built .qrt-btn')].map((b) => b.getBoundingClientRect().height),
           out: [...document.querySelectorAll('#built .qrt-btn')].filter((b) => {
             const [inner, outer] = [b.getBoundingClientRect(), b.closest('.box')!.getBoundingClientRect()];
@@ -324,6 +326,7 @@ test('누르는 자리는 --tap 이고, 좁은 화면에서도 옆으로 넘치�
           }).length,
           over: document.documentElement.scrollWidth - window.innerWidth,
         }));
+        assert.ok(tap >= least, `${width}px ${kind}: --tap 이 ${tap}px 입니다`);
         assert.deepEqual(now, { heights: [tap, tap, tap], out: 0, over: 0 }, `${width}px ${kind}`);
       }
     }, { width, init: () => { navigator.share = async () => {}; } });
