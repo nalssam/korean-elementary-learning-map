@@ -7,8 +7,9 @@
 // 그림의 출처는 카드마다 찍지 않고 활동 아래 '그림 출처'에 한 번 모은다 (9절).
 import StudentLayout from './StudentLayout.astro';
 import BoardEnd from './BoardEnd.astro';
+import PlayCredits from './PlayCredits.astro';
 import Media from '#src/components/Media.astro';
-import { creditList, getMedia, lessonRoute, loadLesson, mediaFile, scored } from '#lib/content.ts';
+import { lessonRoute, loadLesson, mediaFile, scored } from '#lib/content.ts';
 import { ASSET_ROUTE, keepParticle as kp } from '#lib/site.ts';
 import { href } from '#src/lib/url.ts';
 import { shuffledOrder } from './logic.ts';
@@ -34,18 +35,8 @@ if (act.kind === 'match') chips = chipsOf(act.pairs.map((p, i) => ({ key: i, tex
 if (act.kind === 'place') chips = chipsOf(act.spots.map((s, i) => ({ key: i, text: s.label, answer: String(i), why: s.why })));
 const orderRows = act.kind === 'order' ? shuffledOrder(act.items.length, seed).map((i) => ({ key: i, text: act.items[i] })) : [];
 
-// 활동에 실린 그림 (카드의 그림, 이름표를 놓는 그림). 출처는 creditList() 로 한 번만 모은다 (같은 출처는 한 줄로 묶인다).
-const pictureIds = [...new Set([...(act.kind === 'place' ? [act.media] : []), ...chips.flatMap((c) => (c.media ? [c.media] : []))])];
-// 아이 화면에는 원본 주소를 걸지 않으므로(제목처럼 아직 알려 주지 않은 이름이 나올 수 있다) 글과 이용 조건 주소가 같은 줄은 하나로 묶는다.
-// 예: 국립중앙박물관의 사진 두 장 → "사진 2장: 국립중앙박물관, 공공누리 제1유형, 일부를 잘라 씀"
-const credits = [...creditList(pictureIds.map((id) => getMedia(lesson, id)))
-  .reduce((acc, l) => {
-    const text = l.text.replace(/^(\S+?)(?: \d+장)?: /, '$1: ');
-    const key = JSON.stringify([text, l.licenceUrl ?? '']);
-    acc.set(key, { text, licenceUrl: l.licenceUrl, count: (acc.get(key)?.count ?? 0) + l.count });
-    return acc;
-  }, new Map<string, { text: string; licenceUrl?: string; count: number }>())
-  .values()].map((l) => ({ ...l, text: l.count > 1 ? l.text.replace(/^(\S+?): /, `$1 ${l.count}장: `) : l.text }));
+// 활동에 실린 그림 (카드의 그림, 이름표를 놓는 그림). 출처는 PlayCredits.astro 가 한 번만 모은다.
+const pictureIds = [...(act.kind === 'place' ? [act.media] : []), ...chips.flatMap((c) => (c.media ? [c.media] : []))];
 // 카드 그림의 가로세로 비율. play.css 가 이것으로 그림의 크기를 정한다.
 const ratio = (id: string) => Math.round(pictureRatio(mediaFile(lesson, id)) * 1000) / 1000;
 // 그림 카드는 모두 같은 크기의 그림 칸을 갖는다 (카드 높이가 같아 놓을 카드가 한 목록으로 읽힌다).
@@ -206,16 +197,7 @@ const targets: { id: string; label: string; sr: string }[] =
     </order-board>
   )}
 
-  {credits.length > 0 && (
-    <section class="credits" aria-labelledby="credits-title">
-      <h2 class="credits-title" id="credits-title">그림 출처</h2>
-      <ul class="credits-list">
-        {credits.map((l) => (
-          <li>{l.text}{l.licenceUrl && <> <a href={l.licenceUrl} target="_blank" rel="noopener noreferrer">이용 조건<span class="visually-hidden"> (새 창)</span></a></>}</li>
-        ))}
-      </ul>
-    </section>
-  )}
+  <PlayCredits lesson={lesson} ids={pictureIds} />
   <script>
     import './board.ts';
   </script>

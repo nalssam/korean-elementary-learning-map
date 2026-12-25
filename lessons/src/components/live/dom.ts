@@ -102,6 +102,19 @@ export function showScreen(root: HTMLElement, name: string, focus = true): void 
   window.scrollTo({ top: 0 });
 }
 
+/** 묻는 창을 연다. 창을 띄우는 기능이 없는 브라우저(iPadOS 15.3 까지)에서는 그 자리에 펼친다. */
+export function openDialog(dialog: HTMLDialogElement): void {
+  if (dialog.open) return;
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+}
+
+/** 묻는 창을 닫는다 (열려 있지 않으면 아무 일도 하지 않는다) */
+export function closeDialog(dialog: HTMLDialogElement): void {
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
 /** 글을 파일로 내려 준다 (서버를 거치지 않는다) */
 export function download(name: string, text: string, type = 'text/csv;charset=utf-8'): void {
   const url = URL.createObjectURL(new Blob([text], { type }));

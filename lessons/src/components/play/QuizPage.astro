@@ -4,8 +4,11 @@
 // 첫 판의 문항과 보기는 명세의 차례 그대로다 (교사 안내, 수업 화면, PPTX 와 같은 번호). 다시 풀 때만 보기를 섞는다.
 // 명세의 글은 글자로만 넣는다. 정답은 data- 속성에 싣는다 (브라우저 스크립트가 lib/content.ts 를 읽을 수 없다. 4절).
 // 아이가 읽는 명세의 글(물음, 보기, 정답, 풀이)은 keepParticle() 을 거친다 (‘…’은 이 줄 끝과 다음 줄 첫머리로 갈리지 않게. 15절).
+// 그림을 보고 답하는 문항(media)은 물음 아래에 그림을 싣는다. 넓은 화면과 눕힌 휴대폰에서는 왼쪽에 그림, 오른쪽에 보기다 (play.css 의 .q-body).
 // OX 문항의 표시와 그 읽는 말은 MARK·MARK_LABEL 에서 가져온다. 손으로 적지 않는다 (9절).
+import PlayCredits from './PlayCredits.astro';
 import QuizAnswer from './QuizAnswer.astro';
+import QuizPicture from './QuizPicture.astro';
 import StudentLayout from './StudentLayout.astro';
 import { lessonRoute, loadLesson, quizByLesson, scored } from '#lib/content.ts';
 import { ASSET_ROUTE, MARK, MARK_LABEL, keepParticle as kp } from '#lib/site.ts';
@@ -17,6 +20,8 @@ const isScored = scored(lesson);
 // 문항이 없는 차시는 고르지 않는다. 두 차시 묶음이어도 한쪽에만 문항이 있으면 고르는 화면 없이 바로 푼다.
 const groups = quizByLesson(lesson).filter((g) => g.items.length > 0);
 const multi = groups.length > 1;
+/** 문항에 실린 그림. 끝 화면의 '그림 출처'에 이용 조건의 안내 링크와 함께 모은다. */
+const pictureIds = groups.flatMap((g) => g.items.flatMap(({ item }) => (item.media ? [item.media] : [])));
 const playReady = lesson.assets.web_activity.state === 'ready';
 const OX = [{ value: 'true', key: 'yes' }, { value: 'false', key: 'no' }] as const;
 /** 끝 화면의 맞고 틀림 칸을 한 줄에 몇 개 놓을까: 다섯까지는 한 줄, 그보다 많으면 두 줄로 나눈다. 넓은 화면은 모두 한 줄 (play.css). */
@@ -58,42 +63,47 @@ const markCols = (n: number) => `--n:${n};--half:${n <= 5 ? n : Math.ceil(n / 2)
 
         <h2 class="q-text" id={`q${no}-text`} data-no={no} tabindex="-1">{kp(item.q)}</h2>
 
-        {item.type === 'ox' && (
-          <div class="ox" role="group" aria-label={`${MARK_LABEL.yes}, ${MARK_LABEL.no} 가운데 고르기`}>
-            {OX.map((o) => (
-              <button type="button" class="ans ox-btn" data-value={o.value} aria-label={MARK_LABEL[o.key]}>
-                <span class="ox-mark" aria-hidden="true">{MARK[o.key]}</span>
-                <span class="ox-say" aria-hidden="true">{MARK_LABEL[o.key]}</span>
-                <span class="ans-tag" data-tag aria-hidden="true"></span>
-              </button>
-            ))}
+        <div class:list={['q-body', { 'has-pic': item.media }]}>
+          {item.media && <QuizPicture lesson={lesson} id={item.media} />}
+          <div class="q-answers">
+            {item.type === 'ox' && (
+              <div class="ox" role="group" aria-label={`${MARK_LABEL.yes}, ${MARK_LABEL.no} 가운데 고르기`}>
+                {OX.map((o) => (
+                  <button type="button" class="ans ox-btn" data-value={o.value} aria-label={MARK_LABEL[o.key]}>
+                    <span class="ox-mark" aria-hidden="true">{MARK[o.key]}</span>
+                    <span class="ox-say" aria-hidden="true">{MARK_LABEL[o.key]}</span>
+                    <span class="ans-tag" data-tag aria-hidden="true"></span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {item.type === 'choice' && (
+              <ol class="choices" aria-label="보기">
+                {item.choices.map((c, k) => (
+                  <li style={`--k:${k + 1}`}>
+                    <button type="button" class="ans choice-btn" data-value={String(k + 1)}>
+                      <span class="choice-no" aria-hidden="true">{k + 1}</span>
+                      <span class="choice-text"><span class="visually-hidden" data-no-say>{k + 1}번 </span>{kp(c)}</span>
+                      <span class="ans-tag" data-tag></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {item.type === 'short' && (
+              <form class="short" novalidate>
+                <label class="short-label" for={`q${no}-input`}>답을 써 봅시다</label>
+                <div class="short-row">
+                  <input class="short-input" id={`q${no}-input`} type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+                  <button type="submit" class="btn btn-primary short-submit">확인하기</button>
+                </div>
+                <p class="short-hint" data-hint aria-live="polite"></p>
+              </form>
+            )}
           </div>
-        )}
-
-        {item.type === 'choice' && (
-          <ol class="choices" aria-label="보기">
-            {item.choices.map((c, k) => (
-              <li style={`--k:${k + 1}`}>
-                <button type="button" class="ans choice-btn" data-value={String(k + 1)}>
-                  <span class="choice-no" aria-hidden="true">{k + 1}</span>
-                  <span class="choice-text"><span class="visually-hidden" data-no-say>{k + 1}번 </span>{kp(c)}</span>
-                  <span class="ans-tag" data-tag></span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-
-        {item.type === 'short' && (
-          <form class="short" novalidate>
-            <label class="short-label" for={`q${no}-input`}>답을 써 봅시다</label>
-            <div class="short-row">
-              <input class="short-input" id={`q${no}-input`} type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
-              <button type="submit" class="btn btn-primary short-submit">확인하기</button>
-            </div>
-            <p class="short-hint" data-hint aria-live="polite"></p>
-          </form>
-        )}
+        </div>
 
         <div class="feedback" data-feedback hidden>
           <p class="feedback-head" tabindex="-1">
@@ -144,8 +154,9 @@ const markCols = (n: number) => `--n:${n};--half:${n <= 5 ? n : Math.ceil(n / 2)
         <h3 class="review-title" id="review-title">다시 읽어 볼 문제</h3>
         <ol class="review-list">
           {groups.map((g) => g.items.map(({ item }, i) => (
-            <li class="review-item" data-review-for={`${g.lesson}-${i}`} hidden>
+            <li class:list={['review-item', { 'has-pic': item.media }]} data-review-for={`${g.lesson}-${i}`} hidden>
               <p class="review-q"><span class="review-no">{i + 1}번</span> {kp(item.q)}</p>
+              {item.media && <QuizPicture lesson={lesson} id={item.media} review />}
               <p class="feedback-answer feedback-mine" data-mine><span class="answer-label">{item.type === 'short' ? '쓴 답' : '고른 답'}</span> <b></b></p>
               <p class="feedback-answer" data-correct><span class="answer-label">정답</span> <QuizAnswer item={item} /></p>
               <p class="review-explain">{kp(item.explain)}</p>
@@ -153,6 +164,7 @@ const markCols = (n: number) => `--n:${n};--half:${n <= 5 ? n : Math.ceil(n / 2)
           )))}
         </ol>
       </section>
+      <PlayCredits lesson={lesson} ids={pictureIds} />
     </section>
   </quiz-runner>
   <script>

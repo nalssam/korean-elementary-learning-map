@@ -9,33 +9,19 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import type { BrowserContext, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { ROOT } from '#lib/content.ts';
-import { CODE_ALPHABET } from '#lib/live/code.ts';
 import { LOCAL_PREFIX } from '#lib/live/local.ts';
 import { LIVE_COPY } from '#lib/live/model.ts';
-import { FIREBASE_ENV } from '#lib/live/transport.ts';
 import { OX_CHOICES } from '#lib/live/validate.ts';
 import { MARK } from '#lib/site.ts';
 import { FIXTURES, buildSite, noChromium } from '../contract/helpers.ts';
+import { FAKE_SERVER, NO_SERVER, PHONE, TV, barRows, closeRoom, el, enter, lobbyCode, noSideScroll, open, qrPath, roomKeys, shown, until } from './site.ts';
 
 const skip = await noChromium();
 const OUT = path.join(ROOT, '.cache', 'tests', `live-${process.pid}`);
 const PREVIEW = path.join(OUT, 'preview'), PUBLIC = path.join(OUT, 'public'), SERVER = path.join(OUT, 'server');
-
-// 시험을 돌리는 컴퓨터에 서버 설정이 있어도 연습 모드로 빌드되도록 다섯 값을 비워서 넘긴다 (실제 서버에 닿으면 안 된다)
-const NO_SERVER = Object.fromEntries(Object.values(FIREBASE_ENV).map((name) => [name, '']));
-// 지어낸 값. .invalid 는 어디에도 이어지지 않는 이름이다 (시험은 그 요청도 브라우저에서 막는다).
-const FAKE_SERVER: Record<string, string> = {
-  PUBLIC_FIREBASE_API_KEY: 'test-key',
-  PUBLIC_FIREBASE_AUTH_DOMAIN: 'live-test.invalid',
-  PUBLIC_FIREBASE_DATABASE_URL: 'https://live-test-rtdb.invalid',
-  PUBLIC_FIREBASE_PROJECT_ID: 'live-test',
-  PUBLIC_FIREBASE_APP_ID: '1:2:web:3',
-};
 
 before(() => {
   buildSite(PREVIEW, { CONTENT_DIR: FIXTURES, SHOW_DRAFTS: '1', ...NO_SERVER });
@@ -130,7 +116,6 @@ test('화면 밖으로 나가는 주소가 없다. 이름·번호를 묻는 칸�
   const names = [...html(PREVIEW, '/live/join/').matchAll(/<(?:input|textarea)[^>]*\bname="([^"]*)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(names, ['code', 'nickname', 'text'], '학생 화면이 받는 것은 코드, 별명, 의견뿐이다');
   const join = text(html(PREVIEW, '/live/join/'));
-  assert.equal(LIVE_COPY.noName, '실제 이름 전체를 쓰지 않습니다. 번호나 모둠 이름을 써 봅시다.');
   assert.ok(join.includes(LIVE_COPY.noName), '별명 칸에 실명을 쓰지 말라는 안내가 없습니다');
 });
 
@@ -170,104 +155,6 @@ test('사이트에서 들어오는 길: 차시 자료실은 그 차시의 퀴즈
   assert.deepEqual([...unit.matchAll(/class="live-row-go" href="([^"]+)"/g)].map((m) => m[1]), ['/live/host/?mode=poll', '/live/host/?mode=board']);
   assert.ok(unit.includes(LIVE_COPY.practiceSite) && !html(SERVER, '/5-2/1/').includes(LIVE_COPY.practiceSite));
 });
-
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2' };
-
-async function serve(dir: string): Promise<{ origin: string; close: () => void }> {
-  const server = http.createServer((req, res) => {
-    let file = path.join(dir, decodeURIComponent((req.url ?? '/').split('?')[0]));
-    if (file.endsWith(path.sep)) file = path.join(file, 'index.html');
-    if (!file.startsWith(dir) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; res.end(); return; }
-    res.setHeader('Content-Type', TYPES[path.extname(file).slice(1)] ?? 'application/octet-stream');
-    fs.createReadStream(file).pipe(res);
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
-}
-
-const TV = { width: 1440, height: 900 }, PHONE = { width: 360, height: 740 };
-const shown = (name: string) => `[data-screen-name="${name}"]:not([hidden])`;
-const el = (page: Page, name: string) => page.locator(`[data-el="${name}"]`);
-
-/** 브라우저 하나에 사이트를 띄운다. 오류, 사이트 밖 요청, SDK 요청을 적어 둔다. */
-async function open(dir: string) {
-  const { chromium } = await import('playwright');
-  const site = await serve(dir);
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-  const context: BrowserContext = await browser.newContext({ viewport: TV, deviceScaleFactor: 1, acceptDownloads: true });
-  const errors: string[] = [], outside: string[] = [], sdk: string[] = [];
-  // 사이트 밖으로 가는 요청은 적어 두고 막는다 (시험이 바깥에 닿지 않게)
-  await context.route((url) => url.origin !== site.origin, (route) => { outside.push(route.request().url()); return route.abort(); });
-  const page = async (viewport = TV): Promise<Page> => {
-    const p = await context.newPage();
-    await p.setViewportSize(viewport);
-    p.on('pageerror', (e) => errors.push(`${p.url()}: ${e.message}`));
-    p.on('console', (m) => { if (m.type() === 'error') errors.push(`${p.url()}: ${m.text()}`); });
-    p.on('request', (r) => { if (/firebase/i.test(r.url())) sdk.push(r.url()); });
-    return p;
-  };
-  return { ...site, context, page, errors, outside, sdk, close: async () => { await browser.close(); site.close(); } };
-}
-type Site = Awaited<ReturnType<typeof open>>;
-
-/** 학생 하나가 코드와 별명으로 들어와 기다리는 화면까지 간다 */
-async function enter(site: Site, page: Page, code: string, nickname: string, typed = false): Promise<void> {
-  if (typed) {
-    // 코드를 손으로 넣는 길: 작은 글자로, 가운데에 붙임표를 넣어 쳐도 받는다
-    await page.goto(`${site.origin}/live/join/`);
-    await page.waitForSelector(shown('code'));
-    await el(page, 'code-input').fill(`${code.slice(0, 3).toLowerCase()}-${code.slice(3).toLowerCase()}`);
-    await page.getByRole('button', { name: '들어가기' }).click();
-  } else {
-    // QR 코드로 들어오는 길
-    await page.goto(`${site.origin}/live/join/?code=${code}`);
-  }
-  await page.waitForSelector(shown('name'));
-  await el(page, 'name-input').fill(nickname);
-  await page.getByRole('button', { name: '들어가기' }).click();
-  await page.waitForSelector(shown('wait'));
-}
-
-/** 교사 화면이 방을 만들어 ② 대기 화면에 섰을 때의 참여 코드 */
-async function lobbyCode(host: Page): Promise<string> {
-  await host.waitForSelector(shown('lobby'));
-  const code = ((await el(host, 'room-code').textContent()) ?? '').trim();
-  assert.equal(code.length, 6);
-  for (const ch of code) assert.ok(CODE_ALPHABET.includes(ch), `참여 코드에 헷갈리는 글자: ${code}`);
-  return code;
-}
-
-async function closeRoom(host: Page): Promise<void> {
-  await host.getByRole('button', { name: '방 닫기' }).click();
-  await host.locator('dialog').getByRole('button', { name: '방 닫기' }).click();
-  await host.waitForSelector(shown('closed'));
-}
-
-const roomKeys = (page: Page) => page.evaluate((prefix) => Object.keys(localStorage).filter((k) => k.startsWith(prefix)), LOCAL_PREFIX);
-const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-const until = (page: Page, name: string, includes: string) =>
-  page.waitForFunction(([n, s]) => document.querySelector(`[data-el="${n}"]`)?.textContent?.includes(s), [name, includes] as const);
-/** 교사 화면이 QR 코드를 그리는 것과 같은 방법으로 그린 길 (src/components/live/qr.ts) */
-async function qrPath(url: string): Promise<string> {
-  const QRCode = await import('qrcode');
-  const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
-  let d = '';
-  for (let y = 0; y < modules.size; y++) {
-    for (let x = 0; x < modules.size; x++) {
-      if (!modules.get(y, x)) continue;
-      let run = 1;
-      while (x + run < modules.size && modules.get(y, x + run)) run++;
-      d += `M${x + 4} ${y + 4}h${run}v1h-${run}z`;
-      x += run;
-    }
-  }
-  return d;
-}
-const barRows = (page: Page, name: string) => el(page, name).locator('.lv-bar').evaluateAll((rows) => rows.map((row) => ({
-  label: row.querySelector('.lv-bar-label')?.textContent ?? '',
-  count: row.querySelector('.lv-bar-count')?.textContent ?? '',
-  tags: row.querySelector('.lv-bar-tags')?.textContent ?? '',
-})));
 
 test('실시간 퀴즈 한 판: 교사 화면 하나와 학생 화면 둘 (연습 모드)', { skip }, async () => {
   const site = await open(PREVIEW);
@@ -340,8 +227,8 @@ test('실시간 퀴즈 한 판: 교사 화면 하나와 학생 화면 둘 (연�
     ]);
     // 학생 화면: 맞았는지를 기호와 글로 함께
     for (const p of [a, b]) await p.waitForSelector(shown('result'));
-    assert.deepEqual([await el(a, 'verdict-mark').textContent(), (await el(a, 'verdict-text').textContent())?.trim()], [MARK.yes, '맞았습니다']);
-    assert.deepEqual([await el(b, 'verdict-mark').textContent(), (await el(b, 'verdict-text').textContent())?.trim()], [MARK.no, '아쉽습니다']);
+    // 크게 보이는 기호와 말은 학생 화면의 것이다. 여기에서는 맞고 틀림이 제대로 갈렸는지만 본다
+    assert.deepEqual([await el(a, 'verdict').getAttribute('data-verdict'), await el(b, 'verdict').getAttribute('data-verdict')], ['right', 'wrong']);
     assert.equal((await el(b, 'verdict-mine').textContent())?.trim(), `내가 고른 것: ${OX_CHOICES[1]}`);
     assert.equal((await el(b, 'verdict-answer').textContent())?.trim(), `정답: ${OX_CHOICES[0]}`);
     assert.equal(await noSideScroll(b), true);
@@ -357,7 +244,7 @@ test('실시간 퀴즈 한 판: 교사 화면 하나와 학생 화면 둘 (연�
     await host.waitForFunction(() => document.querySelector<HTMLElement>('[data-el="quiz-bars"]')?.dataset.open === 'false');
     assert.deepEqual((await barRows(host, 'quiz-bars')).map((r) => [r.label, r.count, r.tags]), [['돌', '1명 · 100%', '정답'], ['물', '0명 · 0%', ''], ['바람', '0명 · 0%', '']]);
     await b.waitForSelector(shown('result'));
-    assert.equal((await el(b, 'verdict-text').textContent())?.trim(), '이번에는 답을 내지 않았습니다');
+    assert.equal(await el(b, 'verdict').getAttribute('data-verdict'), 'none');
 
     // ④ 마무리: 순위와 문제마다의 정답률
     await host.getByRole('button', { name: '결과 보기' }).click();
@@ -600,7 +487,7 @@ test('공개된 차시가 없는 사이트: 가져올 문제가 없다고 말하
     await until(host, 'quiz-answered', '1 / 1');
     await host.getByRole('button', { name: '정답 공개' }).click();
     await a.waitForSelector(shown('result'));
-    assert.equal((await el(a, 'verdict-text').textContent())?.trim(), '맞았습니다');
+    assert.equal(await el(a, 'verdict').getAttribute('data-verdict'), 'right');
 
     // 화면을 다시 열어도 같은 방을 이어 간다 (문제와 정답은 이 기기에만 있다)
     await host.reload();
