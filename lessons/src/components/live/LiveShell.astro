@@ -1,7 +1,9 @@
 ---
 // 함께하기의 교사 화면과 학생 화면의 틀. Base.astro 를 kind="live" 로 감싼다 (검색에 내놓지 않는다).
-// 머리에는 '함께하기'(첫 화면으로 가는 링크)와 부르는 쪽이 넣는 것(차례, 참여 코드, 내 별명)만 둔다.
+// 머리에는 '함께하기'와 부르는 쪽이 넣는 것(차례, 참여 코드, 내 별명)만 둔다. 교사 화면의 '함께하기'는 첫 화면으로 가는 링크다.
+// 학생 화면에서는 글로만 둔다: 답하다가 잘못 누르면 교사가 방을 여는 화면으로 나가 버린다.
 // 서버 설정 없이 빌드한 사이트에서는 '연습 모드' 띠가 처음부터 HTML 에 들어 있다 (스크립트가 돌기 전에도 보인다).
+// 교사 화면의 띠는 머리줄 안에 있다. 방을 연 뒤에는 첫 문장만 작은 표로 남는다 (host.css): TV 에서는 물음이 쓸 자리가 먼저다.
 import Base from '#src/layouts/Base.astro';
 import { LIVE_COPY } from '#lib/live/model.ts';
 import { href } from '#src/lib/url.ts';
@@ -15,14 +17,17 @@ interface Props {
   role: 'host' | 'join';
 }
 const { title, description, role } = Astro.props;
+const practice = role === 'join' ? LIVE_COPY.practiceJoin : LIVE_COPY.practice;
+const cut = practice.indexOf('.') + 1;
 ---
 <Base title={title} description={description} kind="live">
   <div class="lv" data-role={role}>
     <header class="lv-top">
-      <a class="lv-brand" href={href('/live/')}>함께하기</a>
+      {role === 'join' ? <span class="lv-brand">함께하기</span> : <a class="lv-brand" href={href('/live/')}>함께하기</a>}
       <slot name="top" />
+      {!SERVER && role === 'host' && <p class="lv-banner" data-el="practice"><span>{practice.slice(0, cut)}<span class="lv-banner-more">{practice.slice(cut)}</span></span></p>}
     </header>
-    {!SERVER && <p class="lv-banner" data-el="practice">{role === 'join' ? LIVE_COPY.practiceJoin : LIVE_COPY.practice}</p>}
+    {!SERVER && role === 'join' && <p class="lv-banner" data-el="practice">{practice}</p>}
     <p class="lv-banner lv-banner-warn" data-el="offline" role="status" hidden>{LIVE_COPY.offline}</p>
     <p class="lv-banner lv-banner-warn" data-el="trouble" role="alert" hidden>{LIVE_COPY.trouble}</p>
     <noscript><p class="lv-banner lv-banner-warn">이 화면은 브라우저의 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>

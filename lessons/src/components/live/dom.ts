@@ -1,6 +1,9 @@
 // 교사 화면과 학생 화면의 스크립트가 함께 쓰는 작은 도구.
 // 화면에 넣는 글은 모두 textContent 로 넣는다. 별명과 의견은 학생이 쓴 글이라 HTML 로 읽히면 안 된다 (innerHTML 을 쓰지 않는다).
+import { toneOf } from '#lib/live/model.ts';
+import type { Shown } from '#lib/live/model.ts';
 import { percent } from '#lib/live/tally.ts';
+import { MARK } from '#lib/site.ts';
 
 type Attrs = Record<string, string | boolean | undefined>;
 
@@ -27,14 +30,19 @@ export function part<T extends HTMLElement = HTMLElement>(root: ParentNode, name
  * 통째로 다시 그리면, 새 사람이 들어올 때마다 교사가 누르려던 단추의 초점이 사라진다.
  */
 export function keyed<T>(parent: Element, items: readonly T[], key: (item: T) => string, make: (item: T) => HTMLElement, update: (node: HTMLElement, item: T) => void): void {
+  const keys = new Set(items.map(key));
   const old = new Map<string, HTMLElement>();
-  for (const child of parent.children) if (child instanceof HTMLElement && child.dataset.key !== undefined) old.set(child.dataset.key, child);
+  // 빠진 것을 먼저 뺀다. 그대로 두고 차례를 맞추면 뒤의 것이 모두 자리를 옮기고, 옮긴 요소는 초점을 잃는다.
+  for (const child of [...parent.children]) {
+    if (!(child instanceof HTMLElement) || child.dataset.key === undefined) continue;
+    if (keys.has(child.dataset.key)) old.set(child.dataset.key, child);
+    else child.remove();
+  }
   let prev: Element | null = null;
   for (const item of items) {
     const k = key(item);
     let node = old.get(k);
-    if (node) old.delete(k);
-    else {
+    if (!node) {
       node = make(item);
       node.dataset.key = k;
     }
@@ -43,7 +51,17 @@ export function keyed<T>(parent: Element, items: readonly T[], key: (item: T) =>
     if (want !== node) parent.insertBefore(node, want);
     prev = node;
   }
-  for (const node of old.values()) node.remove();
+}
+
+/**
+ * 보기의 글. '○ 맞다'와 '× 아니다'의 기호는 따로 싸서 크기를 맞춘다 (글꼴의 ×는 ○의 3분의 2 크기라, 멀리서 보면 한쪽이 작은 답처럼 보인다).
+ * 글 자체는 그대로다: textContent 도 화면 낭독기가 읽는 것도 바뀌지 않는다.
+ */
+export function choiceText(text: string): (Node | string)[] {
+  for (const ox of ['yes', 'no'] as const) {
+    if (text.startsWith(`${MARK[ox]} `)) return [h('span', { class: 'lv-ox', 'data-ox': ox }, MARK[ox]), text.slice(MARK[ox].length)];
+  }
+  return [text];
 }
 
 export interface Bar {
@@ -55,11 +73,12 @@ export interface Bar {
   strong?: boolean;
 }
 
-/** 보기마다 한 줄: 번호, 글, 막대, 사람 수와 비율. 교사 화면의 결과와 학생 화면의 투표 결과가 함께 쓴다. */
-export function renderBars(list: HTMLElement, bars: readonly Bar[], unit = '명'): void {
+/** 보기마다 한 줄: 번호, 글, 막대, 사람 수와 비율. 교사 화면의 결과와 학생 화면의 투표 결과가 함께 쓴다. 색은 kind 가 정한다 (퀴즈는 초록과 주황을 쓰지 않는다). */
+export function renderBars(list: HTMLElement, bars: readonly Bar[], kind: Shown['kind'] = 'poll'): void {
   const total = bars.reduce((a, b) => a + b.count, 0);
+  list.dataset.rows = bars.length <= 3 ? 'few' : bars.length >= 5 ? 'many' : '';
   keyed(list, bars.map((bar, i) => ({ bar, i })), (x) => String(x.i), (x) => {
-    const row = h('li', { class: 'lv-bar', 'data-tone': String(x.i % 6) },
+    const row = h('li', { class: 'lv-bar', 'data-tone': String(toneOf(kind, x.i)) },
       h('span', { class: 'lv-bar-no', 'aria-hidden': 'true' }, String(x.i + 1)),
       h('span', { class: 'lv-bar-label' }),
       h('span', { class: 'lv-bar-tags' }),
@@ -70,8 +89,9 @@ export function renderBars(list: HTMLElement, bars: readonly Bar[], unit = '명'
   }, (row, x) => {
     const p = percent(x.bar.count, total);
     row.classList.toggle('is-strong', x.bar.strong === true);
-    row.querySelector('.lv-bar-label')!.textContent = x.bar.label;
-    row.querySelector('.lv-bar-count')!.textContent = `${x.bar.count}${unit} · ${p}%`;
+    const label = row.querySelector('.lv-bar-label')!;
+    if (label.textContent !== x.bar.label) label.replaceChildren(...choiceText(x.bar.label));
+    row.querySelector('.lv-bar-count')!.textContent = `${x.bar.count}명 · ${p}%`;
     row.querySelector<HTMLElement>('.lv-bar-fill')!.style.width = `${p}%`;
     const tags = row.querySelector('.lv-bar-tags')!;
     const want = (x.bar.tags ?? []).join('|');
@@ -82,7 +102,11 @@ export function renderBars(list: HTMLElement, bars: readonly Bar[], unit = '명'
   });
 }
 
-/** 화면 바꾸기: data-screen 이 name 인 것만 보이고, 그 화면의 제목으로 초점을 옮긴다 (화면 낭독기가 새 화면을 읽는다). */
+/**
+ * 화면 바꾸기: data-screen 이 name 인 것만 보이고, 그 화면의 제목으로 초점을 옮긴다 (화면 낭독기가 새 화면을 읽는다).
+ * 써넣는 칸이 있는 화면을 마우스로 쓰는 기기에서 열면 그 칸에 초점을 둔다: 열자마자 바로 칠 수 있다.
+ * 터치 기기에서는 하지 않는다 (글자판이 올라와 화면을 가린다). 물음이 있는 화면(의견 쓰기)에서도 하지 않는다: 물음부터 읽혀야 한다.
+ */
 export function showScreen(root: HTMLElement, name: string, focus = true): void {
   if (root.dataset.screen === name) return;
   root.dataset.screen = name;
@@ -95,7 +119,10 @@ export function showScreen(root: HTMLElement, name: string, focus = true): void 
   if (!shown) throw new Error(`화면에 data-screen-name="${name}" 이 없습니다`);
   if (!focus) return;
   const title = shown.querySelector<HTMLElement>('h1, h2');
-  if (title) {
+  const input = matchMedia('(pointer: fine)').matches && !shown.querySelector('.lv-question')
+    ? [...shown.querySelectorAll<HTMLElement>('.lv-input')].find((node) => node.getClientRects().length > 0) : undefined;
+  if (input) input.focus({ preventScroll: true });
+  else if (title) {
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
   }

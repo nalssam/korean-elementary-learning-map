@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { ROOT } from '#lib/content.ts';
 import { FIXTURES, buildSite, noChromium } from '../contract/helpers.ts';
-import { NO_SERVER, answerAll, crowd, el, lobbyCode, open, roomState, serverLook, shown, until } from './site.ts';
+import { NO_SERVER, answerAll, crowd, el, focused, lobbyCode, open, pollRoom, quizRoom, roomState, serverLook, shown, startButton as start, until } from './site.ts';
 import type { Site } from './site.ts';
 
 const skip = await noChromium();
@@ -30,27 +30,6 @@ async function onSite(run: (site: Site) => Promise<void>): Promise<void> {
     await site.close();
   }
 }
-
-/** 투표 방을 만들어 ② 대기 화면까지 간다 */
-async function pollRoom(site: Site, host: Page, options: readonly string[], question = '큰 돌을 옮길 때 가장 힘든 일은 무엇일까요?'): Promise<string> {
-  await host.goto(`${site.origin}/live/host/?mode=poll`);
-  await host.waitForSelector(shown('setup-poll'));
-  await el(host, 'poll-question').fill(question);
-  const inputs = el(host, 'poll-options').locator('input');
-  for (const [i, option] of options.entries()) await inputs.nth(i).fill(option);
-  await host.getByRole('button', { name: '방 만들기' }).click();
-  return lobbyCode(host);
-}
-
-/** 시험용 차시의 퀴즈로 방을 만들어 ② 대기 화면까지 간다 */
-async function quizRoom(site: Site, host: Page, set = '5-2/1/01'): Promise<string> {
-  await host.goto(`${site.origin}/live/host/?mode=quiz&set=${encodeURIComponent(set)}`);
-  await host.waitForSelector(shown('setup-quiz'));
-  await host.getByRole('button', { name: '방 만들기' }).click();
-  return lobbyCode(host);
-}
-
-const start = (host: Page) => host.getByRole('button', { name: '시작', exact: true });
 
 /** 교실 컴퓨터에서 두 번 누르는 버릇대로: 그 자리에서 gap ms 사이로 두 번 누른다 (단추가 바뀌어도 자리는 그대로다) */
 async function pressTwice(host: Page, name: string, gap: number): Promise<void> {
@@ -125,7 +104,7 @@ test('마감할지는 아무도 내지 않았을 때만 묻고, 마감한 투표
   await ask.waitFor();
   assert.match((await ask.textContent())!, /마감할까요\?[\s\S]*아직 아무도 내지 않았습니다/);
   // 엔터를 눌러도 마감되지 않게 '돌아가기'에 초점이 있다
-  assert.equal(await host.evaluate(() => document.activeElement?.textContent), '돌아가기');
+  assert.equal(await focused(host), '돌아가기');
   await ask.getByRole('button', { name: '돌아가기' }).click();
   assert.equal((await roomState(host, code))?.phase, 'live');
 
@@ -158,7 +137,7 @@ test('퀴즈의 마무리에는 다시 받기가 없다', { skip }, () => onSite
 test('연습 모드의 대기 화면: 휴대폰이 아직 들어올 수 없다고 크게 말하고, QR 은 띠로 덮고, 새 탭을 여는 단추를 둔다', { skip }, () => onSite(async (site) => {
   const host = await site.page();
   await pollRoom(site, host, ['돌 나르기', '땅 다지기']);
-  const say = host.getByText('지금은 연습 모드입니다. 학생 휴대폰은 아직 들어올 수 없습니다.', { exact: true });
+  const say = el(host, 'practice-how').getByText('지금은 연습 모드입니다. 학생 휴대폰은 아직 들어올 수 없습니다.', { exact: true });
   assert.equal(await say.isVisible(), true);
   const look = await say.evaluate((p) => ({ size: Number.parseFloat(getComputedStyle(p).fontSize), color: getComputedStyle(p).color }));
   assert.ok(look.size >= 24, `글씨가 ${look.size}px 입니다`);
