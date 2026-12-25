@@ -1,6 +1,7 @@
 // 교사 화면 <live-host> 의 스크립트 (src/pages/live/host.astro).
 // 하는 일: 통로를 열고, 준비한 물음으로 방을 만들고, 방의 자료(상태·사람·답·의견)를 들으며 지금 차례의 화면을 그린다.
 // 셈과 검사는 lib/live/ 의 순수한 함수가 한다. 여기에서는 화면에 옮기기만 한다.
+// 곁의 파일: host-guard.ts 잘못 누른 것 거르기 · host-fit.ts 긴 물음의 글씨 맞추기 · host-join.ts 참여 코드와 QR · host-people.ts 들어온 사람 · host-wall.ts 의견의 벽 · host-windows.ts 머리에서 여는 창
 //
 // 문제와 정답(RoomConfig)은 이 기기에만 둔다. 방을 연 뒤에 화면을 다시 열어도 이어 가도록 localStorage 에 적어 두고, 방을 닫을 때 지운다.
 // 학생이 쓴 글(별명, 의견)은 textContent 로만 넣는다.
@@ -9,21 +10,32 @@ import { boardCsv, csvName, pollCsv, quizCsv } from '#lib/live/csv.ts';
 import { LIMIT, MODE_LABEL, isFresh, isMode, lobbyState, openState, roundKey } from '#lib/live/model.ts';
 import type { Answer, Mode, Player, Post, QuizSet, RoomConfig, RoomState } from '#lib/live/model.ts';
 import { readQuizSets } from '#lib/live/sets.ts';
-import { accuracy, answeredCount, countChoices, displayNames, joinOrder, standings, wall, wordCounts } from '#lib/live/tally.ts';
+import { accuracy, answeredCount, countChoices, standings, wall } from '#lib/live/tally.ts';
+import { ConnectError } from '#lib/live/transport.ts';
 import type { Transport, Unsubscribe } from '#lib/live/transport.ts';
 import { POLL_PRESETS, checkPoll, checkPrompt, checkQuiz } from '#lib/live/validate.ts';
 import type { Checked, DraftQuestion } from '#lib/live/validate.ts';
+import { keepAwake } from '#src/lib/wake.ts';
 import { connect } from './connect.ts';
-import { closeDialog, download, h, keyed, openDialog, part, renderBars, showScreen } from './dom.ts';
+import { closeDialog, download, h, openDialog, part, renderBars, showScreen } from './dom.ts';
+import { fitScreen, unfitScreen } from './host-fit.ts';
 import { StepGuard } from './host-guard.ts';
-import { qrSvg } from './qr.ts';
+import { drawJoin } from './host-join.ts';
+import { countText, renderPeople } from './host-people.ts';
+import { Wall, sortCards } from './host-wall.ts';
+import { bindWindows, closeWindows } from './host-windows.ts';
 
 /** 열어 둔 방 (이 기기에만 적는다) */
 const SAVED_KEY = 'nalssam-live:host:v1';
 /** 쓰던 문제 (이 기기에만 적는다) */
 const DRAFT_KEY = 'nalssam-live:draft:v1';
 
-interface Saved { code: string; config: RoomConfig }
+interface Saved {
+  code: string;
+  config: RoomConfig;
+  /** 확인할 의견 가운데 교사가 벽에 올린 것의 id */
+  opened?: string[];
+}
 
 function readJson<T>(key: string): T | undefined {
   try {
@@ -61,20 +73,37 @@ class LiveHost extends HTMLElement {
   private players: Record<string, Player> = {};
   private answers: Record<string, Record<string, Answer>> = {};
   private posts: Record<string, Post> = {};
+  /** 방의 자료 가운데 한 번이라도 들은 것. 이어 열면 하나씩 따로 닿는다. */
+  private heard = new Set<'players' | 'posts'>();
   private stops: Unsubscribe[] = [];
   private busy = false;
   private closing = false;
   private everOnline = false;
-  private qrFor = '';
   private guard!: StepGuard;
+  private frame!: HTMLElement;
+  private wall!: Wall;
+  /** 확인할 의견 가운데 교사가 벽에 올린 것 */
+  private opened = new Set<string>();
+  /** '내보내기'가 나와 있는 사람 */
+  private who: string | undefined;
+  private awake: { stop(): void } | undefined;
+  /** 글씨를 맞추어 둔 물음과 창의 크기 */
+  private fitted = '';
 
   connectedCallback(): void {
     // 머리(참여 코드, 사람 수)의 단추는 이 요소의 바깥에 있다. 화면의 틀에서 함께 듣는다.
-    const frame = this.closest<HTMLElement>('.lv') ?? this;
+    const frame = this.frame = this.closest<HTMLElement>('.lv') ?? this;
     this.guard = new StepGuard(frame);
+    this.wall = new Wall(this, () => this.render());
+    bindWindows(frame);
     frame.addEventListener('click', (e) => void this.onClick(e));
     frame.addEventListener('input', (e) => this.onInput(e));
     frame.addEventListener('change', (e) => this.onInput(e));
+    // 화면을 가득 채우는 기능이 없는 기기(아이폰)에는 단추를 두지 않는다
+    const full = part(document, 'fullscreen');
+    full.hidden = !document.fullscreenEnabled;
+    addEventListener('resize', () => this.render());
+    document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? '전체 화면 끝내기' : '전체 화면'; });
     void this.start();
   }
 
@@ -83,7 +112,8 @@ class LiveHost extends HTMLElement {
   private async start(): Promise<void> {
     try {
       this.transport = await connect('host');
-    } catch {
+    } catch (error) {
+      if (error instanceof ConnectError) part(this, 'error-text').textContent = error.message;
       this.screen('error');
       return;
     }
@@ -101,6 +131,7 @@ class LiveHost extends HTMLElement {
       if (meta && meta.host === this.transport.uid && isFresh(meta.createdAt, Date.now())) {
         this.code = saved.code;
         this.config = saved.config;
+        this.opened = new Set(Array.isArray(saved.opened) ? saved.opened : []);
         part(this, 'resume-text').textContent = `${MODE_LABEL[saved.config.mode]} · 참여 코드 ${saved.code}`;
         this.screen('resume');
         return;
@@ -147,6 +178,11 @@ class LiveHost extends HTMLElement {
   private screen(name: string, focus = true): void {
     showScreen(this, name, focus);
     const step = STEP_OF[name];
+    this.frame.dataset.step = step ?? 'setup';
+    if (name !== 'quiz' && name !== 'poll') {
+      this.fitted = '';
+      unfitScreen(this.frame);
+    }
     for (const li of part(document, 'steps').querySelectorAll<HTMLElement>('[data-step]')) {
       if (li.dataset.step === step) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
@@ -165,17 +201,44 @@ class LiveHost extends HTMLElement {
 
   private async onClick(e: MouseEvent): Promise<void> {
     const target = (e.target as Element | null)?.closest<HTMLElement>('[data-act]');
-    if (!target || this.busy || !this.guard.accepts(target.dataset.act!, e)) return;
+    if (!target) return;
+    const act = target.dataset.act!;
+    if (!this.guard.accepts(act, e) || this.tap(act, target) || this.busy) return;
     this.busy = true;
     const trouble = part(document, 'trouble');
     // 연결이 끊긴 동안에는 쓰기가 끝나지 않고 기다린다. 그동안 단추가 모두 죽지 않게 4초 뒤에는 다음 누르기를 받는다.
-    const done = this.act(target.dataset.act!, target).then(() => { trouble.hidden = true; }, () => {
+    const done = this.act(act, target).then(() => { trouble.hidden = true; }, () => {
       // 쓰기가 막혔다 (방을 연 지 12시간이 지났거나, 이 기기가 방의 주인이 아니다)
       trouble.hidden = false;
       this.render();
     });
     await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 4000))]);
     this.busy = false;
+  }
+
+  /** 이 화면 안에서 끝나는 일. 방의 자료를 쓰지 않으므로 앞의 쓰기가 끝나기를 기다리지 않고 바로 한다. 여기에서 한 일이면 true. */
+  private tap(act: string, target: HTMLElement): boolean {
+    switch (act) {
+      case 'fullscreen':
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen().catch(() => undefined);
+        return true;
+      case 'who':
+        this.who = this.who === target.dataset.uid ? undefined : target.dataset.uid;
+        this.render();
+        return true;
+      case 'wall-more': this.wall.flush(); return true;
+      case 'post-open': this.wall.open(target.dataset.id!); return true;
+      case 'post-prev': this.wall.move(-1); return true;
+      case 'post-next': this.wall.move(1); return true;
+      case 'post-close': this.wall.close(); return true;
+      case 'post-allow':
+        this.opened.add(target.dataset.id!);
+        this.save();
+        this.render();
+        return true;
+      default: return false;
+    }
   }
 
   private async act(act: string, target: HTMLElement): Promise<void> {
@@ -250,7 +313,15 @@ class LiveHost extends HTMLElement {
 
       // ② 대기
       case 'start': await this.transport.writeState(this.code, openState(this.config!, 0)); break;
-      case 'kick': await this.transport.removePlayer(this.code, target.dataset.uid!); break;
+      case 'kick': {
+        // 초점은 다음 사람의 이름으로 옮긴다. 다음 사람의 '내보내기'에 두면 엔터를 한 번 더 누른 것이 그 사람까지 내보낸다.
+        const chip = target.closest('li')!;
+        const next = (chip.nextElementSibling ?? chip.previousElementSibling)?.querySelector<HTMLElement>('.lv-chip-name');
+        (next ?? chip.closest('ul')!.parentElement!.querySelector<HTMLElement>('h2'))?.focus();
+        this.who = undefined;
+        await this.transport.removePlayer(this.code, target.dataset.uid!);
+        break;
+      }
 
       // ③ 진행
       case 'quiz-next': await this.quizNext(); break;
@@ -267,7 +338,21 @@ class LiveHost extends HTMLElement {
         await this.finish();
         break;
       case 'cancel-finish': closeDialog(part<HTMLDialogElement>(this, 'finish-dialog')); break;
-      case 'hide': await this.transport.hidePost(this.code, target.dataset.id!, target.dataset.hidden !== 'true'); break;
+      case 'hide': await this.transport.hidePost(this.code, target.dataset.id!, true); break;
+      case 'unhide': {
+        // 다시 보이기로 한 글은 교사가 읽은 글이다. '확인할 의견'으로 돌아가지 않게 벽에 올린 것으로 적는다.
+        const id = target.dataset.id!;
+        this.opened.add(id);
+        this.save();
+        await this.transport.hidePost(this.code, id, false);
+        break;
+      }
+      case 'post-hide': {
+        const id = this.wall.takeBig();
+        if (id) await this.transport.hidePost(this.code, id, true);
+        break;
+      }
+      case 'post-remove': await this.transport.removePost(this.code, target.dataset.id!); break;
 
       // ④ 마무리
       case 'csv': this.downloadCsv(); break;
@@ -288,7 +373,7 @@ class LiveHost extends HTMLElement {
   private onInput(e: Event): void {
     const target = e.target as HTMLElement;
     if (target.matches('[data-el="show-names"]')) {
-      part(this, 'wall').dataset.names = String((target as HTMLInputElement).checked);
+      for (const name of ['wall', 'post-dialog']) part(this, name).dataset.names = String((target as HTMLInputElement).checked);
       return;
     }
     if (target.matches('input[name="set"]')) {
@@ -392,7 +477,8 @@ class LiveHost extends HTMLElement {
         this.code = code;
         this.config = config;
         this.state = undefined;
-        writeJson(SAVED_KEY, { code, config } satisfies Saved);
+        this.opened.clear();
+        this.save();
         this.listen();
         return;
       }
@@ -400,21 +486,32 @@ class LiveHost extends HTMLElement {
     this.alert((this.dataset.screen ?? '').replace('setup-', ''), '방을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }
 
+  /** 이어 갈 때 쓸 것을 이 기기에 적는다 */
+  private save(): void {
+    writeJson(SAVED_KEY, { code: this.code, config: this.config!, opened: [...this.opened] } satisfies Saved);
+  }
+
   /** 방의 자료를 듣기 시작한다. 들을 때마다 화면을 다시 그린다. */
   private listen(): void {
     const t = this.transport;
+    // 모둠 활동을 하는 동안 교사는 컴퓨터를 만지지 않는다. 그사이 화면 보호기가 참여 코드와 결과를 덮지 않게 한다.
+    this.awake = keepAwake();
+    this.heard.clear();
+    this.wall.reset();
+    drawJoin(this, this.code);
     const label = part(document, 'mode');
     label.textContent = MODE_LABEL[this.config!.mode];
     label.hidden = false;
     this.stops.push(
       t.watchState(this.code, (state) => { this.state = state; this.render(); }),
-      t.watchPlayers(this.code, (players) => { this.players = players; this.render(); }),
+      t.watchPlayers(this.code, (players) => { this.players = players; this.heard.add('players'); this.render(); }),
       t.watchAnswers(this.code, (answers) => { this.answers = answers; this.render(); }),
-      t.watchPosts(this.code, (posts) => { this.posts = posts; this.render(); }),
+      t.watchPosts(this.code, (posts) => { this.posts = posts; this.heard.add('posts'); this.render(); }),
     );
   }
 
   private stop(): void {
+    this.awake?.stop();
     for (const stop of this.stops.splice(0)) stop();
   }
 
@@ -434,20 +531,20 @@ class LiveHost extends HTMLElement {
     const count = Object.keys(this.players).length;
     part(document, 'room').hidden = false;
     part(document, 'room-code').textContent = this.code;
-    part(document, 'room-count').textContent = `${count}명`;
+    part(document, 'room-count').textContent = countText(this.players);
+    this.renderRoom(count);
 
     if (state.phase === 'lobby') {
-      this.renderLobby(count);
       this.screen('lobby');
     } else if (state.phase === 'ended') {
       this.renderEnd(config);
       this.screen('end');
     } else if (config.mode === 'quiz') {
-      this.renderQuiz(config, state, count);
       // 다음 문제로 넘어가면 같은 화면이어도 물음을 다시 읽게 초점을 옮긴다
       const moved = this.dataset.round !== state.round;
       this.dataset.round = state.round;
       this.screen('quiz');
+      this.renderQuiz(config, state, count);
       if (moved) {
         const title = part(this, 'quiz-text');
         title.tabIndex = -1;
@@ -459,42 +556,36 @@ class LiveHost extends HTMLElement {
       renderBars(part(this, 'poll-bars'), config.options.map((label, i) => ({ label, count: counts[i] })));
       part(this, 'poll-answered').textContent = `투표한 사람 ${counts.reduce((a, b) => a + b, 0)} / ${count}`;
       this.screen('poll');
+      this.fit(state.round);
     } else {
       part(this, 'board-text').textContent = config.prompt;
-      this.renderWall(part(this, 'board-live'));
+      this.drawWall('board-live');
       part(this, 'board-count').textContent = `의견 ${wall(this.posts, this.players).length}개`;
       this.screen('board');
     }
   }
 
-  private renderLobby(count: number): void {
-    if (this.qrFor !== this.code) {
-      this.qrFor = this.code;
-      part(this, 'code').replaceChildren(...[...this.code].map((ch) => h('span', {}, ch)));
-      part(this, 'code').setAttribute('aria-label', `참여 코드 ${[...this.code].join(' ')}`);
-      // 참여 주소는 지금 이 화면을 연 곳의 주소로 만든다 (미리 보기 배포에서도 그 배포로 들어온다)
-      const url = new URL(this.dataset.join!, location.href);
-      part(this, 'join-url').textContent = `${url.host}${url.pathname}`;
-      url.searchParams.set('code', this.code);
-      const box = part(this, 'qr');
-      void qrSvg(url.href, '학생 화면으로 들어가는 QR 코드').then((svg) => { if (this.qrFor === this.code) box.replaceChildren(svg); });
-      const practice = this.dataset.practice !== undefined;
-      part(this, 'join-how').hidden = practice;
-      part(this, 'practice-how').hidden = !practice;
-      part(this, 'qr-band').hidden = !practice;
-      part<HTMLAnchorElement>(this, 'practice-link').href = url.href;
-    }
-    part(this, 'lobby-count').textContent = `들어온 사람 ${count}명`;
+  private drawWall(box: string): void {
+    this.wall.render(part(this, box), this.posts, this.players, this.opened, this.heard.size === 2);
+  }
+
+  /** 들어온 사람: 대기 화면의 목록과, 머리에서 여는 창의 목록 */
+  private renderRoom(count: number): void {
+    const title = `들어온 사람 ${countText(this.players)}`;
+    part(this, 'lobby-count').textContent = title;
+    part(this, 'people-title').textContent = title;
     part(this, 'lobby-empty').hidden = count > 0;
-    const names = displayNames(this.players);
-    keyed(part(this, 'chips'), joinOrder(this.players), (uid) => uid, (uid) => h('li', { class: 'lv-chip' },
-      h('span', { class: 'lv-chip-name' }),
-      h('button', { type: 'button', class: 'lv-chip-out', 'data-act': 'kick', 'data-uid': uid }, '내보내기'),
-    ), (node, uid) => {
-      node.dataset.tone = String(joinOrder(this.players).indexOf(uid) % 6);
-      node.querySelector('.lv-chip-name')!.textContent = names[uid];
-      node.querySelector('button')!.setAttribute('aria-label', `${names[uid]} 내보내기`);
-    });
+    for (const name of ['lobby-how', 'people-how']) part(this, name).hidden = count === 0;
+    for (const name of ['chips', 'people']) renderPeople(part(this, name), this.players, this.who);
+  }
+
+  /** 물음이 바뀌었거나 창의 크기가 바뀌었을 때 글씨를 맞춘다. 화면이 보이고 있어야 잴 수 있다. full 은 가장 길어지는 모습을 그리는 함수다. */
+  private fit(round: string, full: () => void = () => {}): void {
+    const key = [this.config!.mode, round, innerWidth, innerHeight].join(' ');
+    if (this.fitted === key) return;
+    this.fitted = key;
+    full();
+    fitScreen(this.frame);
   }
 
   private renderQuiz(config: Extract<RoomConfig, { mode: 'quiz' }>, state: RoomState, count: number): void {
@@ -505,50 +596,23 @@ class LiveHost extends HTMLElement {
     part(this, 'quiz-progress').textContent = `문제 ${state.index + 1} / ${config.questions.length}`;
     part(this, 'quiz-text').textContent = q.text;
     const bars = part(this, 'quiz-bars');
-    bars.dataset.open = String(!state.revealed);
-    renderBars(bars, q.choices.map((label, i) => ({
-      label,
-      count: state.revealed ? counts[i] : 0,
-      tags: state.revealed && i === q.answer ? ['정답'] : [],
-      strong: state.revealed && i === q.answer,
-    })));
+    // 보기가 셋이면 두 칸짜리 표에 빈칸이 남는다. 셋까지는 한 줄에 하나씩, 넷부터 두 줄 두 칸이다.
+    bars.dataset.layout = q.choices.length <= 3 ? 'row' : 'grid';
+    bars.dataset.kind = 'quiz';
     const explain = part(this, 'quiz-explain');
     explain.textContent = q.explain ?? '';
-    explain.hidden = !state.revealed || !q.explain;
+    const draw = (open: boolean): void => {
+      bars.dataset.open = String(open);
+      renderBars(bars, q.choices.map((label, i) => ({ label, count: open ? 0 : counts[i], tags: !open && i === q.answer ? ['정답'] : [], strong: !open && i === q.answer })), q.kind);
+      explain.hidden = open || !q.explain;
+    };
+    // 글씨는 정답과 풀이까지 다 보이는 모습에 맞춘다. 그래야 정답을 공개할 때 물음의 크기가 바뀌지 않는다.
+    this.fit(state.round, () => draw(false));
+    draw(!state.revealed);
     part(this, 'quiz-answered').textContent = `답한 사람 ${answeredCount(round, q.choices.length, this.players)} / ${count}`;
     part(this, 'quiz-next').textContent = !state.revealed ? '정답 공개' : state.index + 1 < config.questions.length ? '다음 문제' : '결과 보기';
     // 공개한 뒤에 막 닿은 답이 있으면 학생 화면에 보낸 수를 맞춘다 (받기를 닫는 것과 답이 엇갈려 닿는 때)
     if (state.revealed && state.counts && state.counts.join() !== counts.join()) void this.transport.writeState(this.code, { ...state, counts }).catch(() => undefined);
-  }
-
-  /** 의견의 벽을 box 안에 놓고 그린다. 진행 화면과 마무리 화면이 같은 요소를 옮겨 가며 쓴다. */
-  private renderWall(box: HTMLElement): void {
-    const wallBox = part(this, 'wall-box');
-    if (wallBox.parentElement !== box) box.append(wallBox);
-    wallBox.hidden = false;
-    const cards = wall(this.posts, this.players);
-    part(this, 'wall-empty').hidden = cards.length > 0;
-    keyed(part(this, 'wall'), cards, (c) => c.id, (c) => h('li', { class: 'lv-card' },
-      h('p', { class: 'lv-card-text' }),
-      h('div', { class: 'lv-card-foot' },
-        h('span', { class: 'lv-card-name' }),
-        h('button', { type: 'button', class: 'lv-btn lv-btn-small', 'data-act': 'hide', 'data-id': c.id }),
-      ),
-    ), (node, c) => {
-      const hidden = c.post.hidden;
-      node.classList.toggle('is-hidden', hidden);
-      node.dataset.tone = String(cards.indexOf(c) % 6);
-      // 가린 의견은 TV 에 글을 보여 주지 않는다
-      node.querySelector('.lv-card-text')!.textContent = hidden ? '가린 의견입니다.' : c.post.text;
-      node.querySelector('.lv-card-name')!.textContent = c.name;
-      const button = node.querySelector('button')!;
-      button.textContent = hidden ? '다시 보이기' : '가리기';
-      button.dataset.hidden = String(hidden);
-      button.setAttribute('aria-label', `${c.name}의 의견 ${hidden ? '다시 보이기' : '가리기'}`);
-    });
-    const words = wordCounts(this.posts, this.players);
-    part(this, 'words').replaceChildren(...words.map((w) => h('li', {}, w.word, h('b', {}, `${w.count}`))));
-    part(this, 'words-box').hidden = words.length === 0;
   }
 
   private renderEnd(config: RoomConfig): void {
@@ -581,7 +645,7 @@ class LiveHost extends HTMLElement {
       renderBars(part(this, 'end-poll'), config.options.map((label, i) => ({ label, count: counts[i] })));
     } else {
       lead.textContent = `${config.prompt} · 의견 ${wall(this.posts, this.players).length}개`;
-      this.renderWall(part(this, 'end-board'));
+      this.drawWall('end-board');
     }
   }
 
@@ -631,7 +695,7 @@ class LiveHost extends HTMLElement {
     if (!config) return;
     const text = config.mode === 'quiz' ? quizCsv(config.questions, this.players, this.answers, config.scored)
       : config.mode === 'poll' ? pollCsv(config.question, config.options, this.players, this.answers)
-      : boardCsv(config.prompt, this.players, this.posts);
+      : boardCsv(config.prompt, this.players, this.posts, new Set(sortCards(this.posts, this.players, this.opened).held.map((c) => c.id)));
     download(csvName(config.mode, this.code, new Date()), text);
   }
 
@@ -655,6 +719,7 @@ class LiveHost extends HTMLElement {
     this.stop();
     writeJson(SAVED_KEY, undefined);
     for (const dialog of this.querySelectorAll('dialog')) closeDialog(dialog);
+    closeWindows(this);
     part(document, 'room').hidden = true;
     this.screen('closed');
   }

@@ -174,7 +174,8 @@ test('실시간 퀴즈 한 판: 교사 화면 하나와 학생 화면 둘 (연�
     assert.equal(((await el(host, 'code').textContent()) ?? '').replace(/\s/g, ''), code);
     const joinUrl = `${site.origin}/live/join/?code=${code}`;
     assert.equal(await el(host, 'practice-link').getAttribute('href'), joinUrl);
-    assert.equal((await el(host, 'join-url').textContent())?.trim(), `${new URL(site.origin).host}/live/join/`);
+    // 손으로 치는 주소는 짧은 것이다. 배포한 사이트가 /j 를 학생 화면으로 넘겨 준다 (vercel.json).
+    assert.equal((await el(host, 'join-url').textContent())?.trim(), `${new URL(site.origin).host}/j`);
     // QR 코드가 그 온전한 주소를 담았는지: 같은 주소로 다시 그려 칸마다 견준다
     await el(host, 'qr').locator('svg[role="img"]').waitFor();
     assert.equal(await el(host, 'qr').locator('svg').getAttribute('aria-label'), '학생 화면으로 들어가는 QR 코드');
@@ -189,7 +190,7 @@ test('실시간 퀴즈 한 판: 교사 화면 하나와 학생 화면 둘 (연�
     await enter(site, b, code, '해모둠', true);
     await until(host, 'lobby-count', '2명');
     assert.equal((await el(host, 'lobby-count').textContent())?.trim(), '들어온 사람 2명');
-    assert.deepEqual(await host.locator('.lv-chip-name').allTextContents(), ['3번', '해모둠']);
+    assert.deepEqual(await el(host, 'chips').locator('.lv-chip-name').allTextContents(), ['3번', '해모둠']);
     assert.equal(await noSideScroll(a), true, '기다리는 화면이 360px 에서 옆으로 넘칩니다');
 
     // ③ 진행: 첫 문제 (맞다/아니다)
@@ -369,28 +370,33 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
     await until(host, 'board-count', '3개');
     assert.equal((await el(host, 'board-count').textContent())?.trim(), '의견 3개');
     assert.equal(await host.locator('.lv-card').count(), 3);
-    assert.deepEqual(await host.locator('.lv-card-name').allTextContents(), ['3번', '3번', '해모둠']);
+    // 새 의견이 맨 위에 붙는다. 별명은 켜기 전에는 TV 에 보이지 않는다.
+    assert.deepEqual(await host.locator('.lv-card-name').allTextContents(), ['해모둠', '3번', '3번']);
+    assert.equal(await host.locator('.lv-card-name').first().isVisible(), false);
     // 둘 이상의 의견에 나온 낱말
-    assert.deepEqual((await el(host, 'words').locator('li').allTextContents()).map((t) => t.replace(/\s+/g, '')), ['밧줄3', '통나무를2']);
+    assert.deepEqual((await el(host, 'words').locator('li').allTextContents()).map((t) => t.replace(/\s+/g, '')), ['밧줄,3번', '통나무를,2번']);
 
-    // 교사가 의견 하나를 가린다: 벽에서 글이 사라지고 낱말 세기에서도 빠진다 (의견의 수는 그대로다)
-    await host.getByRole('button', { name: '해모둠의 의견 가리기' }).click();
-    await host.waitForSelector('.lv-card.is-hidden');
-    assert.equal(await host.locator('.lv-card.is-hidden').count(), 1);
-    assert.equal((await host.locator('.lv-card.is-hidden .lv-card-text').textContent())?.trim(), '가린 의견입니다.');
+    // 교사가 의견 하나를 가린다: 벽에서 빠져 맨 아래에 별명 없이 접히고, 낱말 세기에서도 빠진다 (의견의 수는 그대로다)
+    const hide = () => host.getByRole('button', { name: '가리기: 밧줄 과 통나무를' }).click();
+    await hide();
+    await until(host, 'hidden-count', '가린 의견 1개');
+    assert.equal(await host.locator('.lv-card').count(), 2);
     assert.ok(!(await el(host, 'wall').textContent())?.includes('밧줄 과 통나무를'));
-    assert.deepEqual((await el(host, 'words').locator('li').allTextContents()).map((t) => t.replace(/\s+/g, '')), ['밧줄로2']);
+    assert.ok(!(await el(host, 'hidden-fold').textContent())?.includes('해모둠'), '가린 의견에 별명을 적지 않는다');
+    assert.deepEqual((await el(host, 'words').locator('li').allTextContents()).map((t) => t.replace(/\s+/g, '')), ['밧줄로,2번']);
     assert.equal((await el(host, 'board-count').textContent())?.trim(), '의견 3개');
-    // 다시 누르면 도로 보인다
-    await host.getByRole('button', { name: '해모둠의 의견 다시 보이기' }).click();
-    await host.waitForFunction(() => document.querySelectorAll('.lv-card.is-hidden').length === 0);
-    await host.getByRole('button', { name: '해모둠의 의견 가리기' }).click();
-    await host.waitForSelector('.lv-card.is-hidden');
+    // 접어 둔 곳을 펴서 다시 보인다
+    await el(host, 'hidden-count').click();
+    await host.getByRole('button', { name: '다시 보이기: 1번째 가린 의견' }).click();
+    await host.waitForFunction(() => document.querySelectorAll('.lv-card').length === 3);
+    await hide();
+    await until(host, 'hidden-count', '가린 의견 1개');
 
-    // 앞의 의견이 지워지면 그 칸이 빈다. 화면을 다시 연 학생이 거기에 다시 낸다 (낸 편수를 칸으로 쓰면 이미 쓴 칸이라 막힌다).
-    await b.evaluate((prefix) => {
-      for (const k of Object.keys(localStorage)) if (k.startsWith(prefix) && k.includes(':post:') && localStorage.getItem(k)!.includes('통나무를 깔고')) localStorage.removeItem(k);
-    }, LOCAL_PREFIX);
+    // 가린 의견을 아주 지우면 그 칸이 빈다. 화면을 다시 연 학생이 거기에 다시 낸다 (낸 편수를 칸으로 쓰면 이미 쓴 칸이라 막힌다).
+    await host.getByRole('button', { name: '가리기: 통나무를 깔고 여럿이' }).click();
+    await until(host, 'hidden-count', '가린 의견 2개');
+    await el(host, 'hidden-count').click();
+    await host.getByRole('button', { name: '지우기: 1번째 가린 의견' }).click();
     await until(host, 'board-count', '2개');
     await a.reload();
     await a.waitForSelector(shown('board'));
@@ -399,13 +405,14 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
 
     await host.getByRole('button', { name: '마감' }).click();
     await host.waitForSelector(shown('end'));
-    await a.waitForFunction(() => document.querySelector<HTMLElement>('[data-el="post-closed"]')?.hidden === false);
+    await until(a, 'post-closed', '선생님이 의견 받기를 마쳤습니다.');
     assert.equal(await el(a, 'post-form').isVisible(), false, '마감 뒤에는 의견을 낼 수 없다');
     const [boardFile] = await Promise.all([host.waitForEvent('download'), host.getByRole('button', { name: '결과 내려받기 (CSV)' }).click()]);
     await boardFile.saveAs(path.join(OUT, 'board.csv'));
     const boardCsv = fs.readFileSync(path.join(OUT, 'board.csv'), 'utf8');
     assert.ok(boardCsv.includes('3번,통나무를 깔고 여럿이 밧줄로 끌었을 것 같아요,'), boardCsv);
-    assert.ok(/해모둠,밧줄 과 통나무를 썼을 것 같습니다,가림/.test(boardCsv), boardCsv);
+    // 가린 의견의 글은 결과 파일에 옮기지 않는다. 가렸다는 것만 남긴다.
+    assert.ok(boardCsv.includes('해모둠,,가림') && !boardCsv.includes('밧줄 과 통나무를'), boardCsv);
     await closeRoom(host);
     assert.deepEqual(await roomKeys(host), []);
 
@@ -547,8 +554,10 @@ test('들어갈 수 없는 때: 없는 코드, 받을 수 없는 별명, 내보�
     await a.waitForSelector(shown('wait'));
     await until(host, 'lobby-count', '1명');
 
-    // 교사가 내보내면 학생은 별명 화면으로 돌아가고, 교사 화면의 수가 준다
-    await host.getByRole('button', { name: '내보내기' }).click();
+    // 교사가 내보내면 학생은 별명 화면으로 돌아가고, 교사 화면의 수가 준다. '내보내기'는 이름을 눌러야 나온다.
+    assert.equal(await host.getByRole('button', { name: '내보내기' }).count(), 0);
+    await el(host, 'chips').getByRole('button', { name: '3번' }).click();
+    await host.getByRole('button', { name: '3번 내보내기' }).click();
     await until(host, 'lobby-count', '0명');
     await a.waitForSelector(shown('name'));
     assert.equal(await el(a, 'alert-name').isVisible(), true);

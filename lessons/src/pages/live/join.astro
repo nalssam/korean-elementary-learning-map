@@ -1,11 +1,17 @@
 ---
 // 함께하기의 학생 화면 (/live/join/?code=…). 휴대폰이나 태블릿에서 엄지 하나로 쓴다. 검색에 내놓지 않는다 (kind="live").
-// 차례: 참여 코드 → 별명 → 기다리기 → 큰 단추로 답하기 → 정답 공개 뒤 맞았는지 보기.
+// 차례: 참여 코드 → 별명 → 기다리기 → 큰 단추로 답하기 → 정답 공개 뒤 맞았는지 보기 → 끝나면 제가 맞힌 수와 다시 읽어 볼 문제.
 // 로그인이 없다. 받는 것은 별명 하나뿐이고, 실제 이름을 쓰지 말라고 알려 준다. 다른 학생의 별명·답·의견은 이 화면에 오지 않는다.
 // 화면의 글은 여기에 적어 두고, 스크립트(join.ts)는 보일 화면을 고르고 물음과 보기를 채운다.
-import { CODE_LENGTH } from '#lib/live/code.ts';
+// role="status" 인 줄은 비어 있어도 처음부터 문서에 둔다. 나중에 끼워 넣으면 화면 낭독기가 첫 글을 읽지 않는다.
+import { CODE_FIELD_LENGTH, CODE_LENGTH } from '#lib/live/code.ts';
 import { LIMIT, LIVE_COPY } from '#lib/live/model.ts';
 import LiveShell from '#src/components/live/LiveShell.astro';
+import '#src/components/live/join.css';
+import { href } from '#src/lib/url.ts';
+
+// 개인정보 안내 페이지가 있는 사이트에서만 그리로 가는 링크를 건다 (없는 주소로 보내지 않는다)
+const PRIVACY = Object.keys(import.meta.glob('../privacy.astro')).length > 0;
 ---
 <LiveShell title="함께하기 학생 화면" description="선생님이 보여 준 참여 코드로 들어가는 학생 화면입니다. 로그인 없이 별명만 정합니다." role="join">
   <p slot="top" class="lv-me" data-el="me" hidden></p>
@@ -14,13 +20,14 @@ import LiveShell from '#src/components/live/LiveShell.astro';
     <section data-screen-name="loading">
       <h1 class="lv-title">준비하고 있습니다</h1>
       <p class="lv-lead">잠깐이면 됩니다.</p>
+      <p class="lv-status" data-el="wait-loading" role="status"></p>
     </section>
 
     <section data-screen-name="code" hidden>
       <form class="lv-stack" data-form="code" novalidate>
         <h1 class="lv-title">참여 코드를 넣어 봅시다</h1>
-        <label class="lv-field"><span class="lv-label">선생님 화면에 보이는 {CODE_LENGTH}글자</span>
-          <input class="lv-input lv-input-code" data-el="code-input" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength={CODE_LENGTH + 2} />
+        <label class="lv-field"><span class="lv-label">선생님 화면에 보이는 영어 글자와 숫자 {CODE_LENGTH}개</span>
+          <input class="lv-input lv-input-code" data-el="code-input" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength={CODE_FIELD_LENGTH} />
         </label>
         <p class="lv-alert" data-el="alert-code" role="alert" hidden></p>
         <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">들어가기</button></div>
@@ -31,11 +38,15 @@ import LiveShell from '#src/components/live/LiveShell.astro';
       <form class="lv-stack" data-form="name" novalidate>
         <h1 class="lv-title">별명을 정해 봅시다</h1>
         <p class="lv-lead">{LIVE_COPY.noName}</p>
-        <label class="lv-field"><span class="lv-label">별명 <small>({LIMIT.nickname}자까지. 예: 3번, 해모둠)</small></span>
+        <label class="lv-field"><span class="lv-label">별명 <small>({LIMIT.nickname}자까지. 예: 3번, 해모둠 2번)</small></span>
           <input class="lv-input" data-el="name-input" name="nickname" type="text" autocomplete="off" maxlength={LIMIT.nickname} />
         </label>
         <p class="lv-alert" data-el="alert-name" role="alert" hidden></p>
-        <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">들어가기</button></div>
+        <div>
+          <p class="lv-status" data-el="wait-name" role="status"></p>
+          <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">들어가기</button></div>
+        </div>
+        {PRIVACY && <p class="lv-note"><a class="lv-more" href={href('/privacy/')}>별명과 답을 언제 지우는지 보기</a></p>}
       </form>
     </section>
 
@@ -49,12 +60,17 @@ import LiveShell from '#src/components/live/LiveShell.astro';
       </div>
     </section>
 
+    {/* 알림과 '보내는 중…'은 보기 위에 둔다. 보기 아래에 두면 보기가 여섯인 투표에서 화면 밖에 놓인다.
+        빈 줄은 틈을 만들지 않게 물음과 한 묶음에 둔다 (칸 사이의 틈은 빈 칸에도 생긴다). */}
     <section data-screen-name="ask" hidden>
       <div class="lv-stack">
         <p class="lv-progress" data-el="ask-progress"></p>
-        <h1 class="lv-question" data-el="ask-text"></h1>
-        <ol class="lv-answers" data-el="answers"></ol>
+        <div>
+          <h1 class="lv-question" data-el="ask-text"></h1>
+          <p class="lv-status" data-el="wait-ask" role="status"></p>
+        </div>
         <p class="lv-alert" data-el="alert-ask" role="alert" hidden></p>
+        <ol class="lv-answers" data-el="answers"></ol>
       </div>
     </section>
 
@@ -68,11 +84,13 @@ import LiveShell from '#src/components/live/LiveShell.astro';
       </div>
     </section>
 
+    {/* 그림은 확인 퀴즈의 체크·느낌표와 같다 (src/components/play/QuizPage.astro). ○ 와 × 는 '맞다·아니다' 문제의 정답이라 여기에 쓰지 않는다. */}
     <section data-screen-name="result" hidden>
       <div class="lv-stack">
         <p class="lv-progress" data-el="result-progress"></p>
         <div class="lv-verdict" data-el="verdict">
-          <p class="lv-verdict-mark" data-el="verdict-mark" aria-hidden="true"></p>
+          <svg class="lv-verdict-mark" data-mark="right" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5 10.5 15.5 16.5 9" /></svg>
+          <svg class="lv-verdict-mark" data-mark="wrong" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 16.5v.5" /></svg>
           <h1 class="lv-verdict-text" data-el="verdict-text"></h1>
           <p class="lv-verdict-sub" data-el="verdict-mine"></p>
           <p class="lv-verdict-sub" data-el="verdict-answer"></p>
@@ -86,21 +104,31 @@ import LiveShell from '#src/components/live/LiveShell.astro';
         <h1 class="lv-question" data-el="tally-text"></h1>
         <ol class="lv-bars" data-el="tally-bars"></ol>
         <p class="lv-note" data-el="tally-total"></p>
+        <p class="lv-note">선생님이 다음 물음을 열면 이 화면이 바뀝니다. 그대로 둡시다.</p>
       </div>
     </section>
 
+    {/* 의견을 낸 일, 다 낸 일, 받기를 마친 일을 모두 단추 바로 위의 한 줄(post-closed)이 알린다. 그래서 그 줄은 칸과 단추를 감춘 뒤에도 남는다. */}
     <section data-screen-name="board" hidden>
       <div class="lv-stack">
         <h1 class="lv-question" data-el="board-text"></h1>
-        <form class="lv-stack" data-form="post" data-el="post-form" novalidate>
-          <label class="lv-field"><span class="lv-label">내 의견 <small>({LIMIT.post}자까지)</small></span>
-            <textarea class="lv-input" data-el="post-input" name="text" rows="3" maxlength={LIMIT.post}></textarea>
-          </label>
-          <p class="lv-counter" data-el="post-counter" aria-hidden="true">0 / {LIMIT.post}</p>
-          <p class="lv-alert" data-el="alert-post" role="alert" hidden></p>
-          <div class="lv-actions"><button type="submit" class="lv-btn lv-btn-primary">의견 내기</button></div>
+        <form class="lv-stack" data-form="post" novalidate>
+          <div class="lv-stack" data-el="post-form">
+            <label class="lv-field"><span class="lv-label">내 의견 <small>({LIMIT.post}자까지)</small></span>
+              <textarea class="lv-input" data-el="post-input" name="text" rows="3" maxlength={LIMIT.post}></textarea>
+            </label>
+            <p class="lv-counter" data-el="post-counter" aria-hidden="true">0 / {LIMIT.post}</p>
+            <p class="lv-alert" data-el="alert-post" role="alert" hidden></p>
+          </div>
+          <div>
+            <p class="lv-status" data-el="post-closed" role="status" tabindex="-1"></p>
+            <div class="lv-actions" data-el="post-send"><button type="submit" class="lv-btn lv-btn-primary">의견 내기</button></div>
+          </div>
         </form>
-        <p class="lv-banner" data-el="post-closed" hidden></p>
+        <div class="lv-left" data-el="post-left" hidden>
+          <h2 class="lv-result-title">내지 못한 글</h2>
+          <p class="lv-left-text" data-el="post-left-text"></p>
+        </div>
         <h2 class="lv-result-title" data-el="mine-title" hidden></h2>
         <ul class="lv-mine" data-el="mine"></ul>
       </div>
@@ -109,9 +137,12 @@ import LiveShell from '#src/components/live/LiveShell.astro';
     <section data-screen-name="end" hidden>
       <div class="lv-stack">
         <div class="lv-verdict" data-verdict="wait">
-          <h1 class="lv-verdict-text">끝났습니다</h1>
-          <p class="lv-verdict-sub">함께해 줘서 고맙습니다. 이 화면은 닫아도 됩니다.</p>
+          <h1 class="lv-verdict-text" data-el="end-title">끝났습니다</h1>
+          <p class="lv-verdict-sub">선생님이 다음 물음을 열면 이 화면이 바뀝니다. 그대로 둡시다.</p>
         </div>
+        <h2 class="lv-result-title" data-el="review-title" hidden>다시 읽어 볼 문제</h2>
+        <ol class="lv-review" data-el="review" hidden></ol>
+        <p class="lv-note" data-el="review-none" hidden>아직 맞힌 문제가 없습니다. 위의 정답을 다시 읽어 봅시다.</p>
       </div>
     </section>
 
@@ -126,7 +157,8 @@ import LiveShell from '#src/components/live/LiveShell.astro';
     <section data-screen-name="error" hidden>
       <div class="lv-stack">
         <h1 class="lv-title">이어지지 않았습니다</h1>
-        <p class="lv-lead">인터넷 연결을 확인하고 다시 해 봅시다. 계속 안 되면 선생님께 알려 주세요.</p>
+        <p class="lv-lead" data-el="error-text">인터넷 연결을 확인하고 다시 해 봅시다.</p>
+        <p class="lv-note">계속 안 되면 선생님께 알려 주세요.</p>
         <div class="lv-actions"><button type="button" class="lv-btn lv-btn-primary" data-act="retry">다시 해 보기</button></div>
       </div>
     </section>

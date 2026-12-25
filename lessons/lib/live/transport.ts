@@ -98,6 +98,14 @@ export class ConnectError extends Error {
   }
 }
 
+/** 정한 시간(ms) 안에 끝나지 않으면 그 까닭으로 던진다 */
+export function within<T>(work: Promise<T>, wait: number, reason: ConnectReason): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ConnectError(reason)), wait);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 /** 실시간 서버의 설정 다섯 값 */
 export interface FirebaseConfig {
   apiKey: string;

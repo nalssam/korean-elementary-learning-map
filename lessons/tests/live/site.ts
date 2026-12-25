@@ -10,6 +10,7 @@ import path from 'node:path';
 import type { BrowserContext, Page } from 'playwright';
 import { CODE_ALPHABET } from '#lib/live/code.ts';
 import { LOCAL_PREFIX } from '#lib/live/local.ts';
+import type { Question } from '#lib/live/model.ts';
 import { FIREBASE_ENV } from '#lib/live/transport.ts';
 
 /** 시험을 돌리는 컴퓨터에 서버 설정이 있어도 연습 모드로 빌드되도록 다섯 값을 비워서 넘긴다 (실제 서버에 닿으면 안 된다) */
@@ -104,6 +105,46 @@ export async function lobbyCode(host: Page): Promise<string> {
   return code;
 }
 
+// ───────── 교사 화면에서 방 만들기: ② 대기 화면까지 가서 참여 코드를 돌려준다 ─────────
+
+export async function pollRoom(site: Site, host: Page, options: readonly string[], question = '큰 돌을 옮길 때 가장 힘든 일은 무엇일까요?'): Promise<string> {
+  await host.goto(`${site.origin}/live/host/?mode=poll`);
+  await host.waitForSelector(shown('setup-poll'));
+  await el(host, 'poll-question').fill(question);
+  const inputs = el(host, 'poll-options').locator('input');
+  for (const [i, option] of options.entries()) await inputs.nth(i).fill(option);
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  return lobbyCode(host);
+}
+
+export async function boardRoom(site: Site, host: Page, prompt = '우리 마을에 고인돌이 있다면 무엇을 해 보고 싶나요?'): Promise<string> {
+  await host.goto(`${site.origin}/live/host/?mode=board`);
+  await host.waitForSelector(shown('setup-board'));
+  await el(host, 'board-prompt').fill(prompt);
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  return lobbyCode(host);
+}
+
+/** 시험용 차시의 퀴즈로 */
+export async function quizRoom(site: Site, host: Page, set = '5-2/1/01'): Promise<string> {
+  await host.goto(`${site.origin}/live/host/?mode=quiz&set=${encodeURIComponent(set)}`);
+  await host.waitForSelector(shown('setup-quiz'));
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  return lobbyCode(host);
+}
+
+/** 이 물음들로 (긴 물음, 풀이가 있는 물음처럼 시험용 차시에 없는 것) */
+export async function ownQuizRoom(site: Site, host: Page, questions: readonly Question[]): Promise<string> {
+  const id = '5-2/1/99';
+  await site.context.route((url) => url.origin === site.origin && url.pathname === '/live/sets.json', (route) => route.fulfill({
+    json: [{ id, title: '시험에 쓰는 물음', course: '시험', scored: true, draft: false, skipped: 0, questions }],
+  }));
+  return quizRoom(site, host, id);
+}
+
+/** 준비를 마치고 '시작'을 누른다 */
+export const startButton = (host: Page) => host.getByRole('button', { name: '시작', exact: true });
+
 export async function closeRoom(host: Page): Promise<void> {
   await host.getByRole('button', { name: '방 닫기' }).click();
   await host.locator('dialog').getByRole('button', { name: '방 닫기' }).click();
@@ -112,6 +153,18 @@ export async function closeRoom(host: Page): Promise<void> {
 
 /** 이 브라우저에 남은 방의 자료 */
 export const roomKeys = (page: Page) => page.evaluate((prefix) => Object.keys(localStorage).filter((k) => k.startsWith(prefix)), LOCAL_PREFIX);
+/** 고른 요소(보이는 것 가운데 마지막)의 자리와, 화면 아래에 붙은 단추 줄의 윗선. 아래가 그 선보다 위이면 다 보이는 것이다. */
+export const places = (page: Page, ...selectors: string[]) => page.evaluate((list) => {
+  const seen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((node) => node.getClientRects().length > 0).at(-1);
+  const bar = seen('.lv-actions');
+  const at = (node: HTMLElement | undefined) => { const r = node?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, width: r.width, height: r.height, size: Number.parseFloat(getComputedStyle(node!).fontSize) } : undefined; };
+  return { bar: bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().top : window.innerHeight, at: list.map((selector) => at(seen(selector))) };
+}, selectors);
+/** 지금 초점이 있는 것: 이름이 있으면 aria-label, 없으면 글. 초점이 없으면 'BODY' */
+export const focused = (page: Page) => page.evaluate(() => {
+  const at = document.activeElement;
+  return !at || at === document.body ? 'BODY' : (at.getAttribute('aria-label') ?? at.textContent ?? '').replace(/\s+/g, ' ').trim();
+});
 export const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 export const until = (page: Page, name: string, includes: string) =>
   page.waitForFunction(([n, s]) => document.querySelector(`[data-el="${n}"]`)?.textContent?.includes(s), [name, includes] as const);

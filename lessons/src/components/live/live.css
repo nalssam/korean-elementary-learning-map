@@ -1,5 +1,5 @@
-/* 함께하기(실시간 퀴즈·바로 투표·의견 모으기)의 모양. 교사 화면, 학생 화면, 첫 화면(/live/)이 함께 싣는다.
-   교사 화면은 교실 TV 에 띄우고 학생 화면은 휴대폰에서 엄지 하나로 누른다. 그래서 글씨와 단추가 크고, 화면마다 다음에 누를 단추가 하나다.
+/* 함께하기(실시간 퀴즈·바로 투표·의견 모으기)의 모양. 교사 화면, 학생 화면, 첫 화면(/live/)이 함께 싣는다. 교사 화면에만 쓰는 것은 host.css 에 있다.
+   학생 화면은 휴대폰에서 엄지 하나로 누르고 교사 화면은 교실 TV 에 띄운다. 그래서 글씨와 단추가 크고, 화면마다 다음에 누를 단추가 하나다.
    색·글자·간격은 tokens.css 의 변수만 쓴다. 큰 상자는 색 상자(--box-*) 바탕에 남색 글씨, 으뜸 단추는 남색 바탕에 흰 글씨다. 그림자는 없다.
    뜻은 색으로만 가르지 않는다: 보기에는 번호를, 정답에는 '정답'이라는 글을, 맞고 틀림에는 기호와 글을 함께 둔다.
    class 는 모두 lv- 로 시작한다 (사이트 화면의 class 와 섞이지 않게). */
@@ -17,8 +17,6 @@
 
 /* ───────── 틀 ───────── */
 .lv { display: block; max-width: var(--content); margin-inline: auto; padding: var(--s4) var(--s4) 0; }
-/* 교실 TV: 본문을 더 넓게 쓴다 */
-.lv[data-role='host'] { max-width: calc(var(--content) * 1.3); }
 .lv[data-role='join'] { max-width: calc(var(--content) * 0.5); }
 .lv p, .lv li { text-wrap: pretty; }
 .lv button, .lv a { -webkit-tap-highlight-color: transparent; }
@@ -26,18 +24,8 @@ body[data-kind='live'] .site-notice { margin-top: var(--s7); }
 
 .lv-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); min-height: var(--tap); margin-bottom: var(--s4); }
 .lv-brand { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--fs-lg); font-weight: var(--fw-heading); color: var(--navy); text-decoration: none; }
-.lv-brand:hover { text-decoration: underline; }
-.lv-mode { margin: 0; padding: var(--s1) var(--s4); border-radius: var(--radius-pill); background: var(--teal-soft); font-size: var(--fs-md); font-weight: 700; }
-.lv-room { display: flex; align-items: baseline; gap: var(--s3); margin: 0 0 0 auto; font-size: var(--fs-lg); font-weight: 700; }
-.lv-room-code { font-size: var(--fs-xl); font-weight: var(--fw-heading); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+a.lv-brand:hover { text-decoration: underline; }
 .lv-me { margin: 0 0 0 auto; padding: var(--s1) var(--s4); border: 2px solid var(--navy); border-radius: var(--radius-pill); background: var(--card); font-size: var(--fs-md); font-weight: 700; }
-
-/* 차례: ① 준비 ② 대기 ③ 진행 ④ 마무리. 지금 자리는 남색으로 채우고 aria-current 로도 알린다. */
-.lv-steps { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 700; }
-.lv-steps li { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4) var(--s1) var(--s1); border: 2px solid var(--line); border-radius: var(--radius-pill); background: var(--card); color: var(--gray); }
-.lv-steps b { display: grid; place-items: center; inline-size: 1.75em; block-size: 1.75em; border-radius: 50%; background: var(--paper); color: var(--navy); font-variant-numeric: tabular-nums; }
-.lv-steps li[aria-current='step'] { border-color: var(--navy); background: var(--navy); color: var(--card); }
-.lv-steps li[aria-current='step'] b { background: var(--card); }
 
 /* 알림 띠: 연습 모드, 연결 끊김 */
 .lv-banner { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s4); padding: var(--s3) var(--s5); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); font-size: var(--fs-md); font-weight: 700; }
@@ -51,6 +39,7 @@ body[data-kind='live'] .site-notice { margin-top: var(--s7); }
 .lv-lead { margin: 0 0 var(--s5); font-size: var(--fs-lg); line-height: 1.5; }
 .lv-note { margin: 0; font-size: var(--fs-md); color: var(--gray); }
 .lv-note a { color: var(--navy); font-weight: 700; }
+.lv-result-title { margin: 0 0 var(--s3); font-size: var(--fs-xl); font-weight: var(--fw-heading); }
 .lv-count { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; }
 .lv-alert { margin: 0; padding: var(--s3) var(--s5); border: 3px solid var(--coral); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-md); font-weight: 700; }
 .lv-alert::before { content: '확인: '; color: var(--coral); }
@@ -61,14 +50,12 @@ body[data-kind='live'] .site-notice { margin-top: var(--s7); }
 .lv-btn:hover { background: var(--paper); }
 .lv-btn-primary { background: var(--navy); color: var(--card); }
 .lv-btn-primary:hover { border-color: var(--teal); background: var(--teal); }
-.lv-btn-small { min-height: var(--tap); padding: var(--s1) var(--s4); border-width: 2px; border-radius: var(--radius-sm); font-size: var(--fs-sm); }
 /* 단계가 막 바뀌어 잠깐 누르기를 받지 않는 단추(data-wait)는 회색으로 바꾸지 않는다 */
 .lv-btn[disabled], .lv-btn[aria-disabled='true']:not([data-wait]) { border-color: var(--line); background: var(--paper); color: var(--gray); cursor: default; }
-/* 화면마다 맨 아래의 단추 줄. 으뜸 단추가 하나이고 가장 크다. 긴 목록 아래에서도 보이도록 화면 아래에 붙는다. */
-.lv-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s6); padding: var(--s4) 0; border-top: 2px solid var(--line); background: var(--bg); }
+/* 화면마다 맨 아래의 단추 줄. 으뜸 단추가 하나이고 가장 크다. */
+.lv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
 .lv-actions .lv-btn-primary { min-width: min(100%, 14em); font-size: var(--fs-xl); min-height: calc(var(--btn) * 1.25); }
 .lv-actions .lv-alert { flex-basis: 100%; }
-.lv[data-role='join'] .lv-actions { position: static; border-top: 0; padding: 0; }
 .lv[data-role='join'] .lv-actions .lv-btn { width: 100%; }
 
 /* ───────── 써넣는 칸 ───────── */
@@ -79,14 +66,6 @@ body[data-kind='live'] .site-notice { margin-top: var(--s7); }
 textarea.lv-input { resize: vertical; line-height: 1.4; }
 .lv-input::placeholder { color: var(--gray); font-weight: 400; }
 .lv-input-code { max-width: 9em; font-size: var(--fs-2xl); font-weight: var(--fw-heading); letter-spacing: 0.12em; text-align: center; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-.lv-fieldset { margin: 0 0 var(--s5); padding: 0; border: 0; min-width: 0; }
-.lv-fieldset > legend { margin-bottom: var(--s2); padding: 0; }
-.lv-radios { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.lv-presets { margin: 0 0 var(--s4); }
-.lv-radio { display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s2) var(--s5) var(--s2) var(--s4); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
-.lv-radio:has(:checked) { border-color: var(--navy); border-width: 3px; }
-.lv-radio input, .lv-choice input[type='radio'] { inline-size: 1.5em; block-size: 1.5em; margin: 0; accent-color: var(--navy); }
-
 /* ───────── 큰 색 상자 ───────── */
 .lv-boxes { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; }
 @media (min-width: 900px) { .lv-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -116,59 +95,7 @@ textarea.lv-input { resize: vertical; line-height: 1.4; }
 .lv-how li::before { content: counter(how); display: grid; place-items: center; inline-size: 1.75em; block-size: 1.75em; border-radius: 50%; background: var(--navy); color: var(--card); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; }
 .lv-how strong { display: block; font-weight: var(--fw-heading); }
 
-/* ───────── 준비: 문제 묶음 고르기, 문제 쓰기 ───────── */
-.lv-sets { display: grid; gap: var(--s3); margin: 0 0 var(--s5); padding: 0; list-style: none; }
-@media (min-width: 900px) { .lv-sets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.lv-set { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s4); align-items: center; height: 100%; padding: var(--s4) var(--s5); border: 3px solid var(--line); border-radius: var(--radius); background: var(--card); cursor: pointer; }
-.lv-set:has(:checked) { border-color: var(--navy); background: var(--box-yellow); }
-.lv-set input { grid-row: span 2; inline-size: 1.75em; block-size: 1.75em; margin: 0; accent-color: var(--navy); }
-.lv-set-title { font-size: var(--fs-lg); font-weight: var(--fw-heading); line-height: 1.3; }
-.lv-set-sub { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; font-size: var(--fs-md); }
-.lv-drafts { display: grid; gap: var(--s4); margin: 0 0 var(--s4); padding: 0; list-style: none; }
-.lv-draft { padding: var(--s5); border: 3px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.lv-draft-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
-.lv-draft-no { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heading); }
-.lv-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); align-items: center; margin-bottom: var(--s2); }
-.lv-options { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; counter-reset: opt; }
-@media (min-width: 900px) { .lv-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.lv-options li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); align-items: center; counter-increment: opt; }
-.lv-options li::before { content: counter(opt); display: grid; place-items: center; inline-size: 1.75em; block-size: 1.75em; border-radius: 50%; background: var(--navy); color: var(--card); font-weight: var(--fw-heading); }
-
-/* ───────── 대기: 참여 코드와 QR ───────── */
-/* 위에는 참여 코드와 QR, 아래에는 들어온 사람. 교실 TV 한 화면에 코드·QR·시작 단추가 함께 보인다. */
-.lv-lobby { display: grid; gap: var(--s4); }
-.lv-join { display: grid; gap: var(--s5); justify-items: center; align-items: center; padding: var(--s5); border-radius: var(--radius); background: var(--box-yellow); text-align: center; }
-@media (min-width: 900px) {
-  .lv-join { grid-template-columns: minmax(0, 1fr) auto; padding: var(--s5) var(--s6); }
-  .lv-join .lv-qr { inline-size: calc(var(--btn) * 5); }
-}
-/* 코드 글자의 크기는 이 칸의 너비를 따른다 (여섯 칸이 늘 한 줄에 들어간다) */
-.lv-join-main { display: grid; gap: var(--s4); justify-items: center; inline-size: 100%; container-type: inline-size; }
-.lv-join-label { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heading); }
-/* 참여 코드: 이 화면에서 가장 큰 것. 교실 뒤에서도 읽힌다. 글자마다 한 칸, 세 글자씩 띄운다. */
-.lv-code { display: flex; justify-content: center; gap: var(--s2); margin: 0; font-size: min(11cqi, calc(var(--fs-3xl) * 2.2)); font-weight: var(--fw-heading); line-height: 1; font-variant-numeric: tabular-nums; }
-.lv-code span { display: grid; place-items: center; inline-size: 1.2em; block-size: 1.45em; border: 4px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); }
-.lv-code span:nth-child(3) { margin-inline-end: 0.2em; }
-.lv-join-how { margin: 0; font-size: var(--fs-lg); line-height: 1.5; }
-.lv-join-url { font-weight: var(--fw-heading); overflow-wrap: anywhere; }
-.lv-qr { display: grid; place-items: center; inline-size: min(100%, calc(var(--btn) * 5)); aspect-ratio: 1; padding: var(--s2); border: 4px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); }
-.lv-qr .qr { display: block; inline-size: 100%; block-size: 100%; }
-/* Qr.astro 와 같은 색: 바탕은 늘 밝게, 칸은 늘 짙게 */
-.lv-qr .qr-ground { fill: var(--card); }
-.lv-qr .qr-ink { fill: var(--navy); }
-/* 연습 모드: QR 은 남기되 가운데를 띠로 덮어, 찍으면 들어올 수 있는 것처럼 보이지 않게 한다 (덮으면 읽히지도 않는다) */
-.lv-qr-box { position: relative; }
-.lv-qr-band { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: var(--s4) var(--s3); background: var(--navy); color: var(--card); font-size: var(--fs-lg); font-weight: var(--fw-heading); line-height: 1.35; text-align: center; }
-.lv-practice p { margin: 0; }
-.lv-practice-text { font-size: var(--fs-lg); font-weight: var(--fw-heading); line-height: 1.45; }
-.lv-practice p + p { margin-top: var(--s4); }
-.lv-people { display: grid; gap: var(--s4); align-content: start; padding: var(--s5); border: 3px solid var(--navy); border-radius: var(--radius); background: var(--card); }
-.lv-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.lv-chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: var(--s1) var(--s1) var(--s1) var(--s4); border-radius: var(--radius-pill); background: var(--tone, var(--paper)); font-size: var(--fs-md); font-weight: 700; }
-.lv-chip-out { min-height: calc(var(--tap) - var(--s2)); padding: 0 var(--s3); border: 2px solid var(--navy); border-radius: var(--radius-pill); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
-.lv-chip-out:hover { background: var(--navy); color: var(--card); }
-
-/* ───────── 진행: 물음, 보기, 막대 ───────── */
+/* ───────── 물음, 보기, 막대 ───────── */
 .lv-progress { margin: 0 0 var(--s2); font-size: var(--fs-lg); font-weight: var(--fw-heading); color: var(--teal); font-variant-numeric: tabular-nums; }
 .lv-question { margin: 0 0 var(--s5); font-size: clamp(var(--fs-xl), 4.2vw, calc(var(--fs-3xl) * 1.15)); font-weight: var(--fw-heading); line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
 .lv-question:focus { outline: none; }
@@ -176,63 +103,19 @@ textarea.lv-input { resize: vertical; line-height: 1.4; }
 .lv-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'no label tags' 'track track count'; gap: var(--s2) var(--s4); align-items: center; padding: var(--s4) var(--s5); border: 4px solid transparent; border-radius: var(--radius); background: var(--tone); }
 .lv-bar-no { grid-area: no; display: grid; place-items: center; inline-size: 1.6em; block-size: 1.6em; border-radius: 50%; background: var(--navy); color: var(--card); font-size: var(--fs-xl); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; }
 .lv-bar-label { grid-area: label; font-size: var(--fs-xl); font-weight: var(--fw-heading); line-height: 1.3; }
+/* 글꼴의 ×는 ○의 3분의 2 크기다. 두 기호를 같은 크기로 보이게 한다: 한쪽이 작으면 멀리서 작은 답처럼 보인다. */
+.lv-ox[data-ox='no'] { display: inline-block; font-size: 1.5em; line-height: 0; vertical-align: -0.08em; margin-inline: -0.06em; }
 .lv-bar-tags { grid-area: tags; display: flex; gap: var(--s2); }
 .lv-bar-tags .lv-tag { font-size: var(--fs-md); padding: var(--s1) var(--s4); background: var(--navy); color: var(--card); }
 .lv-bar-track { grid-area: track; block-size: var(--s5); border: 2px solid var(--navy); border-radius: var(--radius-pill); background: var(--card); overflow: hidden; }
 .lv-bar-fill { display: block; block-size: 100%; inline-size: 0; background: var(--navy); transition: inline-size 0.3s ease; }
+/* 고대비(강제 색) 모드는 바탕색을 지운다. 막대가 사라지지 않게 그 모드의 글자색으로 채운다. */
+@media (forced-colors: active) { .lv-bar-fill { forced-color-adjust: none; background: CanvasText; } }
 .lv-bar-count { grid-area: count; font-size: var(--fs-lg); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lv-bar.is-strong { border-color: var(--navy); }
 /* 정답을 공개하기 전: 보기만 보이고 막대와 수는 감춘다 (다른 사람의 답을 따라 고르지 않게) */
 .lv-bars[data-open='true'] .lv-bar { grid-template-areas: 'no label tags'; }
 .lv-bars[data-open='true'] .lv-bar-track, .lv-bars[data-open='true'] .lv-bar-count { display: none; }
-@media (min-width: 900px) { .lv-bars[data-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 바로 투표: 넓은 화면에서는 보기 하나가 한 줄이다 (여섯 보기가 TV 한 화면에 들어간다) */
-@media (min-width: 900px) {
-  .lv-bars[data-layout='row'] .lv-bar { grid-template-columns: auto minmax(6em, 2fr) minmax(0, 3fr) minmax(7em, auto); grid-template-areas: 'no label track count'; }
-  .lv-bars[data-layout='row'] .lv-bar-tags { display: none; }
-  .lv-bars[data-layout='row'] .lv-bar-count { text-align: end; }
-}
-.lv-explain { margin: 0 0 var(--s5); padding: var(--s4) var(--s5); border-radius: var(--radius-sm); background: var(--paper); font-size: var(--fs-lg); line-height: 1.5; }
-
-/* ───────── 의견 모으기 ───────── */
-.lv-wall-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin: 0 0 var(--s4); }
-.lv-words-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-.lv-words-label { font-size: var(--fs-md); font-weight: 700; color: var(--gray); }
-.lv-words { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); }
-.lv-words li { padding: var(--s1) var(--s4); border-radius: var(--radius-pill); background: var(--teal-soft); font-weight: 700; }
-.lv-words b { margin-inline-start: var(--s2); font-variant-numeric: tabular-nums; }
-.lv-wall { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
-@media (min-width: 700px) { .lv-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .lv-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.lv-card { display: grid; gap: var(--s3); align-content: space-between; padding: var(--s5); border-radius: var(--radius); background: var(--tone, var(--paper)); }
-.lv-card-text { margin: 0; font-size: var(--fs-xl); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.lv-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
-.lv-card-name { font-size: var(--fs-md); font-weight: 700; }
-.lv-card.is-hidden { border: 3px dashed var(--gray); background: var(--card); }
-.lv-card.is-hidden .lv-card-text { font-size: var(--fs-md); font-weight: 400; color: var(--gray); }
-.lv-wall[data-names='false'] .lv-card-name { visibility: hidden; }
-
-/* ───────── 마무리: 순위와 정답률 ───────── */
-.lv-results { display: grid; gap: var(--s5); }
-@media (min-width: 900px) { .lv-results[data-columns='2'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
-.lv-result-title { margin: 0 0 var(--s3); font-size: var(--fs-xl); font-weight: var(--fw-heading); }
-.lv-rank { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.lv-rank li { display: grid; grid-template-columns: 4em minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: var(--s3) var(--s5); border-radius: var(--radius-sm); background: var(--paper); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.lv-rank li[data-rank='1'] { background: var(--box-yellow); font-size: var(--fs-xl); }
-.lv-rank-no { font-weight: var(--fw-heading); }
-.lv-acc { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
-.lv-acc li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s4); align-items: baseline; padding: var(--s3) var(--s5); border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-md); }
-.lv-acc-q { font-weight: 700; }
-.lv-acc-rate { font-size: var(--fs-lg); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lv-acc-answer { grid-column: 1 / -1; color: var(--gray); }
-
-/* 방 닫기를 묻는 창 */
-.lv-dialog { max-width: min(calc(100% - var(--s6)), 34rem); padding: var(--s6); border: 4px solid var(--navy); border-radius: var(--radius); background: var(--card); color: var(--navy); }
-.lv-dialog::backdrop { background: var(--navy); opacity: 0.6; }
-.lv-dialog h2 { margin: 0 0 var(--s3); font-size: var(--fs-xl); font-weight: var(--fw-heading); }
-.lv-dialog p { margin: 0 0 var(--s5); font-size: var(--fs-lg); line-height: 1.5; }
-.lv-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
-
 /* ───────── 학생 화면 ───────── */
 .lv-stack { display: grid; gap: var(--s4); }
 .lv-stack .lv-field, .lv-stack .lv-title, .lv-stack .lv-lead, .lv-stack .lv-question, .lv-stack .lv-progress, .lv-stack .lv-bars { margin: 0; }
@@ -265,13 +148,11 @@ textarea.lv-input { resize: vertical; line-height: 1.4; }
 @media (max-width: 760px) {
   .lv { padding-top: var(--s3); }
   .lv-top { gap: var(--s2) var(--s3); }
-  .lv-room { margin-left: 0; }
   .lv-actions .lv-btn { flex: 1 1 100%; }
   .lv-bar { grid-template-areas: 'no label' 'tags tags' 'track track' 'count count'; grid-template-columns: auto minmax(0, 1fr); }
   .lv-bars[data-open='true'] .lv-bar { grid-template-areas: 'no label'; }
   .lv-bar-tags:empty { display: none; }
-  .lv-rank li { grid-template-columns: 3em minmax(0, 1fr) auto; padding-inline: var(--s3); }
 }
 @media print {
-  .lv-actions, .lv-banner, .lv-steps { display: none; }
+  .lv-actions, .lv-banner { display: none; }
 }
