@@ -10,7 +10,7 @@ import type { Answer, Player, Post, Question, RoomConfig } from '#lib/live/model
 import { readAnswers, readMap, readMeta, readPlayer, readPost, readState } from '#lib/live/read.ts';
 import { readQuizSets, toQuestions, toQuizSet } from '#lib/live/sets.ts';
 import type { SourceItem } from '#lib/live/sets.ts';
-import { accuracy, answeredCount, countChoices, displayNames, joinOrder, percent, standings, wall, wordCounts } from '#lib/live/tally.ts';
+import { accuracy, answeredCount, countChoices, displayNames, joinOrder, percent, ranks, roundTally, standings, wall, wordCounts } from '#lib/live/tally.ts';
 import { OX_CHOICES, POLL_PRESETS, checkNickname, checkPoll, checkPost, checkPrompt, checkQuestion, checkQuiz, cleanText, flagText, textLength } from '#lib/live/validate.ts';
 
 // ───────────────────────── 참여 코드 ─────────────────────────
@@ -228,6 +228,41 @@ test('순위: 맞힌 수로만 가린다. 같으면 같은 순위이고 다음 �
     { answered: 2, correct: 2, rate: 100 },
   ]);
   assert.deepEqual(accuracy(QUIZ.slice(0, 1), PLAYERS, {}), [{ answered: 0, correct: 0, rate: 0 }]);
+});
+
+test('이어서 낸 퀴즈: 시작 회차를 주면 그 회차부터의 답만 센다', () => {
+  // r0·r1 은 앞에서 한 투표와 퀴즈의 답이다
+  const answers = { r0: { u1: pick(0), u2: pick(0) }, r1: { u2: pick(0) }, r2: { u1: pick(1), u2: pick(0) }, r3: { u1: pick(0) } };
+  const two = QUIZ.slice(0, 2);
+  const players = { u1: PLAYERS.u1, u2: PLAYERS.u2 };
+  assert.deepEqual(standings(two, players, answers, 2).map((s) => [s.name, s.correct, s.answered, s.rank]), [['3번', 1, 2, 1], ['해모둠', 1, 1, 1]]);
+  assert.deepEqual(accuracy(two, players, answers, 2), [{ answered: 2, correct: 1, rate: 50 }, { answered: 1, correct: 1, rate: 100 }]);
+});
+
+test('손든 수: 화면으로 낸 답에 더해 막대와 정답률이 된다. 순위에는 넣지 않는다', () => {
+  const answers = { r4: { u1: pick(0), u2: pick(1), gone: pick(1) } };
+  const hands = { r4: [3, 0, 5], r5: [1, 2] };
+  assert.deepEqual(roundTally('r4', 3, PLAYERS, answers, hands), { counts: [4, 1, 5], total: 10, answered: 2, raised: 8 });
+  assert.deepEqual(roundTally('r5', 2, PLAYERS, answers, hands), { counts: [1, 2], total: 3, answered: 0, raised: 3 }, '손만 든 회차');
+  assert.deepEqual(roundTally('r4', 3, PLAYERS, answers), { counts: [1, 1, 0], total: 2, answered: 2, raised: 0 }, '손든 수가 없을 때');
+  assert.deepEqual(countChoices(answers.r4, 3, PLAYERS, [3, 0, 5]), [4, 1, 5]);
+  // 빈칸(NaN), 음수, 소수, 보기보다 많은 칸은 세지 않는다
+  assert.deepEqual(countChoices(undefined, 2, PLAYERS, [NaN, -1, 9]), [0, 0]);
+  assert.deepEqual(countChoices(undefined, 2, PLAYERS, [1.5, 2]), [0, 2]);
+
+  // QUIZ[1] 의 정답은 0번 보기다
+  assert.deepEqual(accuracy([QUIZ[1]], PLAYERS, answers, 4, hands), [{ answered: 10, correct: 4, rate: 40 }]);
+  assert.deepEqual(standings([QUIZ[1]], PLAYERS, answers, 4).map((s) => s.correct), [1, 0, 0, 0]);
+});
+
+test('같은 점수 묶기: 같은 순위는 한 줄에 두고, 3위까지만 추린다', () => {
+  const row = (uid: string, correct: number, rank: number) => ({ uid, name: uid, correct, answered: 3, rank });
+  const rows = [row('a', 3, 1), row('b', 2, 2), row('c', 2, 2), row('d', 1, 4), row('e', 0, 5)];
+  assert.deepEqual(ranks(rows).map((g) => [g.rank, g.correct, g.people.map((p) => p.name)]), [[1, 3, ['a']], [2, 2, ['b', 'c']], [4, 1, ['d']], [5, 0, ['e']]]);
+  assert.deepEqual(ranks(rows, 3).map((g) => g.rank), [1, 2], '4위는 빠진다 (2위가 둘이라 3위는 없다)');
+  // 한꺼번에 묶인 사람은 자르지 않는다
+  assert.deepEqual(ranks([row('a', 1, 1), row('b', 1, 1), row('c', 1, 1), row('d', 1, 1)], 3).map((g) => g.people.length), [4]);
+  assert.deepEqual(ranks([]), []);
 });
 
 const post = (uid: string, text: string, at: number, hidden = false): Post => ({ uid, text, at, hidden });
