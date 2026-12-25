@@ -34,6 +34,8 @@ export interface LocalOptions {
   signal: Signal;
   /** 이 탭의 익명 id */
   uid: string;
+  /** 이 탭이 떠나거나(false) 다시 보일(true) 때 알려 주는 것. 브라우저에서는 pagehide 와 pageshow 다. */
+  presence?: (cb: (here: boolean) => void) => Unsubscribe;
   /** 지금 시각 (ms). 시험에서 시간을 옮겨 본다. */
   now?: () => number;
 }
@@ -49,6 +51,7 @@ export class LocalTransport implements Transport {
   readonly uid: string;
   private store: KeyStore;
   private signal: Signal;
+  private presence: NonNullable<LocalOptions['presence']>;
   private now: () => number;
   private listeners = new Set<Listener>();
 
@@ -56,6 +59,7 @@ export class LocalTransport implements Transport {
     this.store = options.store;
     this.signal = options.signal;
     this.uid = options.uid;
+    this.presence = options.presence ?? (() => () => {});
     this.now = options.now ?? Date.now;
     // 다른 탭이 무엇을 바꿨다고 알리면 그 방을 듣는 것들을 다시 읽는다
     this.signal.onmessage = (event) => {
@@ -168,6 +172,9 @@ export class LocalTransport implements Transport {
     queueMicrotask(() => { if (on) cb(true); });
     return () => { on = false; };
   }
+  release(): void {
+    // 놓을 연결이 없다
+  }
 
   // ───── 교사 ─────
 
@@ -223,8 +230,8 @@ export class LocalTransport implements Transport {
     this.changed(code);
   }
   async closeRoom(code: string): Promise<void> {
-    // 닫기는 12시간이 지난 방에도 된다 (지우는 일이다)
-    const m = this.meta(code);
+    // 닫기는 12시간이 지난 방에도 된다 (지우는 일이다). 그때는 방을 연 화면이 아니어도 된다.
+    const m = this.open(code);
     if (m && m.host !== this.uid) throw new Error('이 방을 연 화면에서만 할 수 있습니다.');
     this.removeRoom(code);
     this.changed(code);
@@ -253,12 +260,23 @@ export class LocalTransport implements Transport {
     if (!this.open(code) || !name.ok) return false;
     const key = this.key(code, 'p', this.uid);
     // 다시 들어오면 별명만 바꾸고 들어온 시각은 그대로 둔다 (이름 목록의 차례가 흔들리지 않게)
-    this.write(key, { nickname: name.value, joinedAt: this.read<Player>(key)?.joinedAt ?? this.now() } satisfies Player);
+    this.write(key, { ...(this.read<Player>(key) ?? { joinedAt: this.now() }), nickname: name.value } satisfies Player);
     this.changed(code);
     return true;
   }
   watchMe(code: string, cb: (me: Player | null) => void): Unsubscribe {
     return this.watch(code, () => (this.meta(code) ? this.read<Player>(this.key(code, 'p', this.uid)) : null), cb);
+  }
+  stayOnline(code: string): Unsubscribe {
+    const key = this.key(code, 'p', this.uid);
+    const write = (here: boolean) => {
+      const me = this.open(code) && this.read<Player>(key);
+      if (!me || (me.online !== false) === here) return;
+      this.write(key, { nickname: me.nickname, joinedAt: me.joinedAt, ...(here ? {} : { online: false }) } satisfies Player);
+      this.changed(code);
+    };
+    write(true);
+    return this.presence(write);
   }
   async answer(code: string, round: string, choice: number): Promise<boolean> {
     const state = this.state(code);
@@ -286,12 +304,10 @@ export class LocalTransport implements Transport {
     this.changed(code);
     return true;
   }
-  async readMyPosts(code: string): Promise<MyPost[]> {
-    const out: MyPost[] = [];
-    for (let slot = 0; slot < LIMIT.postsEach; slot++) {
+  watchMyPosts(code: string, cb: (posts: MyPost[]) => void): Unsubscribe {
+    return this.watch(code, () => Array.from({ length: LIMIT.postsEach }, (_, slot): MyPost | null => {
       const post = this.read<Post>(this.key(code, 'post', postKey(this.uid, slot)));
-      if (post) out.push({ ...post, slot });
-    }
-    return out;
+      return post && { ...post, slot };
+    }).filter((p) => p !== null), cb);
   }
 }

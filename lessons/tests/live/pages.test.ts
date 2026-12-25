@@ -130,7 +130,7 @@ test('화면 밖으로 나가는 주소가 없다. 이름·번호를 묻는 칸�
   const names = [...html(PREVIEW, '/live/join/').matchAll(/<(?:input|textarea)[^>]*\bname="([^"]*)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(names, ['code', 'nickname', 'text'], '학생 화면이 받는 것은 코드, 별명, 의견뿐이다');
   const join = text(html(PREVIEW, '/live/join/'));
-  assert.equal(LIVE_COPY.noName, '실제 이름 전체를 쓰지 않습니다. 번호나 모둠 이름을 써 봅시다.');
+  assert.equal(LIVE_COPY.noName, '실제 이름 전체를 쓰지 않습니다. 3번, 해모둠 2번처럼 써 봅시다.');
   assert.ok(join.includes(LIVE_COPY.noName), '별명 칸에 실명을 쓰지 말라는 안내가 없습니다');
 });
 

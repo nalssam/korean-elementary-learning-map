@@ -8,10 +8,27 @@
 // 그 id 는 이 브라우저에 남아서 화면을 다시 열어도 같은 사람으로 이어진다.
 import { deleteApp, initializeApp } from 'firebase/app';
 import { browserLocalPersistence, indexedDBLocalPersistence, inMemoryPersistence, initializeAuth, signInAnonymously } from 'firebase/auth';
-import { get, getDatabase, onValue, ref, remove, serverTimestamp, set } from 'firebase/database';
+import { endAt, get, getDatabase, goOffline, limitToFirst, onDisconnect, onValue, orderByValue, query, ref, remove, serverTimestamp, set, update } from 'firebase/database';
+import type { Database } from 'firebase/database';
 import { openTransport } from './firebase.ts';
 import type { Db, FirebaseTransport } from './firebase.ts';
 import type { FirebaseConfig } from './transport.ts';
+
+/** SDK 의 읽기·쓰기를 firebase.ts 의 Db 꼴에 잇는다 */
+export function bind(database: Database): Db {
+  const at = (path: string) => ref(database, path);
+  return {
+    get: async (path) => (await get(at(path))).val() as unknown,
+    set: (path, value) => set(at(path), value),
+    remove: (path) => remove(at(path)),
+    update: (values) => update(ref(database), values),
+    upTo: async (path, end, limit) => (await get(query(at(path), orderByValue(), endAt(end), limitToFirst(limit)))).val() as unknown,
+    onDisconnect: (path, value) => onDisconnect(at(path)).set(value),
+    watch: (path, cb, onDenied) => onValue(at(path), (snapshot) => cb(snapshot.val() as unknown), () => onDenied()),
+    serverTime: () => serverTimestamp(),
+    release: () => goOffline(database),
+  };
+}
 
 /** 실시간 서버에 잇는다. 이어지지 못하면 까닭을 담은 ConnectError 를 던진다. wait 는 기다리는 시간(ms)이고 시험에서만 준다. */
 export async function connectFirebase(config: FirebaseConfig, wait?: number): Promise<FirebaseTransport> {
@@ -23,17 +40,7 @@ export async function connectFirebase(config: FirebaseConfig, wait?: number): Pr
       await auth.authStateReady();
       return (auth.currentUser ?? (await signInAnonymously(auth)).user).uid;
     },
-    open(): Db {
-      const database = getDatabase(app);
-      const at = (path: string) => ref(database, path);
-      return {
-        get: async (path) => (await get(at(path))).val() as unknown,
-        set: (path, value) => set(at(path), value),
-        remove: (path) => remove(at(path)),
-        watch: (path, cb, onDenied) => onValue(at(path), (snapshot) => cb(snapshot.val() as unknown), () => onDenied()),
-        serverTime: () => serverTimestamp(),
-      };
-    },
+    open: () => bind(getDatabase(app)),
     close: () => deleteApp(app),
   }, wait);
 }
