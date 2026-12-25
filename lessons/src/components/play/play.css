@@ -142,19 +142,22 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 /* ───────── 웹 활동 ───────── */
 .board { display: block; }
 .board-how { margin: 0 0 var(--s4); font-size: var(--fs-md); }
+/* 하는 방법은 두 가지를 찍어 두고, 손가락으로 쓰는 기기인지에 따라 하나만 보인다 (PlayPage.astro 의 WORDS) */
+.how-touch { display: none; }
+@media (pointer: coarse) { .how-touch { display: inline; } .how-mouse { display: none; } }
 .board-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
 .board-actions .btn { flex: 1 1 160px; }
 @media (min-width: 600px) { .board-actions .btn { flex: 0 0 auto; min-width: 160px; } }
 .board-status { min-height: 1.6em; margin: var(--s4) 0 0; font-size: var(--fs-md); font-weight: 600; }
 .board-status:empty { margin: 0; }
-/* 고르는 동안에는 같은 안내가 아래 안내 줄에 보이므로 결과 줄은 눈에서만 숨긴다 (화면 읽기는 그대로 읽는다) */
-.is-picking .board-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 같은 말이 다른 곳에 보이는 동안(고르는 동안의 안내 칸, 확인한 뒤의 제목 자리와 끝 상자) 결과 줄은 눈에서만 숨긴다 (화면 읽기는 그대로 읽는다) */
+.is-picking .board-status, .is-told .board-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* 카드
    한 장은 [글 칸 | 그림 칸] 이다. 글 칸에는 이름(누르는 단추)과 그 아래 '상태 줄'(맞음·다시 표와 까닭)이 있다.
    표는 그림이 있든 없든 늘 같은 자리(이름 바로 아래, 글 칸의 왼쪽 끝)에 같은 너비로 붙는다. 이름 옆에 두면 좁은 카드에서 이름이 갈린다.
    이름은 낱말 가운데에서 줄을 바꾸지 않는다 (keep-all). */
-.drop { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.drop { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .chip { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .chip-body { min-width: 0; padding: 0 var(--s4); }
 .chip-btn { display: block; width: 100%; min-width: 0; min-height: var(--tap); padding: var(--s2) 0; border: 0; border-radius: 6px; background: none; color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 800; line-height: 1.35; text-align: left; word-break: keep-all; overflow-wrap: normal; cursor: inherit; }
@@ -203,11 +206,31 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .tray { padding: var(--s4); border: 1px dashed var(--gray); border-radius: var(--radius); background: var(--paper); }
 .tray-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); min-height: 32px; margin-bottom: var(--s3); }
 .tray-title { margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.4; }
+/* 확인한 결과는 제목 자리에 크게 적는다 */
+.tray-title.is-result, .board-result { font-size: var(--fs-lg); line-height: 1.35; }
+.board-result { margin: 0 0 var(--s4); font-weight: 800; }
+.board-result:empty { display: none; }
 .tray-back { min-height: var(--tap); padding: 0 var(--s4); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
-.tray-empty { display: none; margin: 0; font-size: var(--fs-md); }
-.tray-done .tray-empty { display: block; }
+/* 카드를 모두 놓으면 카드가 있던 자리에 '확인하기'가 나온다 */
+.tray-empty { display: none; gap: var(--s3); font-size: var(--fs-md); }
+.tray-empty p { margin: 0; }
+.tray-done .tray-empty { display: grid; }
+@media (min-width: 600px) { .tray-empty .btn { justify-self: start; min-width: 240px; } }
 .tray-done .tray-drop { display: none; }
 .is-picking .tray.is-over, .tray.is-over { border-color: var(--teal); }
+
+/* 다 맞힌 뒤의 상자 (BoardEnd.astro). 놓을 카드의 칸 자리에 나온다. 점수를 보여 주지 않는 차시에서는 흰 카드다. */
+.is-complete .tray, .is-complete [data-check] { display: none; }
+.board-end { display: grid; gap: var(--s4); margin-bottom: var(--s4); padding: var(--s5) var(--s4); border-radius: var(--radius); background: var(--box-green); }
+.board-end.is-plain { border: 1px solid var(--line); background: var(--card); }
+.board-end-text { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.is-plain .board-end-text { font-size: var(--fs-lg); }
+.board-end-icon { flex: none; width: 1.6em; height: 1.6em; fill: var(--navy); stroke: none; }
+.board-end-icon path { fill: none; stroke: var(--card); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* 색 상자 위의 큰 단추는 남색이다 (R60) */
+.board-end:not(.is-plain) .btn-primary { background: var(--navy); }
+.board-end-actions { display: flex; flex-direction: column; gap: var(--s3); }
+@media (min-width: 600px) { .board-end { padding: var(--s5); } .board-end-actions { flex-direction: row; flex-wrap: wrap; } .board-end-actions .btn { min-width: 240px; } }
 
 /* 분류하기의 상자 */
 .bins { display: grid; gap: var(--s3); margin-top: var(--s4); }
@@ -256,7 +279,7 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .pick-slot { min-width: 0; list-style: none; }
 .pickbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s1) 0 var(--s2); padding: var(--s3); border: 2px solid var(--teal); border-radius: var(--radius-sm); background: var(--card); }
 /* 위의 고른 카드를 가리키는 작은 꼭지 */
-.pickbar::before { content: ''; position: absolute; top: -8px; left: var(--notch, var(--s5)); width: 12px; height: 12px; border-top: 2px solid var(--teal); border-left: 2px solid var(--teal); background: var(--card); transform: rotate(45deg); }
+.pickbar::before { content: ''; position: absolute; top: -8px; left: min(var(--notch, var(--s5)), calc(100% - 32px)); width: 12px; height: 12px; border-top: 2px solid var(--teal); border-left: 2px solid var(--teal); background: var(--card); transform: rotate(45deg); }
 .pickbar[hidden] { display: none; }
 .pickbar-text { flex: 1 1 0; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.45; }
 .pickbar-targets { display: flex; flex-wrap: wrap; gap: var(--s2); flex: 1 0 100%; }
@@ -300,5 +323,8 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .row-mark:empty { display: none; }
 .row-mark { flex: none; padding: 0 var(--s2); border: 2px solid var(--navy); border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; line-height: 1.5; }
 .row.is-ok .row-mark { background: var(--box-green); }
+/* 다 맞힌 줄은 더 움직이지 않는다. 화살표를 걷어 끝난 목록으로 보이게 한다. */
+.is-complete .row { cursor: default; }
+.is-complete .row-move { display: none; }
 .row.ghost { list-style: none; }
 .row.ghost .row-move { visibility: hidden; }
