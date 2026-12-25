@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { MARK } from '#lib/site.ts';
 import { CODE_ALPHABET, CODE_LENGTH, codeProblem, isCode, makeCode, normalizeCode } from '#lib/live/code.ts';
 import { boardCsv, csvCell, csvName, pollCsv, quizCsv, toCsv } from '#lib/live/csv.ts';
-import { LIMIT, ROOM_TTL_MS, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
+import { LIMIT, ROOM_TTL_MS, freeSlot, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
 import type { Answer, Player, Post, Question, RoomConfig } from '#lib/live/model.ts';
 import { readAnswers, readMap, readMeta, readPlayer, readPost, readState } from '#lib/live/read.ts';
 import { readQuizSets, toQuestions, toQuizSet } from '#lib/live/sets.ts';
@@ -172,6 +172,23 @@ test('방의 상태: 학생에게 가는 물음에는 정답과 풀이가 없다
   // 보기는 베껴 준다 (받은 쪽이 고쳐도 문제가 바뀌지 않는다)
   shownOf(quizConfig, 1).choices.push('끼어든 보기');
   assert.equal(QUIZ[1].choices.length, 3);
+});
+
+test('방의 상태: 이어서 낼 때는 앞에서 쓴 회차의 다음부터 센다', () => {
+  const next = QUIZ.length;
+  // 3문제 퀴즈(r0~r2) 뒤의 투표는 r3. 물음의 차례(index)는 0부터다.
+  assert.deepEqual([openState(pollConfig, 0, next).index, openState(pollConfig, 0, next).round], [0, 'r3']);
+  assert.deepEqual(QUIZ.map((_, i) => openState(quizConfig, i, 4)).map((s) => [s.index, s.round, s.q?.text]), QUIZ.map((q, i) => [i, `r${4 + i}`, q.text]));
+  // 회차 말고는 같다
+  assert.deepEqual({ ...openState(quizConfig, 1, 4), round: 'r1' }, openState(quizConfig, 1));
+});
+
+test('의견의 칸: 비어 있는 첫 칸에 낸다. 교사가 지운 칸은 다시 쓴다', () => {
+  assert.equal(freeSlot([]), 0);
+  assert.equal(freeSlot([{ slot: 0 }, { slot: 1 }]), 2);
+  assert.equal(freeSlot([{ slot: 1 }, { slot: 2 }]), 0, '앞의 하나를 지웠을 때 편수(2)를 칸으로 쓰면 이미 쓴 칸이다');
+  assert.equal(freeSlot([4, 0, 3, 1].map((slot) => ({ slot }))), 2);
+  assert.equal(freeSlot(Array.from({ length: LIMIT.postsEach }, (_, slot) => ({ slot }))), -1);
 });
 
 test('방의 상태: 회차와 의견의 열쇠, 갈래, 12시간', () => {

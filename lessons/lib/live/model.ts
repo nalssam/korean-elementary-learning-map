@@ -66,7 +66,7 @@ export interface RoomState {
   index: number;
   /** 물음의 수 */
   total: number;
-  /** 답을 모으는 회차의 이름 ("r0"). answers/<회차> 의 열쇠다. */
+  /** 답을 모으는 회차의 이름 ("r0"). answers/<회차> 의 열쇠다. 한 방에서 물음을 이어 내면 회차도 이어서 센다 (openState). */
   round: string;
   /** 정답(퀴즈)이나 결과(투표)를 학생에게 공개했는가 */
   revealed: boolean;
@@ -98,6 +98,12 @@ export interface Post {
   at: number;
   /** 교사가 가렸는가 */
   hidden: boolean;
+}
+
+/** 내가 낸 의견. 몇 번째 칸에 냈는지를 함께 지닌다 (교사가 지운 칸이 있으면 칸 번호가 띄엄띄엄이다). */
+export interface MyPost extends Post {
+  /** 0부터 LIMIT.postsEach - 1 */
+  slot: number;
 }
 
 /** 퀴즈 문제 하나. 교사의 기기에만 있다. */
@@ -135,10 +141,19 @@ export type RoomConfig =
   | { mode: 'poll'; question: string; options: string[] }
   | { mode: 'board'; prompt: string };
 
-/** 회차의 이름. 퀴즈는 문제마다 하나, 투표는 하나다. */
+/** 회차의 이름. 퀴즈는 문제마다 하나, 투표와 의견 모으기는 하나씩 쓴다. */
 export const roundKey = (index: number): string => `r${index}`;
 /** 의견의 열쇠: 쓴 사람의 id 와 칸 번호(0부터 LIMIT.postsEach - 1). 서버 규칙이 이 꼴로 한 사람의 의견 수를 묶는다. */
 export const postKey = (uid: string, slot: number): string => `${uid}_${slot}`;
+/**
+ * 다음 의견을 낼 칸: 비어 있는 첫 칸. 다섯 칸을 모두 썼으면 -1.
+ * 낸 편수를 그대로 칸 번호로 쓰면, 교사가 앞의 하나를 지운 뒤에는 이미 쓴 칸을 가리켜 다시는 내지 못한다.
+ */
+export function freeSlot(mine: readonly { slot: number }[]): number {
+  const used = new Set(mine.map((p) => p.slot));
+  for (let slot = 0; slot < LIMIT.postsEach; slot++) if (!used.has(slot)) return slot;
+  return -1;
+}
 
 /** 방을 열 때의 첫 상태 (대기) */
 export function lobbyState(config: RoomConfig): RoomState {
@@ -153,9 +168,13 @@ export function shownOf(config: RoomConfig, index: number): Shown {
   return { kind: q.kind, text: q.text, choices: [...q.choices] };
 }
 
-/** 물음을 여는 상태. 답을 받기 시작한다. */
-export function openState(config: RoomConfig, index: number): RoomState {
-  return { phase: 'live', index, total: config.mode === 'quiz' ? config.questions.length : 1, round: roundKey(index), revealed: false, closed: false, q: shownOf(config, index) };
+/**
+ * 물음을 여는 상태. 답을 받기 시작한다.
+ * start 는 이 물음(퀴즈라면 첫 문제)의 회차다. 한 방에서 다른 것을 이어 할 때 앞에서 쓴 회차의 다음 수를 준다:
+ * 4문제 퀴즈(r0~r3) 뒤의 투표는 start 4, 회차 r4. 같은 회차를 다시 쓰면 앞에서 답한 사람이 '이미 냈다'고 막힌다.
+ */
+export function openState(config: RoomConfig, index: number, start = 0): RoomState {
+  return { phase: 'live', index, total: config.mode === 'quiz' ? config.questions.length : 1, round: roundKey(start + index), revealed: false, closed: false, q: shownOf(config, index) };
 }
 
 /** 방이 아직 쓸 수 있는 때인가 */

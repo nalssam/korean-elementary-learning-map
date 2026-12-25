@@ -494,6 +494,16 @@ test('바로 투표와 의견 모으기: 막대가 바로 바뀌고, 의견을 �
     await host.getByRole('button', { name: '해모둠의 의견 가리기' }).click();
     await host.waitForSelector('.lv-card.is-hidden');
 
+    // 앞의 의견이 지워지면 그 칸이 빈다. 화면을 다시 연 학생이 거기에 다시 낸다 (낸 편수를 칸으로 쓰면 이미 쓴 칸이라 막힌다).
+    await b.evaluate((prefix) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(prefix) && k.includes(':post:') && localStorage.getItem(k)!.includes('통나무를 깔고')) localStorage.removeItem(k);
+    }, LOCAL_PREFIX);
+    await until(host, 'board-count', '2개');
+    await a.reload();
+    await a.waitForSelector(shown('board'));
+    await say(a, '통나무를 깔고 여럿이 밧줄로 끌었을 것 같아요');
+    await until(host, 'board-count', '3개');
+
     await host.getByRole('button', { name: '마감' }).click();
     await host.waitForSelector(shown('end'));
     await a.waitForFunction(() => document.querySelector<HTMLElement>('[data-el="post-closed"]')?.hidden === false);

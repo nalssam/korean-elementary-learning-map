@@ -6,7 +6,7 @@
 // 누가 무엇을 읽고 쓸 수 있는지는 여기가 아니라 서버의 규칙(backend/firebase/database.rules.json)이 지킨다.
 // 규칙이 쓰기를 막으면 SDK 는 PERMISSION_DENIED 로 실패한다. 그것을 '이미 냈다, 받기를 마쳤다, 방이 없다'로 읽어 false 를 돌려준다.
 import { LIMIT, postKey } from './model.ts';
-import type { Answer, Mode, Player, Post, RoomMeta, RoomState } from './model.ts';
+import type { Answer, Mode, MyPost, Player, Post, RoomMeta, RoomState } from './model.ts';
 import { readAnswer, readAnswers, readMap, readMeta, readPlayer, readPost, readState } from './read.ts';
 import type { Transport, Unsubscribe } from './transport.ts';
 import { checkNickname, checkPost } from './validate.ts';
@@ -76,11 +76,28 @@ export class FirebaseTransport implements Transport {
   async writeState(code: string, state: RoomState): Promise<void> {
     await this.db.set(this.room(code, 'state'), state);
   }
+  async writeMode(code: string, mode: Mode): Promise<void> {
+    await this.db.set(this.room(code, 'meta', 'mode'), mode);
+  }
   async removePlayer(code: string, uid: string): Promise<void> {
     await this.db.remove(this.room(code, 'players', uid));
   }
+  async renamePlayer(code: string, uid: string, nickname: string): Promise<boolean> {
+    const name = checkNickname(nickname);
+    const player = this.room(code, 'players', uid);
+    // 그 사이에 나간 사람이면 쓰지 않는다. 별명만 있는 자리는 규칙도 막는데, 그 실패는 '12시간이 지났다'와 가려지지 않는다.
+    if (!name.ok || !readPlayer(await this.db.get(player))) return false;
+    await this.db.set(`${player}/nickname`, name.value);
+    return true;
+  }
   async hidePost(code: string, id: string, hidden: boolean): Promise<void> {
     await this.db.set(this.room(code, 'posts', id, 'hidden'), hidden);
+  }
+  async removePost(code: string, id: string): Promise<void> {
+    await this.db.remove(this.room(code, 'posts', id));
+  }
+  async clearPosts(code: string): Promise<void> {
+    await this.db.remove(this.room(code, 'posts'));
   }
   async closeRoom(code: string): Promise<void> {
     await this.db.remove(this.room(code));
@@ -129,16 +146,17 @@ export class FirebaseTransport implements Transport {
     if (!body.ok || !Number.isInteger(slot) || slot < 0 || slot >= LIMIT.postsEach) return false;
     return allowed(this.db.set(this.room(code, 'posts', postKey(this.uid, slot)), { uid: this.uid, text: body.value, at: this.db.serverTime(), hidden: false }));
   }
-  async readMyPosts(code: string): Promise<Post[]> {
+  async readMyPosts(code: string): Promise<MyPost[]> {
     const slots = Array.from({ length: LIMIT.postsEach }, (_, slot) => slot);
-    const got = await Promise.all(slots.map(async (slot) => {
+    const got = await Promise.all(slots.map(async (slot): Promise<MyPost | null> => {
       try {
-        return readPost(await this.db.get(this.room(code, 'posts', postKey(this.uid, slot))));
+        const post = readPost(await this.db.get(this.room(code, 'posts', postKey(this.uid, slot))));
+        return post && { ...post, slot };
       } catch (error) {
         if (isDenied(error)) return null;
         throw error;
       }
     }));
-    return got.filter((p): p is Post => p !== null);
+    return got.filter((p): p is MyPost => p !== null);
   }
 }
