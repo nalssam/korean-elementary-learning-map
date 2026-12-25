@@ -1,0 +1,25 @@
+// 수업 화면을 브라우저로 여는 시험이 같이 쓰는 것 (*.test.ts 가 아니라서 시험으로 돌지 않는다).
+//  - stage.test.ts: 조작(글쇠, 메모, QR, 단추)과 화면 크기 / layouts.test.ts: 장마다의 짜임
+// 두 파일은 저마다 제 폴더에 사이트를 빌드해 쓴다 (docs/CONTRACT.md 16절). 빌드한 사이트를 파일끼리 나눠 쓰지 않는다.
+import type { Page } from 'playwright';
+import { buildSite } from '../contract/helpers.ts';
+import { copyMedia, serve } from './helpers.ts';
+
+export type StageSite = Awaited<ReturnType<typeof stageSite>>;
+
+/** 명세 폴더(content)로 사이트를 out 에 빌드하고 그림을 놓은 뒤 내준다. 로더도 그 명세를 읽게 한다. */
+export async function stageSite(out: string, content: string) {
+  /** 로더(lib/content.ts)가 이 사이트의 명세를 읽게 한다. 사이트를 둘 쓰는 시험 파일은 시험마다 먼저 부른다. */
+  const use = () => { process.env.CONTENT_DIR = content; process.env.SHOW_DRAFTS = '1'; };
+  use();
+  buildSite(out, { CONTENT_DIR: content, SHOW_DRAFTS: '1' });
+  copyMedia(out);
+  return { out, use, ...(await serve(out)) };
+}
+
+/** 장을 열고 글꼴과 그림이 다 실릴 때까지 기다린다 */
+export async function open(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+}
