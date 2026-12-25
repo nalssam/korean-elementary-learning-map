@@ -34,8 +34,9 @@ export interface Transport {
   writeState(code: string, state: RoomState): Promise<void>;
   /**
    * 방의 갈래를 바꾼다. 같은 방에서 다른 것을 이어 할 때 쓴다 (학생은 다시 들어오지 않는다).
-   * 차례는 의견 비우기(clearPosts) → 갈래 바꾸기 → writeState(openState(다음 것, 0, 다음 회차)) 다.
-   * 학생 화면은 state 가 바뀔 때 움직이므로 state 를 맨 나중에 쓴다. 가운데에서 끊겨도 처음부터 다시 하면 된다.
+   * 앞의 것을 마감한 뒤에(closed), 의견 비우기(clearPosts) → 갈래 바꾸기 → writeState(openState(다음 것, 0, 다음 회차)) 의 차례로 한다.
+   * 마감하지 않고 비우면 그 사이에 낸 의견이 다음 것에 섞인다. 학생 화면은 state 가 바뀔 때 움직이므로 state 를 맨 나중에 쓴다.
+   * 가운데에서 끊겨도 처음부터 다시 하면 된다.
    */
   writeMode(code: string, mode: Mode): Promise<void>;
   /** 들어온 사람을 내보낸다 (별명이 알맞지 않을 때). 그 사람은 별명을 다시 정해 들어올 수 있다. */
