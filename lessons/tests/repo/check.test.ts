@@ -143,15 +143,24 @@ test('무게가 있는 차시의 놀이 자료에 피해 낱말이 나오면 알
   assert.match(r.out, /알림 +표현 +\d+번째 줄 · quiz · items · 1번째 · explain: 무게가 있는 차시의 놀이 자료에 피해 낱말\("희생"\)이 나옵니다/);
 });
 
-test('읽히지 않고 빠지는 명세 파일과 폴더', () => {
+test('읽히지 않고 빠지는 명세 파일과 폴더와 목록: 무엇을 고칠지 저마다 다르게 말한다', () => {
   t.reset();
   fs.mkdirSync(path.join(t.dir, '5-2', '1', '6'), { recursive: true });
   fs.copyFileSync(t.file(NOPLAY), path.join(t.dir, '5-2', '1', '6', 'lesson.yaml'));
   fs.copyFileSync(t.file(NOPLAY), path.join(t.dir, '5-2', '1', '04', 'lesson.yml'));
+  fs.copyFileSync(t.file(NOPLAY), path.join(t.dir, '5-2', '1', '04', 'leson.yaml'));
+  fs.writeFileSync(path.join(t.dir, 'withheld.yml'), '');
+  // 곁자료 폴더의 틀린 이름은 곁자료의 말로 한 번만 알린다
+  fs.mkdirSync(path.join(t.dir, '5-2', '1', '01', 'add'), { recursive: true });
+  fs.writeFileSync(path.join(t.dir, '5-2', '1', '01', 'add', 'test.yml'), '');
   const r = check();
   assert.equal(r.code, 1);
   assert.match(r.out, /5-2\/1\/04\/lesson\.yml: 명세 파일 이름이 틀려 읽히지 않습니다/);
+  assert.match(r.out, /5-2\/1\/04\/leson\.yaml: 명세 파일 이름이 틀려 읽히지 않습니다/);
   assert.match(r.out, /5-2\/1\/6\/lesson\.yaml: 차시표에 없는 폴더라 읽히지 않습니다/);
+  assert.match(r.out, / withheld\.yml: 이름이 틀려 읽히지 않습니다\. content\/ 바로 아래에서는 registry\.yaml, updates\.yaml, withheld\.yaml, live-prompts\.yaml 만 읽습니다/);
+  assert.equal(r.out.match(/add\/test\.yml/g)?.length, 1, r.out);
+  assert.match(r.out, /5-2\/1\/01\/add\/test\.yml: 읽히지 않는 파일입니다/);
 });
 
 test('--base: 공개되어 있던 차시의 사실이 바뀌었는데 corrections 가 늘지 않았으면 실패', () => {

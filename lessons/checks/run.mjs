@@ -119,8 +119,9 @@ function loadAll(out, only) {
     return { reg, lessons: [] };
   }
   for (const o of c.orphanLessons()) {
-    if (/\/[^/]*lesson[^/]*$/i.test(o)) reg.fail('형식', `${o}: 명세 파일 이름이 틀려 읽히지 않습니다. 이름을 소문자 lesson.yaml 로 고칩니다`);
-    else reg.fail('형식', `${o}/lesson.yaml: 차시표에 없는 폴더라 읽히지 않습니다. 폴더 이름을 차시표(content/registry.yaml)의 묶음 id 와 같게 고칩니다 (예: 5-2/1/02)`);
+    if (!/\.ya?ml/i.test(o)) reg.fail('형식', `${o}/lesson.yaml: 차시표에 없는 폴더라 읽히지 않습니다. 폴더 이름을 차시표(content/registry.yaml)의 묶음 id 와 같게 고칩니다 (예: 5-2/1/02)`);
+    else if (o.includes('/')) reg.fail('형식', `${o}: 명세 파일 이름이 틀려 읽히지 않습니다. 이름을 소문자 lesson.yaml 로 고칩니다. 쓰지 않는 사본이면 지웁니다`);
+    else reg.fail('형식', `${o}: 이름이 틀려 읽히지 않습니다. content/ 바로 아래에서는 ${c.LIST_FILES.join(', ')} 만 읽습니다. 이름을 그 가운데 하나로 고치거나, 차시 명세이면 묶음 폴더로 옮깁니다 (예: 5-2/1/02/lesson.yaml)`);
   }
   for (const o of c.orphanAddons()) reg.fail('형식', `${o}: 읽히지 않는 파일입니다. 곁자료는 content/<묶음 id>/add/<종류>.yaml, 그 그림은 add/media/ 에 둡니다 (종류: ${ADDON_KINDS.join(', ')})`);
   const lessons = [];

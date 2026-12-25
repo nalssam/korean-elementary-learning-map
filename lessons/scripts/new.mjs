@@ -137,8 +137,8 @@ function main() {
   if (!dir.startsWith(root + path.sep)) throw new Stop(`${id}: 명세 폴더(${rel(root)}) 밖을 가리킵니다. 아무것도 쓰지 않았습니다.`);
   const file = c.lessonFile(id);
   if (c.hasLesson(id)) throw new Stop(`${rel(file)} 가 이미 있습니다. 이미 있는 명세는 덮어쓰지 않습니다.`);
-  // 이름을 잘못 적은 명세(lesson.yml, Lesson.yaml)도 명세로 본다. 새로 만들면 한 묶음에 명세가 둘이 된다.
-  const misnamed = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /lesson/i.test(f)) : [];
+  // 이름을 잘못 적은 명세(lesson.yml, leson.yaml)도 명세로 본다. 새로 만들면 한 묶음에 명세가 둘이 된다. 무엇이 잘못 적은 이름인지는 검사와 같은 함수가 정한다.
+  const misnamed = c.orphanLessons().filter((f) => path.posix.dirname(f) === id).map((f) => path.posix.basename(f));
   if (misnamed.length) throw new Stop(`${rel(dir)} 에 명세로 보이는 파일이 있습니다 (${misnamed.join(', ')}). 이름을 lesson.yaml 로 고쳐 씁니다. 새로 만들지 않았습니다.`);
 
   // 본보기가 가리키는 그림. 같은 이름의 다른 그림이 이미 있으면 덮어쓰지 않고 멈춘다 (먼저 넣어 둔 사진을 잃지 않게).

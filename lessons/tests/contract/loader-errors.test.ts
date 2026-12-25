@@ -59,18 +59,32 @@ test('차시표에 없는 폴더, 명세가 없는 묶음', () => {
   assert.deepEqual(c.orphanLessons(), []);
 });
 
-test('이름을 잘못 적은 명세 파일도 조용히 빠지지 않는다 (lesson.yml, Lesson.yaml, lesson.yaml.txt)', () => {
+test('이름을 잘못 적은 명세 파일도 조용히 빠지지 않는다 (lesson.yml, leson.yaml, lesson.yaml.txt, 복사본)', () => {
   // 로더는 소문자 lesson.yaml 만 읽는다. 다른 이름은 페이지도 오류도 없이 빠지고 있었다.
   // Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
-  const dir = (id: string) => path.dirname(t.file(id));
-  fs.mkdirSync(dir('5-2/2/01'), { recursive: true });
-  fs.copyFileSync(t.file(ONE), path.join(dir('5-2/2/01'), 'lesson.yml'));
-  fs.renameSync(t.file(HEAVY), path.join(dir(HEAVY), 'Lesson.yaml'));
-  fs.copyFileSync(t.file(TWO), path.join(dir(TWO), 'lesson.yaml.txt'));
+  const wrong = ['lesson.yml', 'leson.yaml', 'lesson.yaml.txt', 'lesson.yaml.bak', 'lesson.yaml.yaml', 'lesson.YAML', 'lesson (1).yaml', 'lesson copy.yaml', 'lesson-02.yaml', '5-2-2-01.yaml', '차시명세.yaml'];
+  const dir = path.dirname(t.file('5-2/2/01'));
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of wrong) fs.copyFileSync(t.file(ONE), path.join(dir, name));
+  fs.renameSync(t.file(HEAVY), path.join(path.dirname(t.file(HEAVY)), 'Lesson.yaml'));
+  // 편집기가 잠깐 만드는 파일과 그림은 세지 않는다
+  for (const name of ['.lesson.yaml.swp', 'lesson.yaml~']) fs.writeFileSync(path.join(dir, name), '');
   try {
-    assert.deepEqual(c.orphanLessons(), ['5-2/1/02-03/lesson.yaml.txt', '5-2/1/04/Lesson.yaml', '5-2/2/01/lesson.yml']);
+    assert.deepEqual(c.orphanLessons(), ['5-2/1/04/Lesson.yaml', ...wrong.map((name) => `5-2/2/01/${name}`)].sort());
     assert.ok(!c.lessonIds().includes('5-2/2/01') && !c.lessonIds().includes(HEAVY));
   } finally { t.reset(); }
+  assert.deepEqual(c.orphanLessons(), []);
+});
+
+test('content/ 바로 아래에서는 정해 둔 목록 넷만 읽는다. 이름이 틀린 목록과 묶음 폴더 밖의 명세를 알려 준다', () => {
+  assert.deepEqual([...c.LIST_FILES], ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml']);
+  // 내릴 것을 withheld.yml 에 적으면 아무 말 없이 내려가지 않고 있었다
+  const wrong = ['5-2-1-02.yaml', 'lesson.yaml', 'update.yaml', 'withheld.yml'];
+  for (const name of wrong) fs.writeFileSync(path.join(t.dir, name), '');
+  fs.writeFileSync(path.join(t.dir, 'live-prompts.yaml'), '# 설명만 있는 목록\n');
+  // 단원 폴더에 놓은 것도 읽히지 않는다
+  fs.writeFileSync(path.join(t.dir, '5-2', '1', 'unit.yaml'), '');
+  try { assert.deepEqual(c.orphanLessons(), ['5-2-1-02.yaml', '5-2/1/unit.yaml', 'lesson.yaml', 'update.yaml', 'withheld.yml']); } finally { t.reset(); }
   assert.deepEqual(c.orphanLessons(), []);
 });
 

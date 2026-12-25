@@ -137,7 +137,7 @@ import { href } from '#src/lib/url.ts';
 | 쓰임 | 함수 |
 |---|---|
 | 차시표 | `allBundles()`, `findBundle(id)`, `bundleOf(lesson)`(차시 번호·쪽수·단원·성취기준·role), `findByPage(학기, 쪽)`, `unitPages(unit)`, `standardsOf(id)`, `standardSummary(code)`, `loadRegistry()`(학기 여덟 개와 `blurb`. 차시표가 아직 없는 학기는 `allBundles()` 에 나오지 않으므로 첫 화면의 학기 타일은 여기에서 얻습니다) |
-| 차시 | `loadLesson(id)`, `visibleLessons()`, `lessonPaths(kind?)`, `readyAssets(lesson)`, `isPublic(lesson)`, `showDrafts()`, `lessonIds()`, `orphanLessons()` |
+| 차시 | `loadLesson(id)`, `visibleLessons()`, `lessonPaths(kind?)`, `readyAssets(lesson)`, `isPublic(lesson)`, `showDrafts()`, `lessonIds()`, `orphanLessons()`, `LIST_FILES` |
 | 곁자료 (`content/<id>/add/<kind>.yaml`) | `loadAddon(id, kind)`(읽은 곁자료: `addon`, 차시에 얹은 보기 `view`, 붙들고 있는 묶음 `held`), `visibleAddons(id)`(이번 빌드에 실리는 것), `loadMaterial(id, kind)`(차시 명세에도 곁자료에도 있는 종류의 페이지가 쓴다), `addonKinds(id)`, `orphanAddons()` |
 | 주소·이름 | `lessonRoute(id, sub?)`, `fileRoute(id, name)`, `absoluteUrl(route)`, `downloadName(id, label, ext, date?)`, `lessonsLabel()`, `pagesLabel()`, `semesterLabel()`, `dateLabel(date)`("2027. 1. 10."), `splitId()` |
 | 가리키는 것 | `getMedia(lesson, ref)`, `mediaRoute(lesson, ref)`, `mediaFile(lesson, ref)`, `getFact(lesson, ref)`, `getPassage(lesson, id)`, `getQuizItem(lesson, ref)`, `termMeaning(lesson, term)`, `shownMedia(lesson, where?)`, `creditShort(m)`, `creditFull(m)`, `creditList(media)` |

@@ -117,15 +117,18 @@ test('이름을 잘못 적은 명세나 본보기와 이름이 같은 다른 그
   t.reset();
   const dir = path.join(t.dir, '5-2', '2', '01');
   fs.mkdirSync(path.join(dir, 'media'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'lesson.yml'), 'id: 5-2/2/01\n');
-  let r = make('5-2/2/01');
-  assert.equal(r.code, 1, r.all);
-  assert.match(r.err, /명세로 보이는 파일이 있습니다 \(lesson\.yml\)/);
-  assert.ok(!fs.existsSync(path.join(dir, 'lesson.yaml')));
+  // 검사(npm run check)가 틀린 이름으로 보는 것과 같다
+  for (const name of ['lesson.yml', 'leson.yaml', 'lesson (1).yaml']) {
+    fs.writeFileSync(path.join(dir, name), 'id: 5-2/2/01\n');
+    const r = make('5-2/2/01');
+    assert.equal(r.code, 1, r.all);
+    assert.ok(r.err.includes(`명세로 보이는 파일이 있습니다 (${name})`), r.err);
+    assert.ok(!fs.existsSync(path.join(dir, 'lesson.yaml')));
+    fs.rmSync(path.join(dir, name));
+  }
 
-  fs.rmSync(path.join(dir, 'lesson.yml'));
   fs.writeFileSync(path.join(dir, 'media', 'example-photo.jpg'), 'my own photo');
-  r = make('5-2/2/01');
+  const r = make('5-2/2/01');
   assert.equal(r.code, 1, r.all);
   assert.match(r.err, /본보기 그림과 이름이 같은 다른 파일이 있습니다 \(example-photo\.jpg\)/);
   assert.equal(fs.readFileSync(path.join(dir, 'media', 'example-photo.jpg'), 'utf8'), 'my own photo');
