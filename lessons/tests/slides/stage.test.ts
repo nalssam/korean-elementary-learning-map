@@ -72,16 +72,19 @@ test('장 수·표지·교사 메모·조작', { skip }, async () => {
     assert.deepEqual(await page.locator('#s4 .sl-ox-glyph').allTextContents(), [MARK.yes, MARK.no]);
     assert.deepEqual(await page.locator('#s4 .sl-ox-glyph').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))), [MARK_LABEL.yes, MARK_LABEL.no]);
     await page.keyboard.press('ArrowRight'); assert.equal(await cur(), 5);
-    // 교사 메모 (N): 반 아이들이 보는 화면에 뜨므로 퀴즈의 정답·풀이는 정답이 드러나기 전에 보이지 않는다
+    // 교사 메모 (N): 반 아이들이 보는 화면에 뜬다. 단추 이름과 창의 첫 줄이 그렇게 말한다
     await load(page, `${s.url}/5-2/1/01/slides/#4`);
+    assert.equal(await page.locator('[data-act="notes"] span').textContent(), '교사 메모(이 화면에 보임)');
     await page.keyboard.press('n');
     assert.equal(await page.locator('.notes').isVisible(), true);
-    const before = (await page.locator('.notes-body').textContent())!;
-    assert.ok(!before.includes(NOTE_COPY.answer) && !before.includes(one.quiz.items[0].explain), before);
-    assert.equal(await page.locator('.notes dl').count(), 0);
+    assert.match(await page.locator('.notes-seen').innerText(), /^아이들이 보는 화면에도 나옵니다\. 혼자 볼 때는 PPTX를 내려받아 메모란에서 봅니다\./);
+    // 퀴즈 장은 정답이 드러나기 전에 메모의 본문을 모두 감춘다: 정답·풀이만이 아니라 틀린 보기에 되물을 말도 정답을 알려 준다
+    assert.ok(slideNotes(one, 4).length > 0);
+    assert.equal(await page.locator('.notes-body').textContent(), '');
     assert.equal(await page.locator('.notes-hint').isVisible(), true);
     await page.keyboard.press('ArrowRight');
-    assert.ok((await page.locator('.notes-body').textContent())!.includes(one.quiz.items[0].explain));
+    const shown = (await page.locator('.notes-body').textContent())!;
+    assert.ok([NOTE_COPY.answer, one.quiz.items[0].explain, ...slideNotes(one, 4)].every((t) => shown.includes(t)), shown);
     assert.equal(await page.locator('.notes-hint').isVisible(), false);
     await page.keyboard.press('n');
     // 지금 장의 메모와 퀴즈의 정답·풀이 (앞 장으로 돌아오면 정답이 드러난 채다)
