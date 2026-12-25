@@ -130,6 +130,8 @@ export function opener(browser: Browser, origin: string) {
     page.on('request', (r) => { if (!r.url().startsWith(origin)) outside.push(r.url()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(origin + url);
+    // 누리집 글꼴이 온 뒤에 잰다. 글꼴이 깔리지 않은 기계(자동 검사)에서는 그 전의 글이 더 넓어 줄이 달리 바뀐다.
+    await page.evaluate(() => document.fonts.ready);
     const done = async () => {
       assert.deepEqual(await page.evaluate(() => (window as unknown as { __touched: string[] }).__touched), [], `${url}: 저장소·쿠키·보내기를 건드렸습니다`);
       assert.deepEqual(outside, [], `${url}: 사이트 밖 요청`);

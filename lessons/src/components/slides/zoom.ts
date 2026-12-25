@@ -24,7 +24,7 @@ export function createZoom(el: HTMLElement, button: HTMLElement, slide: () => HT
     img.src = src;
     img.alt = from.alt;
     img.style.setProperty('--ratio', String(from.naturalWidth / from.naturalHeight));
-    img.style.setProperty('--most', vector ? '100vw' : `${from.naturalWidth * MOST}px`);
+    img.style.setProperty('--most', vector ? '100000px' : `${from.naturalWidth * MOST}px`);
     img.toggleAttribute('data-vector', vector);
     part('credit').textContent = from.closest('.media')!.querySelector('.media-credit')?.textContent ?? '';
     part('count').textContent = ZOOM_COPY.count(at + 1, list.length);

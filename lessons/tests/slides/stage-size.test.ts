@@ -1,6 +1,7 @@
 // 수업 화면의 크기와 그림. 화면 크기와 브라우저를 바꿔 가며 Chromium 으로 열어 잰다. 넘기기와 조작은 stage.test.ts, 장마다의 짜임은 layouts.test.ts 가 본다.
 //  - 옛 브라우저(iPadOS 15, Chromium 100): 크기 단위 cqw·dvh 를 몰라도 글과 그림의 크기가 같고, 조작 단추와 QR 창이 보인다
 //  - 교사 메모 창은 장을 가리지 않는다 (R24)
+//  - 브라우저를 크게 확대한 노트북 창에서는 장이 창보다 커서 밀어 본다. 그 밖의 화면에서는 장 전체가 들어간다
 //  - 그림을 불러오지 못해도, 스크립트가 돌지 않아도 읽을 수 있다
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,9 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser, Page } from 'playwright';
 import { ROOT, loadLesson } from '#lib/content.ts';
+import { STAGE_COPY } from '#src/components/slides/copy.ts';
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { serve, slideProblems } from './helpers.ts';
-import { SCORED_ID, type StageSite, forget, load, open, putSlide, stageSite } from './stage-site.ts';
+import { SCORED_ID, type StageSite, current, forget, load, open, putSlide, stageSite } from './stage-site.ts';
 
 const OUT = path.join(ROOT, '.cache', 'tests', `slides-stage-size-${process.pid}`);
 const skip = await noChromium();
@@ -141,6 +143,26 @@ test('교사 메모 창은 장을 가리지 않는다 (R24): 장 전체가 메�
   }
 });
 
+test('교사 메모를 열면 지금 장의 단추가 같은 줄에 이어져 조작 단추가 메모를 한 줄만큼만 덮고, 이전·다음 단추는 제자리에 있다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  try {
+    await load(page, `${s.url}/${SCORED_ID}/slides/#2`);
+    const wake = async () => { await page.mouse.move(600, 200); await page.mouse.move(640, 230, { steps: 4 }); };
+    const box = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return { x: b.x, y: b.y, height: b.height }; };
+    await wake();
+    const before = await box('[data-act="next"]');
+    await page.keyboard.press('n'); await wake();
+    const open = await box('[data-act="next"]');
+    assert.ok(Math.abs(open.x - before.x) <= 6 && Math.abs(open.y - before.y) <= 1, `${JSON.stringify(before)} → ${JSON.stringify(open)}`);
+    assert.equal(await page.locator('[data-act="zoom"]').isVisible(), true);
+    assert.ok((await box('.hud')).height <= 56, `조작 단추 ${(await box('.hud')).height}px`);
+    // 지금 장의 단추가 없어져도 (퀴즈 장) 이전·다음 단추는 움직이지 않는다
+    await page.keyboard.press('PageDown'); await page.keyboard.press('PageDown'); await wake();
+    assert.equal(await page.locator('[data-act="zoom"]').isVisible(), false);
+    assert.deepEqual(await box('[data-act="next"]'), open);
+  } finally { await page.close(); }
+});
+
 test('그림 파일을 불러오지 못하면 틀과 짧은 안내를 두고 출처 표시는 남긴다', { skip }, async () => {
   // 이 시험만 제 폴더를 쓴다: 빌드한 것을 베껴 그림 하나를 지운다
   const out = path.join(OUT, 'missing');
@@ -177,4 +199,120 @@ test('스크립트 없이도 모든 장이 위에서 아래로 보이고, 바깥
     assert.ok(!html.includes('data-pagefind-body'));
     assert.match(html, /<body data-kind="stage" data-draft="true">/);
   } finally { await ctx.close(); }
+});
+
+test('노트북에서 브라우저를 200%·400% 로 확대하면 글도 그만큼 커진다: 장은 1280 × 720 그대로이고 휠과 Shift+방향키로 밀어 본다', { skip }, async () => {
+  const at = `${s.url}/${SCORED_ID}/slides/`;
+  /** 화면에 보이는 크기 (확대한 배율까지 곱한 px) */
+  const size = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize) * devicePixelRatio);
+  const scroll = (page: Page) => page.evaluate(() => [scrollX, scrollY]);
+  const plain = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await load(plain, `${at}#${COMPARE}`);
+  const title = await size(plain, `#s${COMPARE} .sl-title`);
+  await plain.close();
+  for (const zoom of [2, 4]) {
+    const [w, h] = [1280 / zoom, 720 / zoom];
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: zoom });
+    try {
+      await load(page, `${at}#${COMPARE}`);
+      assert.ok(Math.abs(await size(page, `#s${COMPARE} .sl-title`) - title * zoom) < 0.5, `${zoom}배`);
+      assert.deepEqual(await page.locator('.screen').evaluate((e: HTMLElement) => [e.offsetWidth, e.offsetHeight]), [1280, 720]);
+      // Shift+방향키는 창의 절반씩 밀고, 장은 그대로다. 항목이 드러나도 밀어 둔 자리에 머문다
+      await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('Shift+ArrowDown');
+      assert.deepEqual(await scroll(page), [w / 2, h / 2]);
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await current(page), COMPARE);
+      assert.deepEqual(await scroll(page), [w / 2, h / 2]);
+      await page.keyboard.press('Shift+ArrowLeft'); await page.keyboard.press('Shift+ArrowUp');
+      assert.deepEqual(await scroll(page), [0, 0]);
+      // 화면을 가린 동안에는 밀지 않고 장을 다시 보인다
+      await page.keyboard.press('b'); await page.keyboard.press('Shift+ArrowRight');
+      assert.equal(await page.locator('.stage-blank').isVisible(), false);
+      assert.deepEqual([await current(page), ...await scroll(page)], [COMPARE, 0, 0]);
+      await page.mouse.move(w / 2, h / 2); await page.mouse.wheel(0, 100);
+      await page.waitForFunction(() => scrollY >= 100);
+      // 장이 바뀌면 왼쪽 위부터 본다. 누르는 자리는 장이 아니라 지금 보이는 창으로 가른다
+      await page.keyboard.press('PageUp');
+      assert.equal(await current(page), COMPARE - 1);
+      assert.deepEqual(await scroll(page), [0, 0]);
+      await page.mouse.click(w * 0.2, h * 0.3); assert.equal(await current(page), COMPARE - 2);
+      await page.mouse.click(w * 0.5, h * 0.3); assert.equal(await current(page), COMPARE - 1);
+      // 조작 단추는 한 줄이고 창 안에 있다. 옆으로 밀면 끝까지 닿고, 이전·다음 단추가 맨 앞이다
+      await load(page, `${at}#2`); await page.reload();
+      await page.mouse.move(w / 2, h / 3); await page.mouse.move(w / 2 + 30, h / 3 + 20, { steps: 4 });
+      const bar = await page.locator('.hud').evaluate((e) => {
+        const r = e.getBoundingClientRect(); const all = [...e.querySelectorAll<HTMLElement>('button, a')].filter((x) => x.getClientRects().length);
+        const first = all[0].getBoundingClientRect().left;
+        e.scrollLeft = e.scrollWidth;
+        return { box: [r.left, r.right, r.height], tops: new Set(all.map((x) => Math.round(x.getBoundingClientRect().top))).size, first: [all[0].dataset.act, first], last: Math.max(...all.map((x) => x.getBoundingClientRect().right)) };
+      });
+      assert.ok(bar.box[0] >= 0 && bar.box[1] <= w && bar.box[2] <= 60, JSON.stringify(bar));
+      assert.equal(bar.tops, 1);
+      assert.equal(bar.first[0], 'prev');
+      assert.ok((bar.first[1] as number) >= 0 && bar.last <= w, JSON.stringify(bar));
+      // 크게 본 그림은 장 안의 그림보다 작아지지 않고, 밀어 본다
+      const drawnWidth = (sel: string) => page.locator(sel).first().evaluate((e) => { const i = e as HTMLImageElement; const r = i.getBoundingClientRect(); return i.naturalWidth * Math.min(r.width / i.naturalWidth, r.height / i.naturalHeight); });
+      const inSlide = await drawnWidth('#s2 .media img');
+      await page.keyboard.press('z');
+      assert.ok(await drawnWidth('.zoom-img') >= inSlide, `${await drawnWidth('.zoom-img')} < ${inSlide}`);
+      await page.keyboard.press('Shift+ArrowDown');
+      assert.equal(await page.locator('.zoom-layer').evaluate((e) => e.scrollTop), h / 2);
+      assert.ok(await page.locator('.zoom-bar').evaluate((e) => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.height <= 64; }));
+      await page.keyboard.press('Escape');
+      // 교사 메모를 연 동안에는 장 전체가 메모 창 위에 들어간다 (R24)
+      await page.keyboard.press('n');
+      assert.ok(await page.locator('.screen').evaluate((e: HTMLElement) => e.offsetWidth <= innerWidth && e.offsetHeight <= innerHeight));
+    } finally { await page.close(); }
+  }
+});
+
+test('확대하지 않은 반 폭 창과 휴대폰·태블릿에서는 장 전체가 창에 들어가고, Shift+방향키도 장을 넘긴다', { skip }, async () => {
+  for (const [w, h, touch] of [[768, 730, false], [683, 650, false], [390, 844, true], [844, 390, true], [820, 1180, true]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    try {
+      await load(page, `${s.url}/${SCORED_ID}/slides/#2`);
+      const width = Math.min(w, (h * 16) / 9);
+      const [got, height] = await page.locator('.screen').evaluate((e: HTMLElement) => [e.offsetWidth, e.offsetHeight]);
+      assert.ok(Math.abs(got - width) <= 1 && Math.abs(height - (width * 9) / 16) <= 1, `${w}×${h}: 장 ${got}×${height}`);
+      await page.keyboard.press('Shift+ArrowRight');
+      assert.equal(await current(page), 3, `${w}×${h}`);
+      assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), [0, 0]);
+      // 손가락으로 누르는 기기에서는 조작 단추의 높이가 44px 아래로 내려가지 않는다
+      if (touch) {
+        const low = await page.locator('.hud').evaluate((e) => Math.min(...[...e.querySelectorAll<HTMLElement>('button, a')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect().height)));
+        assert.ok(low >= 44, `${w}×${h}: 조작 단추 ${low}px`);
+      }
+    } finally { await ctx.close(); }
+  }
+});
+
+test('조작 단추의 아랫줄은 1024 × 768 교실 화면, 태블릿, 눕힌 휴대폰에서도 한 줄이다', { skip }, async () => {
+  for (const [w, h, touch] of [[1024, 768, false], [1366, 650, false], [820, 1180, true], [844, 390, true]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    try {
+      await load(page, `${s.url}/${SCORED_ID}/slides/`);
+      const row = await page.locator('.hud-row').first().evaluate((e) => {
+        const all = [...e.querySelectorAll<HTMLElement>('button, a')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+        return { rows: new Set(all.map((r) => Math.round(r.top))).size, left: Math.min(...all.map((r) => r.left)), right: Math.max(...all.map((r) => r.right)) };
+      });
+      assert.equal(row.rows, 1, `${w}×${h}: ${JSON.stringify(row)}`);
+      assert.ok(row.left >= 0 && row.right <= w, `${w}×${h}: ${JSON.stringify(row)}`);
+    } finally { await ctx.close(); }
+  }
+});
+
+test('브라우저에서 인쇄하면 지금 장 하나 대신 PPTX 로 인쇄하라는 한 줄이 나온다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  try {
+    await load(page, `${s.url}/${SCORED_ID}/slides/#2`);
+    const line = page.locator('.stage-print');
+    assert.equal(await line.isVisible(), false);
+    await page.keyboard.press('n');
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await line.textContent(), STAGE_COPY.print);
+    assert.equal(await line.isVisible(), true);
+    assert.equal(await page.locator('.slide:visible, .hud:visible, .notes:visible').count(), 0);
+  } finally { await page.close(); }
 });

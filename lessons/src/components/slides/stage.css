@@ -317,11 +317,12 @@ body[data-kind='stage'] { background: var(--bg); }
 }
 
 /* ───────── 조작 단추 (무대 밖, 실제 px) ─────────
-   아랫줄은 늘 같고, 지금 장에서만 쓰는 단추(.hud-now)는 윗줄에 나타난다. 띠의 아래 끝이 붙박이라 이전·다음 단추는 움직이지 않는다. */
+   아랫줄은 늘 같고, 지금 장에서만 쓰는 단추(.hud-now)는 윗줄에 나타난다. 띠의 아래 끝이 붙박이라 이전·다음 단추는 움직이지 않는다.
+   HTML 에는 아랫줄이 먼저다 (이전·다음 단추에 초점이 먼저 가고, 한 줄로 늘어놓을 때 이전·다음이 맨 앞에 온다). */
 .hud { display: none; }
 .stage-js .hud {
   position: fixed; left: 0; right: 0; bottom: 16px; margin: 0 auto; width: max-content; z-index: 3;
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; max-width: calc(100vw - 16px);
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; padding: 6px; max-width: calc(100vw - 16px);
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   font-size: var(--fs-sm); line-height: 1.2;
   opacity: 0; pointer-events: none; transition: opacity 0.2s;
@@ -334,18 +335,29 @@ body[data-kind='stage'] { background: var(--bg); }
 .stage.is-awake .screen { cursor: pointer; }
 .hud-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .hud-now { align-self: stretch; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+/* 교사 메모를 연 동안에는 지금 장의 단추를 들어가는 만큼 같은 줄의 오른쪽에 잇는다 (두 줄이면 메모 글을 반 넘게 덮는다).
+   왼쪽 끝은 아랫줄만 가운데에 있을 때의 자리에 붙여 둔다 (Stage.astro 의 anchorHud). 단추가 늘고 줄어도 이전·다음 단추는 움직이지 않는다. */
+.stage.has-notes .hud { flex-flow: row wrap-reverse; margin-left: var(--hud-left, 8px); max-width: calc(100vw - var(--hud-left, 8px) - 8px); }
+.stage.has-notes .hud-now { align-self: auto; padding: 0; border: 0; }
 .hud-clock { display: contents; }
 .hud-row[hidden], .hud-clock[hidden] { display: none; }
 .hud button, .hud a {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: var(--navy); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+/* 교실의 1024 × 768 화면, 태블릿, 눕힌 휴대폰: 아랫줄이 두 줄로 꺾여 장을 더 가리지 않게 틈을 줄인다 */
+@media (max-width: 1200px) {
+  .hud-row { gap: 2px; }
+  .hud button, .hud a { gap: 6px; padding: 8px; }
 }
 .hud button:hover, .hud a:hover { background: var(--teal-soft); }
 .hud button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); }
 .hud button[hidden] { display: none; }
+@media (pointer: coarse) { .hud button, .hud a { min-width: var(--tap); min-height: var(--tap); } }
 .hud kbd { font: inherit; font-size: var(--fs-xs); color: var(--gray); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; min-width: 1.6em; text-align: center; }
 /* 마우스가 없는 기기(태블릿)에는 글쇠도 둘째 화면도 없다. 글쇠 이름과 발표자 창 단추를 두지 않는다 */
-@media (hover: none) { .hud kbd, .hud [data-act='desk'], .notes-desk { display: none; } }
+@media (hover: none) { .hud kbd, .hud [data-act='desk'], .notes-desk, .notes-letters { display: none; } }
+.stage.no-letters .is-letter { display: none; }
 .hud-count { margin: 0 4px; color: var(--gray); font-variant-numeric: tabular-nums; }
 /* 교사에게 잠깐 알리는 글 (발표자 창이 막혔을 때) */
 .hud-note { margin: 0; padding: 6px 12px 0; max-width: 56ch; font-size: var(--fs-md); text-align: center; }
@@ -364,20 +376,24 @@ body[data-kind='stage'] { background: var(--bg); }
 .stage-js .stage.has-notes .screen { bottom: var(--notes-h); }
 .notes {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; height: var(--notes-h); overflow: auto;
-  padding: 20px max(24px, calc((100vw - 1040px) / 2)) 96px;
+  padding: 20px max(24px, calc((100vw - 1040px) / 2)) 128px; /* 끝까지 넘기면 마지막 줄이 두 줄짜리 조작 단추 위에 온다 */
   background: var(--paper); border-top: 1px solid var(--line); color: var(--navy);
   font-size: var(--fs-lg); line-height: var(--lh);
 }
 .notes[hidden] { display: none; }
-.notes h2 { margin: 0 0 8px; font-size: var(--fs-md); color: var(--teal); }
+.notes-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; margin-bottom: 8px; }
+.notes h2 { margin: 0; font-size: var(--fs-md); color: var(--teal); }
 .notes-no { color: var(--gray); font-weight: 400; margin-left: 8px; font-variant-numeric: tabular-nums; }
 .notes ul { margin: 0; padding-left: 1.2em; }
 .notes p { margin: 0; }
 .notes dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
 .notes dt { font-weight: 700; color: var(--teal); }
 .notes dd { margin: 0; }
-.notes .notes-seen { margin-bottom: 8px; color: var(--gray); font-size: var(--fs-sm); }
+.notes-seen { color: var(--gray); font-size: var(--fs-sm); }
 .notes-hint { color: var(--gray); font-size: var(--fs-md); }
+.notes .notes-letters { display: flex; align-items: center; gap: 8px 16px; margin-top: 24px; color: var(--gray); font-size: var(--fs-sm); }
+.notes-letters button { flex: none; min-height: var(--tap); padding: 0 16px; border: 1px solid var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.notes-letters button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); }
 
 /* ───────── 발표자 창 (P, presenter.ts) ─────────
    교사만 보는 창. 왼쪽에 지금 장과 다음 장을 위아래로 작게, 오른쪽에 교사 메모를 크게 둔다. 장은 수업 화면과 같은 것을 --slide-w 만 줄여 그린다. */
@@ -439,16 +455,20 @@ body[data-kind='stage'] { background: var(--bg); }
   background: var(--bg); border-radius: var(--radius); color: var(--navy);
 }
 .qr-heading { margin: 0; font-size: clamp(22px, 3.6vh, 44px); font-weight: 700; line-height: 1.3; text-align: center; }
-.qr-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(24px, 4vw, 80px); }
+/* --n: 학생 페이지의 수(둘보다 적으면 둘). 셋이나 넷이어도 굴리지 않고 한 줄에 들어가게 QR 과 주소의 폭을 나눈다 */
+.qr-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(16px, calc(8vw / var(--n)), 80px); }
 .qr-item { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.4vh, 16px); min-width: 0; }
 .qr-name { margin: 0; font-size: clamp(20px, 3.4vh, 40px); font-weight: 700; color: var(--teal); line-height: 1.2; }
-.qr-item .qr { display: block; width: min(40vh, 30vw); height: auto; aspect-ratio: 1; }
-.qr-addr { margin: 0; max-width: min(40vh + 120px, 40vw); font-size: clamp(14px, 2vh, 24px); line-height: 1.35; color: var(--navy); text-align: center; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.qr-item .qr { display: block; width: min(40vh, calc(60vw / var(--n))); height: auto; aspect-ratio: 1; }
+.qr-addr { margin: 0; min-width: min-content; max-width: min(40vh + 120px, calc(80vw / var(--n))); font-size: clamp(14px, min(2vh, 2.6vw), 24px); line-height: 1.35; color: var(--navy); text-align: center; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.qr-item .qrt { font-size: clamp(18px, 2.4vh, 28px); --tap: 56px; }
 .qr-close {
   position: absolute; top: 12px; right: 12px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--card); color: var(--navy); font: inherit; font-size: clamp(18px, 2.4vh, 28px); font-weight: 700; cursor: pointer;
 }
 .qr-close:hover { background: var(--teal-soft); }
+/* 세운 태블릿과 휴대폰, 아주 크게 확대한 창에서는 머리 글이 닫기 단추 밑으로 들어간다. 단추를 머리 글 위의 제 줄에 둔다 */
+@media (orientation: portrait), (max-width: 480px) { .qr-panel { padding-top: 76px; } }
 
 /* ───────── 그림 크게 보기 (Z, zoom.ts) ─────────
    그림은 자르지 않고 화면에 들어가는 가장 큰 크기로 (사진은 원본의 2배까지. --most). 단추와 출처는 그림을 가리지 않게 아래 한 줄에 둔다. */
@@ -474,6 +494,30 @@ body[data-kind='stage'] { background: var(--bg); }
   .zoom-bar > [data-close] { grid-column: 2; }
 }
 
+/* ───────── 브라우저를 크게 확대한 창 ─────────
+   노트북에서 200% 로 확대하면 창은 640 × 360 이 된다. 장을 창에 맞춰 줄이면 확대해도 글자가 커지지 않으므로, 장을 1280 × 720 그대로 두고
+   휠이나 Shift+방향키로 밀어 본다. 조작 단추는 한 줄로 늘어놓고 옆으로 민다. 높이도 함께 보아 확대하지 않은 반 폭 창을 빼고,
+   휴대폰과 태블릿은 마우스가 없어 걸리지 않는다. 교사 메모를 연 동안에는 장이 커지지 않는다. */
+@media (max-width: 960px) and (max-height: 500px) and (hover: hover) and (pointer: fine) {
+  .stage-js body[data-kind='stage'] { overflow: auto; }
+  .stage-js .stage:not(.has-notes, .is-desk) { --slide-w: 1280px; }
+  .stage-js .stage:not(.has-notes, .is-desk) .screen { position: relative; margin: 0; height: 720px; }
+  .stage-js .stage .hud { flex-flow: row nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .hud-row { flex: none; flex-wrap: nowrap; }
+  .stage .hud-now { padding: 0 0 0 6px; border: 0; border-left: 1px solid var(--line); }
+  .hud-note { order: -1; flex: none; padding: 0 12px; max-width: none; }
+  .zoom-layer { display: block; overflow: auto; }
+  .zoom-stand { width: max-content; min-width: 100%; }
+  .zoom-img { width: min(1280px, var(--most), calc(720px * var(--ratio))); }
+  .zoom-bar { position: sticky; left: 0; bottom: 0; width: 100vw; display: flex; min-height: 0; padding: 4px 8px; overflow-x: auto; background: var(--navy); white-space: nowrap; }
+  .zoom-bar > * { flex: none; }
+  .zoom-bar button { min-height: var(--tap); }
+}
+
+.stage-print { display: none; }
 @media print {
-  .hud, .notes, .stage-blank, .qr-layer { display: none !important; }
+  .hud, .notes, .stage-blank, .qr-layer, .zoom-layer, .desk { display: none !important; }
+  /* 한 장씩 보이는 화면이라 그대로 인쇄하면 지금 장 하나만 나온다. 장 대신 PPTX 로 인쇄하라는 한 줄을 찍는다 */
+  .stage-js .screen { display: none; }
+  .stage-js .stage-print { display: block; margin: 0; padding: 24px; font-size: 24px; }
 }
