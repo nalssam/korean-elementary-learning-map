@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { MARK } from '#lib/site.ts';
 import { CODE_ALPHABET, CODE_LENGTH, codeProblem, isCode, makeCode, normalizeCode } from '#lib/live/code.ts';
 import { boardCsv, csvCell, csvName, pollCsv, quizCsv, toCsv } from '#lib/live/csv.ts';
-import { LIMIT, ROOM_TTL_MS, freeSlot, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
+import { LIMIT, LIVE_COPY, ROOM_TTL_MS, freeSlot, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
 import type { Answer, Player, Post, Question, RoomConfig } from '#lib/live/model.ts';
 import { readAnswers, readMap, readMeta, readPlayer, readPost, readState } from '#lib/live/read.ts';
 import { readQuizSets, toQuestions, toQuizSet } from '#lib/live/sets.ts';
@@ -430,4 +430,19 @@ test('받은 값 읽기: 서버가 묶음으로 돌려준 배열을 펴고, 빈 
   assert.deepEqual(readMap({ a: { nickname: '가' }, b: 3, c: null }, readPlayer), { a: { nickname: '가', joinedAt: 0 } });
   assert.deepEqual(readAnswers({ r0: { u1: { choice: 1, at: 2 }, u2: { choice: -1 } }, r1: 'x' }), { r0: { u1: { choice: 1, at: 2 } }, r1: {} });
   assert.deepEqual(readAnswers(null), {});
+});
+
+// ───────────────────────── 안내 글 ─────────────────────────
+
+test('안내 글: 연습 모드라는 사실을 화면마다 말하고, 회사의 서비스 이름과 영어를 쓰지 않는다', () => {
+  for (const key of ['practice', 'practiceJoin', 'practiceNotFound', 'practiceSite'] as const) assert.match(LIVE_COPY[key], /연습 모드/, key);
+  const flat = (o: object): string[] => Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : flat(v as object)));
+  const all = flat(LIVE_COPY);
+  assert.ok(all.length >= 11, `안내 글이 ${all.length}개뿐입니다`);
+  for (const text of all) {
+    assert.match(text, /[다요시]\.$/, text);
+    // QR 말고는 영어를 쓰지 않는다. 아이도 읽는 화면이다.
+    assert.ok(!/[A-Za-z]/.test(text.replace('QR', '')), text);
+    assert.ok(!/파이어베이스|구글|!/.test(text), text);
+  }
 });

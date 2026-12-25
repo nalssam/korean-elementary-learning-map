@@ -180,9 +180,16 @@ export function openState(config: RoomConfig, index: number, start = 0): RoomSta
 /** 방이 아직 쓸 수 있는 때인가 */
 export const isFresh = (createdAt: number, now: number): boolean => now - createdAt < ROOM_TTL_MS;
 
-/** 화면에 띄우는 안내 글. 교사 화면과 학생 화면이 같은 말을 쓴다. */
+/** 화면에 띄우는 안내 글. 교사 화면과 학생 화면이 같은 말을 쓴다. practice 로 시작하는 것은 서버 설정이 없는 빌드(연습 모드)에서만 쓰고, 화면마다 말이 다르다. */
 export const LIVE_COPY = {
-  practice: '연습 모드입니다. 이 기기의 다른 탭하고만 이어집니다.',
+  /** 교사 화면과 /live/ 의 띠 */
+  practice: '연습 모드입니다. 학생 휴대폰은 아직 들어올 수 없습니다. 이 기기의 다른 탭하고만 이어집니다.',
+  /** 학생 화면의 띠 */
+  practiceJoin: '아직 연습 모드입니다. 휴대폰으로는 들어올 수 없습니다. 선생님께 알려 주세요.',
+  /** 학생 화면: 코드로 방을 찾지 못했을 때 */
+  practiceNotFound: '이 기기에는 그 코드로 열린 방이 없습니다. 지금은 연습 모드라 선생님 컴퓨터의 새 탭에서만 들어갈 수 있습니다.',
+  /** 함께하기로 가는 길이 있는 다른 페이지 (차시 자료실, 단원 페이지) */
+  practiceSite: '지금은 연습 모드입니다. 이 컴퓨터 안에서만 이어집니다.',
   /** 실시간 서버에 이어지지 못한 까닭마다의 글. 무엇이 어느 까닭인지는 transport.ts 의 ConnectReason 에 적었다. */
   connect: {
     unreachable: '실시간 서버에 닿지 못했습니다. 인터넷이 끊겼거나 학교 인터넷이 막았을 수 있습니다.',
