@@ -184,8 +184,8 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
       assert.ok(await review.isVisible());
       assert.deepEqual(await review.locator('.review-item').filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('data-review-for'))), ['1-0']);
       assert.ok((await review.locator('.review-item').filter({ visible: true }).innerText()).includes('돌을 쌓아 올려 만듭니다.'));
-      // 끝 화면에서 '다시 풀기' 단추는 다시 읽어 볼 문제 아래에 있다
-      assert.ok((await review.boundingBox())!.y < (await page.locator('[data-restart]').boundingBox())!.y);
+      // 끝 화면에서 다시 풀기 단추는 다시 읽어 볼 문제 위에 있다 (풀이가 길어도 첫 화면에 보이게)
+      assert.ok((await page.locator('[data-restart]').boundingBox())!.y < (await review.boundingBox())!.y);
       // 다시 풀면 처음부터
       await page.locator('[data-restart]').tap();
       assert.ok(await page.locator('.q[data-index="0"]').isVisible());

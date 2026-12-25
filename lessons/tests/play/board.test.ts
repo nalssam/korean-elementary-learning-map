@@ -101,7 +101,7 @@ test('휴대폰에서 다음에 누를 단추와 카드가 늘 화면 안에 있
   await sortAll(page);
   await check(page);
   const end = page.locator('[data-end]');
-  assert.equal((await end.locator('.board-end-text').textContent())!.trim(), '모두 알맞게 놓았습니다.');
+  assert.equal((await end.locator('.result-text').textContent())!.trim(), '모두 알맞게 놓았습니다.');
   assert.equal(await end.evaluate((e) => getComputedStyle(e).backgroundColor), await color(page, '--box-green'));
   assert.equal(await end.getByRole('link', { name: '확인 퀴즈 풀러 가기' }).getAttribute('href'), `/${SCORED}/quiz/`);
   assert.deepEqual(await onScreen(page, '[data-end] a, [data-end] button'), { inside: 2, all: 2, first: true });

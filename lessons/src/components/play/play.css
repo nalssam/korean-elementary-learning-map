@@ -85,8 +85,9 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 /* 두 표시의 크기를 눈으로 맞춘다: 글꼴의 곱하기 표는 동그라미의 절반쯤으로 그려져 있다. 글자를 키우고 굵기를 낮추면
    크기와 선 굵기가 비슷해진다. 줄 높이를 조금 낮추어 두 표시의 가운데를 맞춘다. 자리의 높이는 같아서(--ox) 아래의 말도 같은 줄에 선다. */
 .ox { --ox: 72px; }
-.ox-mark { grid-row: 2; height: var(--ox); font-size: var(--ox); font-weight: 400; line-height: var(--ox); }
-.ox-btn[data-value='false'] .ox-mark { font-size: calc(var(--ox) * 1.72); font-weight: 200; line-height: calc(var(--ox) - 0.14em); }
+.ox-mark, .result-glyph { height: var(--ox); font-size: var(--ox); font-weight: 400; line-height: var(--ox); }
+.ox-btn[data-value='false'] .ox-mark, .is-no .result-glyph { font-size: calc(var(--ox) * 1.72); font-weight: 200; line-height: calc(var(--ox) - 0.14em); }
+.ox-mark { grid-row: 2; }
 .ox-say { grid-row: 3; font-size: var(--fs-md); font-weight: 800; }
 @media (min-width: 600px) { .ox { --ox: 92px; } .ox-btn { min-height: 196px; } }
 .answer-mark { font-size: var(--fs-xl); font-weight: 400; line-height: 1; }
@@ -119,25 +120,48 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .fb-right { stroke: var(--teal); }
 .fb-wrong { stroke: var(--navy); }
 .feedback.is-right .fb-wrong, .feedback.is-wrong .fb-right { display: none; }
-.feedback-answer { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s3); font-size: var(--fs-md); }
-.answer-label { flex: none; padding: 0 var(--s3); border-radius: 999px; background: var(--box-green); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.6; }
-.feedback-explain { margin: 0 0 var(--s4); font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
+/* '고른 답'과 '정답' 두 줄. 이름표의 너비를 같게 해 두 답의 글이 나란히 선다. */
+.feedback-answer { display: flex; align-items: baseline; gap: var(--s3); margin: 0 0 var(--s2); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.answer-label { flex: none; min-width: 5em; padding: 0 var(--s2); border-radius: 999px; background: var(--box-green); color: var(--navy); font-size: var(--fs-sm); font-weight: 800; line-height: 1.6; text-align: center; }
+.feedback-mine .answer-label { background: var(--box-orange); }
+.feedback-explain { margin: var(--s3) 0 var(--s4); font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
 .next-btn { width: 100%; }
 @media (min-width: 600px) { .feedback { margin-top: var(--s5); padding: var(--s5); } .next-btn { width: auto; min-width: 240px; } }
 
-.quiz-end { padding: var(--s6) var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.quiz-end-score { margin: 0 0 var(--s5); font-size: var(--fs-lg); font-weight: 700; line-height: 1.5; text-wrap: pretty; }
-.quiz-end-actions { display: flex; flex-direction: column; gap: var(--s3); }
-@media (min-width: 600px) { .quiz-end-actions { flex-direction: row; flex-wrap: wrap; } }
+/* 결과 상자: 확인 퀴즈의 끝과, 웹 활동을 다 맞힌 뒤(BoardEnd.astro). 결과와 다음에 할 일이 한 상자에 있다.
+   모두 맞혔으면 초록, 틀린 것이 남았으면 노랑. 점수를 보여 주지 않는 차시에서는 색 없이 흰 카드다 (9절). */
+.result-box { display: grid; gap: var(--s4); padding: var(--s5) var(--s4); border-radius: var(--radius); background: var(--box-yellow); }
+.result-box.is-all { background: var(--box-green); }
+.result-box.is-plain { border: 1px solid var(--line); background: var(--card); }
+/* 색 상자 위의 큰 단추는 남색이다 (R60) */
+.result-box:not(.is-plain) .btn-primary { background: var(--navy); }
+.result-text { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.is-plain .result-text { font-size: var(--fs-lg); }
+.result-icon { flex: none; width: 1.6em; height: 1.6em; fill: var(--navy); stroke: none; }
+.result-icon path { fill: none; stroke: var(--card); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.result-actions { display: flex; flex-direction: column; gap: var(--s3); }
+@media (min-width: 600px) { .result-box { padding: var(--s5); } .result-actions { flex-direction: row; flex-wrap: wrap; } .result-actions .btn { min-width: 240px; } }
+
+.quiz-end .quiz-screen-title { margin: 0; font-size: var(--fs-lg); line-height: 1.35; }
+.quiz-end-score { margin: var(--s1) 0 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.35; }
+/* 문제마다 한 칸: 번호, 큰 표시, 말. 틀린 칸에만 주황을 깐다. 여섯 문제부터는 넓은 화면에서만 한 줄로 놓는다
+   (--n 과 --half 는 QuizPage.astro 가 문제 수로 정한다). */
+.result-marks { --ox: min(44px, 12vw); display: grid; grid-template-columns: repeat(var(--half), minmax(0, 1fr)); gap: var(--s2); max-width: calc(var(--half) * 140px); margin: 0; padding: 0; list-style: none; }
+.result-mark { display: grid; justify-items: center; min-width: 0; padding: var(--s2) 0; border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--card); font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; }
+.result-mark.is-wrong { background: var(--box-orange); }
+.result-is { display: grid; justify-items: center; }
+.result-mark:not(.is-wrong) .is-no, .result-mark.is-wrong .is-yes { display: none; }
+.result-no { font-variant-numeric: tabular-nums; }
+@media (min-width: 600px) { .result-marks { --ox: 60px; } }
+@media (min-width: 1200px) { .result-marks { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 140px); } }
 /* 끝 화면의 '다시 읽어 볼 문제': 틀린 문제의 물음, 정답, 풀이 */
-.review { margin: 0 0 var(--s6); }
+.review { margin: var(--s6) 0 0; }
 .review-title { margin: 0 0 var(--s3); font-size: var(--fs-lg); font-weight: 800; }
 .review-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
-.review-item { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.review-item { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
 .review-q { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 700; line-height: 1.5; }
 .review-no { color: var(--teal); font-variant-numeric: tabular-nums; }
-.review-item .feedback-answer { margin-bottom: var(--s2); }
-.review-explain { margin: 0; font-size: var(--fs-md); line-height: var(--lh); }
+.review-explain { margin: var(--s3) 0 0; font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
 
 /* ───────── 웹 활동 ───────── */
 .board { display: block; }
@@ -219,18 +243,9 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .tray-done .tray-drop { display: none; }
 .is-picking .tray.is-over, .tray.is-over { border-color: var(--teal); }
 
-/* 다 맞힌 뒤의 상자 (BoardEnd.astro). 놓을 카드의 칸 자리에 나온다. 점수를 보여 주지 않는 차시에서는 흰 카드다. */
+/* 다 맞히면 놓을 카드의 칸 자리에 결과 상자(BoardEnd.astro)가 나온다 */
 .is-complete .tray, .is-complete [data-check] { display: none; }
-.board-end { display: grid; gap: var(--s4); margin-bottom: var(--s4); padding: var(--s5) var(--s4); border-radius: var(--radius); background: var(--box-green); }
-.board-end.is-plain { border: 1px solid var(--line); background: var(--card); }
-.board-end-text { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
-.is-plain .board-end-text { font-size: var(--fs-lg); }
-.board-end-icon { flex: none; width: 1.6em; height: 1.6em; fill: var(--navy); stroke: none; }
-.board-end-icon path { fill: none; stroke: var(--card); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* 색 상자 위의 큰 단추는 남색이다 (R60) */
-.board-end:not(.is-plain) .btn-primary { background: var(--navy); }
-.board-end-actions { display: flex; flex-direction: column; gap: var(--s3); }
-@media (min-width: 600px) { .board-end { padding: var(--s5); } .board-end-actions { flex-direction: row; flex-wrap: wrap; } .board-end-actions .btn { min-width: 240px; } }
+.board-end { margin-bottom: var(--s4); }
 
 /* 분류하기의 상자 */
 .bins { display: grid; gap: var(--s3); margin-top: var(--s4); }
