@@ -1987,7 +1987,7 @@ export function updatesFile(): string {
 }
 
 /**
- * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없으면 빈 목록.
+ * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없거나 설명(주석)만 있으면 빈 목록.
  * 형식에 맞지 않거나 차시표에 없는 차시를 가리키면 SpecError 를 던진다 (빌드와 npm run check 가 멈춘다).
  */
 export function loadUpdates(): UpdateEntry[] {
@@ -1996,7 +1996,9 @@ export function loadUpdates(): UpdateEntry[] {
   const stamp = `${mtime(file)}|${mtime(registryFile())}`;
   const hit = cache.get(file);
   if (hit && hit.stamp === stamp) return hit.value as UpdateEntry[];
-  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, fs.readFileSync(file, 'utf8'), file);
+  const text = fs.readFileSync(file, 'utf8');
+  if (!hasContent(text)) return [];
+  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, text, file);
   const issues: string[] = [];
   data.forEach((u, i) => u.lessons?.forEach((key, j) => {
     const problem = keyProblem(key);

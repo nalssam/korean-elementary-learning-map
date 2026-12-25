@@ -287,7 +287,8 @@ test('업데이트 소식의 형식: 달력에 있는 날짜, 세 갈래, 차시
     failsWith(() => c.loadUpdates(), '"5-2/1/01"처럼 학기/단원/묶음으로 씁니다');
     write('date: "2026-11-21"\n');
     failsWith(() => c.loadUpdates(), '업데이트 소식은 "- date: …" 로 시작하는 목록으로 적습니다');
-    // 파일이 없으면 소식이 없는 것이다
+    // 설명(주석)만 남은 파일, 빈 목록, 빈 파일, 없는 파일은 모두 소식이 없는 것이다. 차시 명세를 복사하라는 엉뚱한 말로 멈추고 있었다.
+    for (const text of ['# 소식은 이렇게 적습니다\n#\n#   - date: "2026-11-21"\n', '# 설명\n[]\n', '\n']) { write(text); assert.deepEqual(c.loadUpdates(), [], JSON.stringify(text)); }
     fs.rmSync(file);
     assert.deepEqual(c.loadUpdates(), []);
     // 다른 날짜 칸(검수 기록)도 달력에 없는 날짜를 받지 않는다

@@ -172,6 +172,7 @@ test('--base: 공개되어 있던 차시의 사실이 바뀌었는데 correction
     l.reviews = passRows(seals.lesson);
     l.status = 'published';
   });
+  t.announce(ONE);
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=시험', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: t.dir, stdio: 'pipe' });
   git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', '기준');
   // 공개된 차시를 고칠 때는 draft 로 되돌린다 (12절). 사실의 문장을 바꾸고 corrections 는 적지 않는다
@@ -196,6 +197,7 @@ function publishOneAtBase() {
     l.reviews = passRows(seals.lesson);
     l.status = 'published';
   });
+  t.announce(ONE);
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=시험', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: t.dir, stdio: 'pipe' });
   git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', '기준');
 }

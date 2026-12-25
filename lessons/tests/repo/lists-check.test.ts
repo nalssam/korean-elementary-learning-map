@@ -25,6 +25,7 @@ after(() => t.cleanup());
 
 test('내린 자료가 있는 동안에는 검사할 때마다 한 줄로 보이고, 함께 내려간 것도 알려 준다', () => {
   for (const id of [ONE, TWO, FOUR, FIVE]) publishLesson(id);
+  t.announce(ONE, TWO, FOUR, FIVE);
   put(FOUR, 'performance', make(FOUR, 'performance', (a) => { a.body.media = '01/stone'; a.body.facts = []; })); publish(FOUR, 'performance');
   let r = check();
   assert.equal(r.code, 0, r.all);
@@ -59,6 +60,7 @@ test('내린 자료의 목록을 읽지 못하면 그 줄을 한 번만 알리�
 
 test('--base: 급히 내린 묶음은 draft 로 되돌려도 막지 않고, 다시 공개하지 않은 채 줄을 지우면 막는다', () => {
   publishLesson(ONE);
+  t.announce(ONE);
   commit();
   // 고치느라 draft 로 되돌렸다: 막는 문구가 바로 내리는 길을 함께 알려 준다
   t.edit(ONE, (l) => { l.status = 'draft'; });
@@ -84,6 +86,7 @@ test('--base: 급히 내린 묶음은 draft 로 되돌려도 막지 않고, 다�
 
 test('--base: 내려 둔 묶음의 명세를 지우면 막고, 승인만 받은 초안은 공개되어 있던 것으로 보지 않는다', () => {
   publishLesson(ONE); publishLesson(FOUR);
+  t.announce(ONE);
   t.edit(FOUR, (l) => { l.status = 'draft'; }); // 날쌤이 승인했으나 아직 올리지 않은 초안
   commit();
   let r = check('--base', 'HEAD');
