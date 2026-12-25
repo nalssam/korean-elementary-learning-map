@@ -261,7 +261,7 @@ export function loadRegistry(): Registry {
   return registry;
 }
 
-/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. */
+/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. 부르는 곳이 모두 같은 값을 나눠 쓰므로 고치지 않는다. */
 export interface BundleRef {
   /** "5-2/1/03-04" */
   id: string;
@@ -280,17 +280,20 @@ export interface BundleRef {
 }
 
 // 차시표를 읽은 값마다 한 번만 편다. 목록 한 줄을 만들 때마다 254 묶음을 다시 펴면 그것이 빌드 시간의 대부분이 된다.
-const spread = new WeakMap<Registry, { list: BundleRef[]; byId: Map<string, BundleRef> }>();
-function bundles(): { list: BundleRef[]; byId: Map<string, BundleRef> } {
+// 차시표를 고치거나 CONTENT_DIR 을 바꾸면 loadRegistry() 가 새 값을 주므로 옛 목록이 남지 않는다.
+interface Spread { list: readonly BundleRef[]; byId: ReadonlyMap<string, BundleRef> }
+const spread = new WeakMap<Registry, Spread>();
+function bundles(): Spread {
   const registry = loadRegistry();
   let hit = spread.get(registry);
-  if (!hit) { const list = spreadBundles(registry); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
+  // 얼려 둔다. 형식을 보지 않는 도구(.mjs)가 목록의 차례를 제자리에서 바꾸면 다른 페이지가 틀리지 않고 그 자리에서 멈춘다.
+  if (!hit) { const list = Object.freeze(spreadBundles(registry)); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
   return hit;
 }
 
-/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서 */
-export function allBundles(): BundleRef[] {
-  return [...bundles().list];
+/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서. 모두 같은 목록을 나눠 쓴다. 차례를 바꾸려면 베낀 뒤에 바꾼다. */
+export function allBundles(): readonly BundleRef[] {
+  return bundles().list;
 }
 function spreadBundles(registry: Registry): BundleRef[] {
   const out: BundleRef[] = [];

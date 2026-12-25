@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
+import { lessonsOf } from '#schema/common.ts';
 import { failsWith, tempContent } from './helpers.ts';
 
 const t = tempContent('loader');
@@ -42,6 +43,42 @@ test('고친 파일은 다시 읽는다 (astro dev 에서 명세를 고치면 �
   assert.equal(c.bundleOf(ONE).bundle.focus, '고친 초점');
   t.reset();
   assert.equal(c.loadLesson(ONE).title, '시험용 한 차시');
+});
+
+test('차시표를 편 목록은 한 번만 만들어 나눠 쓴다. 차시표를 고치거나 CONTENT_DIR 을 바꾸면 옛 값이 남지 않는다', () => {
+  // 자료 한 줄을 만들 때마다 254묶음을 다시 펴고 있었다. 250차시에서 catalog() 한 번이 1초를 넘어 빌드가 스무 분 가까이 늘어난다.
+  assert.equal(c.allBundles(), c.allBundles());
+  assert.equal(c.findBundle(TWO), c.allBundles()[1]);
+  // 나눠 쓰는 목록이라 부르는 쪽이 제자리에서 차례를 바꾸지 못한다 (형식을 보지 않는 .mjs 도구에서도)
+  assert.throws(() => (c.allBundles() as c.BundleRef[]).reverse(), TypeError);
+
+  // 차시표에서 바로 편 것과 같은 값이다
+  const spread = () => c.loadRegistry().semesters.flatMap((s) => s.units.flatMap((unit) => unit.bundles.map((bundle) => ({
+    id: `${s.id}/${unit.no}/${bundle.id}`, semester: s, unit, bundle, lessons: lessonsOf(bundle.id), pages: bundle.pages, role: bundle.role,
+    standards: bundle.standards.length ? bundle.standards : unit.standards,
+  })))).map((b, index) => ({ ...b, index }));
+  const all = () => JSON.stringify([c.allBundles(), c.catalog(), c.loadRegistry().semesters.map((s) => c.semesterProgress(s.id)), c.allBundles().map((b) => c.lessonNeighbours(b.id))]);
+  assert.deepEqual(c.allBundles(), spread());
+  const here = all();
+
+  // 다른 폴더로 갔다가 돌아와도 섞이지 않는다
+  delete process.env.CONTENT_DIR;
+  try {
+    assert.deepEqual(c.allBundles(), spread());
+    assert.ok(c.findBundle('3-1/1/01') && c.allBundles().length > 200);
+  } finally { process.env.CONTENT_DIR = t.dir; }
+  assert.equal(c.findBundle('3-1/1/01'), undefined);
+  assert.equal(all(), here);
+
+  // 차시표를 고치면 새로 편다
+  const before = c.allBundles();
+  t.editRegistry((r) => { semester(r).units[0].bundles.pop(); });
+  try {
+    assert.notEqual(c.allBundles(), before);
+    assert.equal(c.findBundle(REVIEW), undefined);
+    assert.deepEqual(c.allBundles(), spread());
+  } finally { t.reset(); }
+  assert.equal(all(), here);
 });
 
 test('id 는 파일이 놓인 폴더와 같아야 한다', () => {
