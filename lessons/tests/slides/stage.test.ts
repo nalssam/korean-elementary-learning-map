@@ -3,6 +3,8 @@
 //  - 명세의 장 하나가 화면 한 장이다. 글쇠·클릭·터치·주소의 #번호·퀴즈 정답 드러내기·교사 메모·화면 가리기·차시 안내로 돌아가기
 //  - 항목은 하나씩 드러나고, '한꺼번에'(A)를 켜면 모두 보인다
 //  - ○× 표시와 읽는 말은 lib 의 MARK·MARK_LABEL (R17)
+//  - 글자 키는 교사 메모 창에서 끈다. 끈 것은 이 브라우저에 남는다
+//  - 화면이 떠 있는 동안 컴퓨터의 화면이 꺼지지 않게 해 달라고 한다 (src/lib/wake.ts)
 //  - 조작 단추는 가만히 있으면 숨는다 (열자마자, 단추를 마우스로 누른 뒤에도)
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -335,4 +337,82 @@ test('태블릿에서 손가락으로 밀면 장이 넘어가고, 두드리기�
   await load(desk, `${s.url}/5-2/1/01/slides/#2`);
   assert.notEqual(await desk.locator('.hud kbd').first().evaluate((e) => getComputedStyle(e).display), 'none');
   await desk.close();
+});
+
+test('글자 키는 교사 메모 창에서 끈다: 끄면 방향키·Space·PageUp·PageDown·Esc 만 듣고, 다시 열어도 꺼져 있다. 처음에는 켜져 있다', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  const at = `${s.url}/5-2/1/05/slides/#2`;
+  const button = page.locator('.notes-letters button');
+  /** 글자 키가 바꾸는 것: 교사 메모, QR 창, 그림 크게 보기, 화면 가리기, 한꺼번에, 전체 화면과 발표자 창 */
+  const state = () => page.evaluate(() => [
+    ...['.notes', '.qr-layer', '.zoom-layer', '.stage-blank'].map((x) => document.querySelector<HTMLElement>(x)!.hidden),
+    document.querySelector('[data-act="all"]')!.getAttribute('aria-pressed'), document.fullscreenElement === null, window.name,
+  ]);
+  const letters = async () => {
+    for (const k of ['n', 'q', 'z', 'b', '.', 'a', 'f', 'p', 't']) await page.keyboard.press(k);
+    for (const k of 'ㅜㅂㅋㅠㅁㄹㅔㅅ') await jamo(page, k);
+  };
+  try {
+    await load(page, at);
+    await page.keyboard.press('n');
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    assert.match(await button.innerText(), new RegExp(`${STAGE_COPY.letters} ${STAGE_COPY.lettersOn}`));
+    // 켜 둔 채로는 아무것도 저장하지 않는다
+    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    assert.match(await button.innerText(), new RegExp(STAGE_COPY.lettersOff));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.notes').isVisible(), false);
+    for (const again of [false, true]) {
+      if (again) { await page.goto('about:blank'); await load(page, at); }
+      const before = await state();
+      await letters();
+      assert.deepEqual(await state(), before, again ? '다시 연 뒤' : '끈 뒤');
+      assert.equal(await current(page), 2);
+      await page.keyboard.press('ArrowRight'); assert.equal(await current(page), 3);
+      await page.keyboard.press('PageUp'); assert.equal(await current(page), 2);
+      await page.keyboard.press('Space'); assert.equal(await current(page), 3);
+      await page.keyboard.press('ArrowLeft'); assert.equal(await current(page), 2);
+      // 단추에는 듣는 글쇠의 이름만 남는다
+      const names = await page.locator('.hud kbd').evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent));
+      assert.deepEqual(names, [STAGE_COPY.keys.prev, STAGE_COPY.keys.next, STAGE_COPY.keys.exit]);
+    }
+    // 단추로 연 창은 Esc 로 닫힌다. 메모 창에서 다시 켠다
+    await page.locator('[data-act="qr"]').focus(); await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.qr-layer').isVisible(), true);
+    await page.keyboard.press('q');
+    assert.equal(await page.locator('.qr-layer').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.qr-layer').isVisible(), false);
+    await page.locator('[data-act="notes"]').focus(); await page.keyboard.press('Enter');
+    await button.click();
+    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    await page.keyboard.press('n');
+    assert.equal(await page.locator('.notes').isVisible(), false);
+  } finally { await ctx.close(); }
+  // 저장이 막힌 브라우저에서도 수업 화면이 열리고, 끈 것은 그 화면에서만 이어진다
+  const shut = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors: string[] = [];
+  shut.on('pageerror', (e) => errors.push(e.message));
+  await shut.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('막힘', 'SecurityError'); } }));
+  await load(shut, at);
+  await shut.keyboard.press('n');
+  await shut.locator('.notes-letters button').click();
+  await shut.keyboard.press('n');
+  assert.equal(await shut.locator('.notes').isVisible(), true);
+  assert.deepEqual(errors, []);
+  await shut.close();
+});
+
+test('수업 화면이 떠 있는 동안 컴퓨터의 화면이 꺼지지 않게 해 달라고 한다', { skip }, async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const asked: string[] = (window as unknown as { asked: string[] }).asked = [];
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async (kind: string) => { asked.push(kind); return Object.assign(new EventTarget(), { released: false, release: async () => {} }); } } });
+  });
+  await load(page, `${s.url}/5-2/1/01/slides/`);
+  assert.deepEqual(await page.evaluate(() => (window as unknown as { asked: string[] }).asked), ['screen']);
+  await page.close();
 });
