@@ -5,6 +5,7 @@
 // 슬며시 바꾸면 교사 화면과 학생 화면이 서로 다른 통로에 서서, 까닭을 알 수 없이 아무도 들어오지 못한다.
 import { LOCAL_CHANNEL, LOCAL_PREFIX, LocalTransport } from '#lib/live/local.ts';
 import type { KeyStore, Signal } from '#lib/live/local.ts';
+import { ConnectError } from '#lib/live/transport.ts';
 import type { Transport } from '#lib/live/transport.ts';
 import { SERVER } from './env.ts';
 
@@ -80,10 +81,16 @@ const BUILT_WITH_SERVER = Boolean(
   && import.meta.env.PUBLIC_FIREBASE_PROJECT_ID && import.meta.env.PUBLIC_FIREBASE_APP_ID,
 );
 
+/** 통로를 연다. 서버에 이어지지 못하면 ConnectError 를 던진다. 화면은 그 message 를 그대로 보여 준다 (까닭은 reason). */
 export async function connect(role: Role): Promise<Transport> {
   if (BUILT_WITH_SERVER && SERVER) {
-    const { connectFirebase } = await import('#lib/live/firebase-sdk.ts');
-    return connectFirebase(SERVER);
+    try {
+      const { connectFirebase } = await import('#lib/live/firebase-sdk.ts');
+      return await connectFirebase(SERVER);
+    } catch (error) {
+      // SDK 덩어리를 내려받지 못한 때도 같은 꼴로 알린다
+      throw error instanceof ConnectError ? error : new ConnectError('unreachable', error);
+    }
   }
   const store = usable(() => localStorage) ?? memoryStore();
   return new LocalTransport({ store, signal: localSignal(store), uid: localUid(role) });

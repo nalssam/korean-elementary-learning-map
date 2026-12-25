@@ -7,6 +7,7 @@
 //   - 학생은 자기 것만 쓴다: 자기 별명, 자기 답(회차마다 한 번), 자기 의견(다섯 편까지).
 //   - 학생은 다른 학생의 별명·답·의견을 읽지 못한다. 결과는 교사가 공개할 때 state 에 센 수로만 실린다.
 //   - 연 지 12시간이 지난 방은 쓰기를 받지 않는다.
+import { LIVE_COPY } from './model.ts';
 import type { Answer, Mode, MyPost, Player, Post, RoomMeta, RoomState } from './model.ts';
 
 /** 그만 듣기 */
@@ -67,6 +68,25 @@ export interface Transport {
   post(code: string, slot: number, text: string): Promise<boolean>;
   /** 내가 낸 의견 (칸 번호 차례). 교사가 지운 칸은 빠지고, 남은 것은 저마다 낸 칸의 번호를 지닌다. */
   readMyPosts(code: string): Promise<MyPost[]>;
+}
+
+/**
+ * 실시간 서버에 이어지지 못한 까닭. 까닭마다의 글은 LIVE_COPY.connect 에 하나씩 있다.
+ *   unreachable  서버에 닿지 못했다 (인터넷이 끊겼거나 학교 인터넷이 막았다). 까닭을 모르는 실패도 이것으로 읽는다.
+ *   denied       서버가 이 사이트를 받아 주지 않았다 (열쇠, 허락한 주소, 익명 로그인의 설정이 틀렸다)
+ *   quota        한 인터넷 주소에서 한 시간에 새로 로그인할 수 있는 수를 넘겼다
+ *   slow         로그인은 됐는데 데이터베이스가 정한 시간 안에 이어지지 않았다 (데이터베이스만 막혔거나, 이어진 화면이 한도를 넘었거나, 느리다)
+ */
+export type ConnectReason = keyof typeof LIVE_COPY.connect;
+
+/** connect() (src/components/live/connect.ts)가 던지는 오류. message 는 화면에 그대로 보여 줄 글이다. */
+export class ConnectError extends Error {
+  readonly reason: ConnectReason;
+  constructor(reason: ConnectReason, cause?: unknown) {
+    super(LIVE_COPY.connect[reason], { cause });
+    this.name = 'ConnectError';
+    this.reason = reason;
+  }
 }
 
 /** 실시간 서버의 설정 다섯 값 */

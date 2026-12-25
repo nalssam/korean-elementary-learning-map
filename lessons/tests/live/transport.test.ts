@@ -2,6 +2,7 @@
 //   - 연습 모드(local.ts): 가짜 저장소와 가짜 알림 통로를 넣어 탭 여럿을 한 과정 안에서 흉내 낸다. 서버 규칙이 막는 것을 똑같이 막는지 본다.
 //   - 실시간 서버(firebase.ts): 가짜 Db 를 넣어 어느 길에 무엇을 쓰는지, 규칙이 막았을 때 어떻게 답하는지를 본다. 진짜 서버에는 이어지지 않는다.
 //   - 두 통로가 같은가: 같은 일을 연습 모드와, 규칙 파일이 지키는 메모리 속 서버(rules.ts)에 똑같이 시켜 본다.
+//   - 서버에 잇기: 기다리기와 실패의 까닭 (SDK 는 가짜다. 진짜 SDK 로 보는 것은 connect.test.ts).
 //   - 서버 설정 읽기와 규칙 파일의 짜임.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,14 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '#lib/content.ts';
 import { CODE_ALPHABET } from '#lib/live/code.ts';
-import { FirebaseTransport, isDenied } from '#lib/live/firebase.ts';
-import type { Db } from '#lib/live/firebase.ts';
+import { CONNECT_WAIT_MS, FirebaseTransport, connectReason, isDenied, openTransport } from '#lib/live/firebase.ts';
+import type { Db, Sdk } from '#lib/live/firebase.ts';
 import { LOCAL_PREFIX, LocalTransport } from '#lib/live/local.ts';
 import type { KeyStore, Signal } from '#lib/live/local.ts';
-import { LIMIT, ROOM_TTL_MS, freeSlot, lobbyState, openState } from '#lib/live/model.ts';
+import { LIMIT, LIVE_COPY, ROOM_TTL_MS, freeSlot, lobbyState, openState } from '#lib/live/model.ts';
 import type { Answer, Player, Post, RoomConfig, RoomState } from '#lib/live/model.ts';
-import { FIREBASE_ENV, firebaseConfig } from '#lib/live/transport.ts';
-import type { Transport, Unsubscribe } from '#lib/live/transport.ts';
+import { ConnectError, FIREBASE_ENV, firebaseConfig } from '#lib/live/transport.ts';
+import type { ConnectReason, Transport, Unsubscribe } from '#lib/live/transport.ts';
 import { rulesServer } from './rules.ts';
 
 const QUIZ: RoomConfig = { mode: 'quiz', title: '시험', scored: true, questions: [
@@ -642,6 +643,91 @@ test('서버 규칙: 통로를 거치지 않고 바로 써도, 학생은 자기 
   for (const [p, value] of [[`${room}/meta/mode`, 'chat'], [`${room}/meta/mode`, null], [`${room}/players/ghost/nickname`, '유령'], [`${room}/posts/a_0/text`, '교사가 고친 글']] as [string, unknown][]) {
     await assert.rejects(teacher.set(p, value), isDenied, `${p} = ${JSON.stringify(value)}`);
   }
+});
+
+// ───────────────────────── 서버에 잇기 ─────────────────────────
+
+/** 가짜 SDK. info 는 .info/connected 에서 차례로 오는 값이다. */
+function fakeSdk(login: () => Promise<string>, info: readonly unknown[] = [], sync = false) {
+  const f = fakeDb();
+  const calls: string[] = [];
+  const db: Db = {
+    ...f.db,
+    watch(p, cb, onDenied) {
+      const stop = f.db.watch(p, cb, onDenied);
+      const send = () => { for (const v of info) f.emit(p, v); };
+      if (sync) send(); else setTimeout(send, 1);
+      return stop;
+    },
+  };
+  const sdk: Sdk = {
+    login: () => { calls.push('login'); return login(); },
+    open: () => { calls.push('open'); return db; },
+    close: async () => { calls.push('close'); },
+  };
+  return { sdk, calls, watchers: f.watchers };
+}
+
+const never = () => new Promise<string>(() => {});
+const failing = (code: string) => async (): Promise<string> => { throw Object.assign(new Error(`Firebase: Error (${code}).`), { code }); };
+
+/** 잇기가 실패한 까닭 */
+async function reasonOf(work: Promise<unknown>): Promise<ConnectReason> {
+  const error = await work.then(() => assert.fail('이어졌습니다'), (e: unknown) => e);
+  assert.ok(error instanceof ConnectError, String(error));
+  assert.equal(error.message, LIVE_COPY.connect[error.reason], '화면에 보일 글');
+  return error.reason;
+}
+
+test('서버에 잇기: 로그인한 뒤 데이터베이스가 이어졌다고 할 때까지 기다렸다가 통로를 준다', async () => {
+  // 처음 값은 false 이고, 이어지면 true 가 온다
+  for (const sync of [false, true]) {
+    const s = fakeSdk(async () => 'STU', [false, true], sync);
+    const transport = await openTransport(s.sdk, 200);
+    assert.equal(transport.uid, 'STU');
+    assert.deepEqual(s.calls, ['login', 'open'], '이어졌으면 닫지 않는다');
+    assert.equal(s.watchers.length, 0, '기다리려고 듣던 것을 그만두지 않았습니다');
+  }
+  assert.equal(CONNECT_WAIT_MS, 8000);
+});
+
+test('서버에 잇기: 정한 시간 안에 되지 않으면 까닭을 말하고, 연 것을 닫는다', async () => {
+  // 로그인하는 서버가 답하지 않는다 (학교 인터넷이 막았다)
+  const blocked = fakeSdk(never);
+  assert.equal(await reasonOf(openTransport(blocked.sdk, 20)), 'unreachable');
+  assert.deepEqual(blocked.calls, ['login', 'close']);
+
+  // 로그인은 됐는데 데이터베이스가 이어지지 않는다
+  const slow = fakeSdk(async () => 'STU', [false]);
+  assert.equal(await reasonOf(openTransport(slow.sdk, 20)), 'slow');
+  assert.deepEqual(slow.calls, ['login', 'open', 'close']);
+  assert.equal(slow.watchers.length, 0);
+
+  // 닫다가 실패해도 까닭은 그대로 전한다
+  const stuck = fakeSdk(failing('auth/network-request-failed'));
+  stuck.sdk.close = async () => { throw new Error('닫지 못했다'); };
+  assert.equal(await reasonOf(openTransport(stuck.sdk, 20)), 'unreachable');
+});
+
+test('서버에 잇기: SDK 의 실패를 까닭으로 가른다', async () => {
+  const reasons: [string, ConnectReason][] = [
+    ['auth/network-request-failed', 'unreachable'],
+    ['auth/too-many-requests', 'quota'],
+    ['auth/quota-exceeded', 'quota'],
+    // 콘솔의 설정이 틀렸다: 익명 로그인을 켜지 않았다, 열쇠가 틀렸다, 이 주소를 허락하지 않았다
+    ['auth/admin-restricted-operation', 'denied'],
+    ['auth/operation-not-allowed', 'denied'],
+    ['auth/configuration-not-found', 'denied'],
+    ['auth/api-key-not-valid.-please-pass-a-valid-api-key.', 'denied'],
+    ['auth/requests-from-referer-https://example.com-are-blocked.', 'denied'],
+    ['PERMISSION_DENIED', 'denied'],
+  ];
+  for (const [code, reason] of reasons) assert.equal(await reasonOf(openTransport(fakeSdk(failing(code)).sdk, 200)), reason, code);
+  assert.equal(connectReason(new Error('모르는 실패')), 'unreachable');
+  assert.equal(connectReason(null), 'unreachable');
+  // 처음의 실패를 지니고 있어서 개발자 도구에서 볼 수 있다
+  const error = await openTransport(fakeSdk(failing('auth/operation-not-allowed')).sdk, 200).catch((e: unknown) => e as ConnectError);
+  assert.equal((error as ConnectError & { cause: { code: string } }).cause.code, 'auth/operation-not-allowed');
 });
 
 // ───────────────────────── 서버 설정 ─────────────────────────

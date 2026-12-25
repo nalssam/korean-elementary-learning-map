@@ -2,13 +2,15 @@
 // 이 파일은 서버의 SDK 를 싣지 않는다. 길(path)로 읽고 쓰는 작은 인터페이스(Db)만 받는다.
 // 그래서 시험(tests/live/transport.test.ts)이 가짜 Db 를 넣어, 어느 길에 무엇을 쓰는지를 서버 없이 본다.
 // 진짜 SDK 를 Db 에 잇는 일은 firebase-sdk.ts 가 한다. SDK 를 싣는 파일은 그것 하나다.
+// 이어질 때까지 기다리고 실패의 까닭을 가르는 일(openTransport)은 여기에 있다. SDK 의 일을 가짜로 채워 시험할 수 있다.
 //
 // 누가 무엇을 읽고 쓸 수 있는지는 여기가 아니라 서버의 규칙(backend/firebase/database.rules.json)이 지킨다.
 // 규칙이 쓰기를 막으면 SDK 는 PERMISSION_DENIED 로 실패한다. 그것을 '이미 냈다, 받기를 마쳤다, 방이 없다'로 읽어 false 를 돌려준다.
 import { LIMIT, postKey } from './model.ts';
 import type { Answer, Mode, MyPost, Player, Post, RoomMeta, RoomState } from './model.ts';
 import { readAnswer, readAnswers, readMap, readMeta, readPlayer, readPost, readState } from './read.ts';
-import type { Transport, Unsubscribe } from './transport.ts';
+import { ConnectError } from './transport.ts';
+import type { ConnectReason, Transport, Unsubscribe } from './transport.ts';
 import { checkNickname, checkPost } from './validate.ts';
 
 /** 길로 읽고 쓰는 것. firebase-sdk.ts 가 SDK 로, 시험이 가짜로 채운다. */
@@ -159,4 +161,65 @@ export class FirebaseTransport implements Transport {
     }));
     return got.filter((p): p is MyPost => p !== null);
   }
+}
+
+// ───────────────────────── 잇기 ─────────────────────────
+
+/** 로그인과 데이터베이스를 저마다 이만큼 기다린다 (ms). 이어지는 때는 1초도 걸리지 않는다. */
+export const CONNECT_WAIT_MS = 8000;
+
+/** 잇는 데 쓰는 SDK 의 일. firebase-sdk.ts 가 SDK 로, 시험이 가짜로 채운다. */
+export interface Sdk {
+  /** 익명으로 로그인하고 그 id 를 준다 */
+  login(): Promise<string>;
+  /** 데이터베이스를 연다 (로그인한 뒤에 부른다) */
+  open(): Db;
+  /** 연 것을 모두 치운다 */
+  close(): Promise<void>;
+}
+
+/**
+ * 로그인하고, 데이터베이스가 정말 이어질 때까지 기다린 뒤 통로를 준다. 이어지지 못하면 까닭을 담은 ConnectError 를 던진다.
+ * 기다리지 않으면 SDK 는 끝없이 다시 이어 보기만 해서, 데이터베이스 주소만 막힌 학교에서는 화면이 아무 말 없이 멈춘다.
+ */
+export async function openTransport(sdk: Sdk, wait = CONNECT_WAIT_MS): Promise<FirebaseTransport> {
+  try {
+    const uid = await within(sdk.login(), wait, 'unreachable');
+    const db = sdk.open();
+    await untilConnected(db, wait);
+    return new FirebaseTransport(db, uid);
+  } catch (error) {
+    // 치우지 않으면 뒤늦게 이어진 연결이, 이미 오류를 보여 준 화면의 몫으로 자리 하나를 쥐고 있는다
+    void sdk.close().catch(() => undefined);
+    throw error instanceof ConnectError ? error : new ConnectError(connectReason(error), error);
+  }
+}
+
+/** 정한 시간 안에 끝나지 않으면 그 까닭으로 던진다 */
+function within<T>(work: Promise<T>, wait: number, reason: ConnectReason): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ConnectError(reason)), wait);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** 데이터베이스가 이어졌다고 할 때(.info/connected 가 true)까지 기다린다 */
+function untilConnected(db: Db, wait: number): Promise<void> {
+  let stop: Unsubscribe | undefined;
+  const connected = new Promise<void>((resolve, reject) => {
+    // 처음 값은 watch() 가 돌아오기 전에 올 수도 있다. 그래서 그만 듣기는 여기가 아니라 다 기다린 뒤에 한다.
+    stop = db.watch('.info/connected', (v) => { if (v === true) resolve(); }, () => reject(new ConnectError('denied')));
+  });
+  return within(connected, wait, 'slow').finally(() => stop?.());
+}
+
+/**
+ * SDK 의 실패를 까닭으로 가른다. 로그인의 실패는 code 가 auth/ 로 시작한다.
+ * 서버가 답을 했는데 받아 주지 않았으면 denied, 답이 오지 않았거나 답이 서버의 것이 아니면(막는 곳의 안내 화면) unreachable 이다.
+ */
+export function connectReason(error: unknown): ConnectReason {
+  const code = String((error as { code?: unknown } | null)?.code ?? '');
+  if (/too-many-requests|quota-exceeded/.test(code)) return 'quota';
+  if (isDenied(error) || (code.startsWith('auth/') && !/network-request-failed|timeout/.test(code))) return 'denied';
+  return 'unreachable';
 }
