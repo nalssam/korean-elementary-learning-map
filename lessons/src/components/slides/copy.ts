@@ -58,8 +58,10 @@ export const STAGE_COPY = {
   credits: '그림 출처',
   /** 학생 페이지(확인 퀴즈, 웹 활동)의 QR 창을 여는 단추 (R25) */
   qr: 'QR',
+  /** 항목을 하나씩 드러내지 않고 모두 보이는 단추. 켜 두면 화면을 닫을 때까지 이어진다 */
+  all: '한꺼번에',
   /** 단추 옆 글쇠 안내 */
-  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', qr: 'Q', exit: 'Esc' },
+  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', qr: 'Q', exit: 'Esc', all: 'A' },
   /** 퀴즈 장에서 정답이 아직 가려져 있을 때 메모 칸에 보이는 한 줄 */
   revealHint: '다음 장 키(→, 스페이스 바)를 누르면 화면에 정답이 나옵니다.',
   /** 그림 파일을 불러오지 못했을 때 그림 자리에 보이는 글 */
