@@ -3,7 +3,7 @@
 //
 // 빌드할 때 그린 QR: 단추 줄을 그 QR 과 같은 상자에 두면 끝이다. 스크립트를 따로 적지 않는다.
 //   <Qr url={url} label="확인 퀴즈 QR 코드" />
-//   <QrTools url={url} file={downloadName(id, '확인 퀴즈_QR', 'png')} label="확인 퀴즈" />
+//   <QrTools url={url} file={downloadName(id, '확인퀴즈_QR', 'png')} label="확인 퀴즈" />
 // 브라우저에서 나중에 그린 QR: 주소 없이 그려 두면 숨어 있다가, 채우면 나타난다. box 는 단추 줄이거나 그것을 담은 상자다.
 //   <QrTools label="함께하기" />
 //   setQrTools(box, { url, file: `함께하기_${code}_QR.png`, svg });
