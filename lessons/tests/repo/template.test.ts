@@ -8,7 +8,7 @@ import type { Node } from 'yaml';
 import * as c from '#lib/content.ts';
 import { factIssues } from '#lib/checks.ts';
 import { OPTIONAL_ASSET_KINDS } from '#schema/lesson.ts';
-import { BANNED, SERVICES, straightQuotes } from '../../checks/rules.mjs';
+import { BANNED, QUIZ_PLACE, SERVICES, isQuizText, straightQuotes } from '../../checks/rules.mjs';
 import { tempContent } from '../contract/helpers.ts';
 import { runNode } from './helpers.ts';
 
@@ -26,6 +26,10 @@ test('본보기는 형식에 맞고, 사실 대조와 금지 표현 검사도 �
   }
   // 맞고 틀림의 표시는 사이트가 ○·× 로 찍는다. 아이가 읽는 글에 라틴 글자 O·X 를 적어 두면 그대로 베껴 쓴다 (15절)
   for (const s of c.childStrings(lesson)) assert.doesNotMatch(s.text, /(^|[^A-Za-z])[OX]([^A-Za-z]|$)|[○×]/, `${s.path}: ${s.text}`);
+  // 퀴즈의 본보기가 번호나 자리로 부르면 다시 풀 때 틀린 말이 되는 풀이를 베껴 쓰게 된다 (9절)
+  const quiz = c.childStrings(lesson).filter((s) => isQuizText(s.path));
+  assert.ok(quiz.length > 8, String(quiz.length));
+  for (const s of quiz) for (const r of QUIZ_PLACE) assert.doesNotMatch(s.text, r.re, s.path);
   // 새 차시는 초안으로 시작하고, 기록 칸은 비어 있다 (손으로 적지 않는다)
   assert.equal(lesson.status, 'draft');
   assert.deepEqual(lesson.reviews, []);

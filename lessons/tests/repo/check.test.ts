@@ -8,7 +8,7 @@ import path from 'node:path';
 import * as c from '#lib/content.ts';
 import { passRows, tempContent } from '../contract/helpers.ts';
 import { runNode } from './helpers.ts';
-import { BANNED, CLASSROOM, SERVICES, fileNameTitle, straightQuotes, svgProblems } from '../../checks/rules.mjs';
+import { BANNED, CLASSROOM, QUIZ_PLACE, SERVICES, fileNameTitle, straightQuotes, svgProblems } from '../../checks/rules.mjs';
 import { gapSummary } from '../../checks/run.mjs';
 
 const t = tempContent('repo-check');
@@ -91,6 +91,36 @@ test('금지 표현 규칙: 걸릴 것과 걸리지 않을 것', () => {
   // "아이스크림"은 낱말이다. 회사 이름은 서비스 꼴로만 찾는다
   for (const s of ['아이스크림을 나누어 먹었다', '통나무를 깔았다', '다양하다', '구들장']) assert.ok(!hit(s), s);
   assert.ok(CLASSROOM.some((r) => r.re.test('10분 안에 끝납니다')));
+});
+
+test('퀴즈에서 번호나 자리로 부르는 말: 걸릴 것과 걸리지 않을 것', () => {
+  const hit = (s: string) => QUIZ_PLACE.some((r) => r.re.test(s));
+  for (const s of [
+    '2번은 눈으로 본 것입니다.', '정답은 3번입니다.', '1번과 2번을 견주어 봅시다.', '2번 보기는 짐작입니다.', '②는 짐작한 말입니다.', '첫째 보기를 다시 봅시다.', '두 번째 답이 맞습니다.',
+    '위의 보기에서 고릅니다.', '앞 문제에서 본 그릇입니다.', '모두 맞다', '모두 틀렸다', '둘 다 아니다', '둘 다', '모두',
+    '위의 그림에서 찾아봅시다.', '아래 사진을 보고 고르세요.', '왼쪽 그림의 그릇은 무엇인가요?', '오른쪽 지도에서 고릅니다.',
+  ]) assert.ok(hit(s), s);
+  // 횟수, 답이 되는 수, 물건의 자리, 바위 그림은 다시 풀어도 그대로 맞는 말이다
+  for (const s of [
+    '하루에 2번 밀물이 듭니다.', '바다는 하루에 2번이나 물러납니다.', '3번의 전쟁이 있었습니다.', '2번', '12번은 겨울에 지냅니다.', '받침돌 위에 덮개돌을 올렸습니다.', '바위 그림에는 고래가 있습니다.',
+    '나무 아래 그림자', '둘 다 신라 때 만들었습니다.', '돌이 모두 맞물려 있습니다.', '나머지 둘은 본 것을 바탕으로 짐작한 말입니다.', '지도의 위쪽이 북쪽입니다.', '사진을 보고 짐작한 것이다.', '둘째 해는 1392년이다.', '앞 글자만 읽습니다.',
+  ]) assert.ok(!hit(s), s);
+});
+
+test('확인 퀴즈의 글이 보기의 번호나 그림의 자리로 부르면 알림. 번호가 바뀌지 않는 수업 화면의 글은 그대로 둔다', () => {
+  t.reset();
+  t.edit(ONE, (l) => {
+    l.quiz.items[0].q = '위의 그림에 있는 돌탑은 돌을 쌓아 만든다.';
+    l.quiz.items[1].choices[2] = '모두 맞다';
+    l.quiz.items[1].explain = '1번은 돌탑에서 볼 수 있습니다.';
+    l.slides[4].title = '2번은 무엇이었나요?';
+  });
+  const r = check();
+  assert.equal(r.code, 0, r.all);
+  assert.match(r.out, /알림 +표현 +\d+번째 줄 · quiz · items · 1번째 · q: "위의 그림": 그림은 화면에 따라 물음 아래에도 왼쪽에도 놓입니다/);
+  assert.match(r.out, /알림 +표현 +\d+번째 줄 · quiz · items · 2번째 · choices · 3번째: "모두 맞다": 다시 풀 때는 보기를 섞고/);
+  assert.match(r.out, /알림 +표현 +\d+번째 줄 · quiz · items · 2번째 · explain: "1번": 다시 풀 때는 보기를 섞고/);
+  assert.equal(r.out.match(/알림 +표현/g)?.length, 3, r.out);
 });
 
 test('낱말: 뒤 차시에서 처음 배우는 낱말이 나오면 알림 (실패가 아니다)', () => {
