@@ -11,7 +11,7 @@ import { readAnswers, readMap, readMeta, readPlayer, readPost, readState } from 
 import { readQuizSets, toQuestions, toQuizSet } from '#lib/live/sets.ts';
 import type { SourceItem } from '#lib/live/sets.ts';
 import { accuracy, answeredCount, countChoices, displayNames, joinOrder, percent, standings, wall, wordCounts } from '#lib/live/tally.ts';
-import { OX_CHOICES, POLL_PRESETS, checkNickname, checkPoll, checkPost, checkPrompt, checkQuestion, checkQuiz, cleanText, textLength } from '#lib/live/validate.ts';
+import { OX_CHOICES, POLL_PRESETS, checkNickname, checkPoll, checkPost, checkPrompt, checkQuestion, checkQuiz, cleanText, flagText, textLength } from '#lib/live/validate.ts';
 
 // ───────────────────────── 참여 코드 ─────────────────────────
 
@@ -68,6 +68,30 @@ test('별명: 1~10자. 넘으면 지금 몇 자인지 말한다', () => {
   assert.deepEqual(checkNickname('가'.repeat(10)), { ok: true, value: '가'.repeat(10) });
   assert.deepEqual(checkNickname('가'.repeat(11)), { ok: false, message: '별명은 10자까지 씁니다. 지금 11자입니다.' });
   assert.equal(LIMIT.nickname, 10);
+});
+
+test('거친 말과 전화번호: 바른 글은 지나가고, 걸리면 까닭을 말한다', () => {
+  // 사회 시간에 나오는 말, 같은 글자가 든 바른 말, 해와 큰 수
+  for (const good of [
+    '바보 온달', '온달은 바보라고 불렸어요', '바보온달과 평강 공주', '한강이 시발점이다', '시발 자동차는 첫 자동차', '다시 발견했어요', '다시발견', '오전 9시발표',
+    '새끼줄로 묶어 끌었어요', '새끼 호랑이', '환경에 미친 영향', '영향을 미친 년도', '엄마를 졸라 갔어요', '불이 꺼져 있었다', '똥', '가야동 고분', '병인양요',
+    '1910-1945', '1592~1598', '2026-12-25', '기원전 2333년', '인구 5,010,500명', '0.010 123', '010', '01월 10일', '서울 02', '100-200-300', '3번', '해모둠 2',
+  ]) assert.deepEqual(flagText(good), { ok: true }, good);
+  for (const bad of ['시발', '아 시발', '아시발', '시발점 시발', '씨발', 'ㅅㅂ뭐야', '병신', 'ㅄ', '미친놈', '미친 새끼', '개새끼', '선생님 바보', '바보 멍청이 똥개', '온달 멍청이', 'FUCK', '야동']) {
+    assert.deepEqual(flagText(bad), { ok: false, reason: 'word' }, bad);
+  }
+  for (const bad of ['010-0000-0000', '01000000000', '010 0000 0000', '０１０-００００-００００', '번호는 010-0000-0000이야', '전화:010.0000.0000', '010-000', '02-000-0000', '(031) 000-0000', '070-0000-0000']) {
+    assert.deepEqual(flagText(bad), { ok: false, reason: 'phone' }, bad);
+  }
+  // 보이지 않는 글자를 끼워 넣어도 같은 글로 본다
+  assert.deepEqual(flagText('010\u200b-0000-\u200b0000'), { ok: false, reason: 'phone' });
+});
+
+test('별명은 거친 말과 전화번호를 받지 않고, 의견은 받는다 (교사 화면이 표시한다)', () => {
+  assert.deepEqual(checkNickname('바보 멍청이'), { ok: false, message: '다른 별명을 써 봅시다.' });
+  assert.deepEqual(checkNickname('0100000000'), { ok: false, message: '전화번호는 쓰지 않습니다. 다른 별명을 써 봅시다.' });
+  assert.deepEqual(checkNickname('바보 온달'), { ok: true, value: '바보 온달' });
+  assert.deepEqual(checkPost('선생님 바보'), { ok: true, value: '선생님 바보' });
 });
 
 test('의견과 주제: 의견은 60자, 주제는 80자까지', () => {
