@@ -22,7 +22,7 @@ import { fileImageSize } from './files.mjs';
 import { REVIEW_LABEL } from '#lib/site.ts';
 import { REVIEW_KINDS } from '#schema/lesson.ts';
 import { ADDON_KINDS, ADDON_SCHEMA, isPlay } from '#schema/addon.ts';
-import { BANNED, CLASSROOM, EMOJI, PAIN_WORDS, SERVICES, fileNameTitle, isPlayPath, parseAllow, straightQuotes, svgProblems } from './rules.mjs';
+import { BANNED, CLASSROOM, EMOJI, PAIN_WORDS, QUIZ_PLACE, SERVICES, fileNameTitle, isPlayPath, isQuizText, parseAllow, straightQuotes, svgProblems } from './rules.mjs';
 
 const USAGE = `쓰는 법: npm run check [-- --push] [-- --base <기준 가지>]
   --push   베끼기 검사 기록이 없거나 낡았으면 실패로 칩니다 (기본 가지의 CI 와 날쌤의 컴퓨터에서만 붙입니다)
@@ -173,6 +173,10 @@ function checkWords({ doc, lesson, sec, loc }) {
   for (const s of c.teacherStrings(doc)) {
     if (/^facts\[/.test(s.path) || /\.credit\./.test(s.path)) continue;
     for (const r of CLASSROOM) if (r.re.test(s.text)) sec.note('표현', at(loc, s.path, r.say));
+  }
+  for (const s of c.childStrings(doc)) {
+    if (!isQuizText(s.path)) continue;
+    for (const r of QUIZ_PLACE) { const w = r.re.exec(s.text); if (w) sec.note('표현', at(loc, s.path, `"${w[0]}": ${r.say}`)); }
   }
   if (!c.scored(lesson)) {
     for (const s of c.childStrings(doc)) {
