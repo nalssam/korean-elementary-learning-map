@@ -6,12 +6,12 @@
 // 자료 종류의 선 그림(TypeIcon)과 초안 표(StatusChip)는 페이지가 <template> 에 그려 둔 것을 복사한다 (그림을 두 곳에 적지 않는다).
 // QR 은 창을 처음 열 때 만든다. 그때만 QR 을 만드는 코드를 불러온다 (내 자료함을 여는 사람 대부분은 QR 을 열지 않는다).
 import { ASSET_LABEL, KIND_GROUP, OPEN_LABEL } from '#lib/site.ts';
-import type { AssetKind } from '#schema/lesson.ts';
+import type { MaterialKind } from '#schema/addon.ts';
 
 /** 페이지가 싣는 자료 한 줄 (catalog() 의 한 줄에서 화면에 쓰는 것만, 주소는 href() 를 씌운 것) */
 export interface MyItem {
   key: string;
-  kind: AssetKind;
+  kind: MaterialKind;
   title: string;
   lessonTitle: string;
   course: string;
@@ -23,7 +23,7 @@ export interface MyItem {
   format: string;
   thumb?: string;
   draft: boolean;
-  /** 학생 페이지(확인 퀴즈, 웹 활동)의 QR 에 담는 온전한 주소 (absoluteUrl) */
+  /** 아이가 여는 페이지(확인 퀴즈, 웹 활동, 방탈출, 탐험 게임)의 QR 에 담는 온전한 주소 (absoluteUrl) */
   qr?: string;
 }
 

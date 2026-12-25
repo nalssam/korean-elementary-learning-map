@@ -18,7 +18,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg' };
 
 // astro dev 에서만 도는 플러그인. 두 가지를 한다.
-// ① 명세가 바뀌면 주소 목록을 다시 만들게 한다. ② /media/<id>/<파일> 을 content/<id>/media/ 에서 바로 내준다.
+// ① 명세가 바뀌면 주소 목록을 다시 만들게 한다. ② /media/<id>/<파일> 을 content/<id>/media/ 에서, 곁자료의 /media/<id>/add/<파일> 을 content/<id>/add/media/ 에서 바로 내준다.
 // 그래서 dev 는 그림을 복사해 둘 필요가 없다.
 // 빌드에서는 astro build 뒤에 scripts/sync-media.mjs 가 이번 빌드에 실리는 차시의 그림만 dist/media/ 로 바로 복사한다 (public/ 은 쓰지 않는다).
 // 초안의 그림이 어딘가에 남아 다음 공개 빌드에 섞이는 일이 없고, 같이 도는 시험들이 한 폴더를 두고 다투지 않는다 (docs/CONTRACT.md 10절).
@@ -38,11 +38,11 @@ const devMedia = {
     server.middlewares.use((req, res, next) => {
       const base = (process.env.SITE_BASE ?? '').replace(/\/+$/, '');
       const url = decodeURIComponent((req.url ?? '').split('?')[0]);
-      const m = /^\/media\/([0-9]-[0-9]\/[0-9]{1,2}\/[0-9]{2}(?:-[0-9]{2})?)\/([a-z0-9-]+\.(svg|png|jpg))$/.exec(url.startsWith(base) ? url.slice(base.length) : url);
+      const m = /^\/media\/([0-9]-[0-9]\/[0-9]{1,2}\/[0-9]{2}(?:-[0-9]{2})?)\/(add\/)?([a-z0-9-]+\.(svg|png|jpg))$/.exec(url.startsWith(base) ? url.slice(base.length) : url);
       if (!m) return next();
-      const file = path.join(content, m[1], 'media', m[2]);
+      const file = path.join(content, m[1], m[2] ?? '', 'media', m[3]);
       if (!fs.existsSync(file)) return next();
-      res.setHeader('Content-Type', TYPES[m[3]]);
+      res.setHeader('Content-Type', TYPES[m[4]]);
       res.setHeader('Cache-Control', 'no-store');
       fs.createReadStream(file).pipe(res);
     });

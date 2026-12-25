@@ -4,7 +4,7 @@
 // 차시를 가리키는 소식(lessons)은 가리킨 차시가 모두 이번 빌드에 실릴 때만 보인다. 그래서 초안의 소식을 미리 적어 두어도 공개 빌드에 새지 않는다.
 // 차시를 더하는 PR 은 명세와 함께 이 파일에 한 줄을 더한다 (docs/CONTRACT.md 10절의 npm run new 가 알려 준다).
 import { z } from 'zod';
-import { DateStr, LessonId, T } from './common.ts';
+import { DateStr, MaterialKey, T } from './common.ts';
 
 export const UPDATE_KINDS = ['new', 'fix', 'notice'] as const;
 /** new 새 자료 · fix 고침 · notice 알림. 화면의 이름은 lib/site.ts 의 UPDATE_LABEL */
@@ -20,7 +20,7 @@ export const UpdateEntry = z.strictObject({
   /** 덧붙이는 말. 한두 문장으로 씁니다. */
   body: T(300).optional(),
   /** 이 소식이 말하는 차시 묶음 id. 차시표(registry.yaml)에 있는 id 만 씁니다. 예: ["5-2/1/01"] */
-  lessons: z.array(LessonId).min(1, '가리키는 차시가 없으면 lessons 칸을 지웁니다').optional(),
+  lessons: z.array(MaterialKey).min(1, '가리키는 차시가 없으면 lessons 칸을 지웁니다').optional(),
 });
 export type UpdateEntry = z.infer<typeof UpdateEntry>;
 

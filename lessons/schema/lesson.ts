@@ -16,6 +16,7 @@ import {
   BundleId, DateStr, FactId, FactRefs, FactRefs1, LessonId, Licence, MediaRef,
   PrintSpec, SchemaVersion, Seal, Slug, T, Text, Url, lessonsOf,
 } from './common.ts';
+import type { AddonKind } from './addon.ts';
 
 const so = z.strictObject;
 
@@ -532,8 +533,8 @@ type LessonData = z.infer<typeof LessonShape>;
 
 type Path = (string | number)[];
 /** slide 는 곁그림(question·points 장), picture 는 보고 읽어 내는 그림(picture·compare·steps 장) */
-export type MediaUse = 'slide' | 'picture' | 'figure' | 'observe_infer' | `asset:${OptionalAssetKind}`;
-export type FactUse = 'terms' | 'media' | 'passages' | 'flow' | 'slides' | 'worksheet' | 'quiz' | `asset:${OptionalAssetKind}`;
+export type MediaUse = 'slide' | 'picture' | 'figure' | 'observe_infer' | `asset:${OptionalAssetKind | AddonKind}`;
+export type FactUse = 'terms' | 'media' | 'passages' | 'flow' | 'slides' | 'worksheet' | 'quiz' | `asset:${OptionalAssetKind | AddonKind}`;
 export interface RefAt<U> { path: Path; ref: string; use: U }
 
 /** 단을 풀어 낸 학습지 블록 전부 */
@@ -620,6 +621,13 @@ export function painfulUseProblem(ref: string, use: FactUse): string | undefined
  * 카드나 활동이 다른 사실을 가리키고 있어도 그림은 그대로 찍힌다. 그림의 facts 가 그런 사실을 가리키는지로 본다.
  */
 export const drawsPainProblem = (ref: string) => `피해를 담은 사실을 그린 그림(${ref})은 카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다`;
+
+// 적힌 차례가 시간 차례다. 날짜가 거꾸로 가면(손으로 끼워 넣었거나 가지를 합치다 뒤섞였으면) '마지막 기록'을 믿을 수 없다.
+// 차시 명세와 곁자료(schema/addon.ts)가 같이 쓴다.
+export function recordOrder(l: { reviews: Review[]; facts: Fact[] }, issue: (path: Path, message: string) => void): void {
+  l.reviews.forEach((r, i) => { if (i > 0 && r.date < l.reviews[i - 1].date) issue(['reviews', i, 'date'], '검수 기록은 날짜가 이른 것부터 적습니다 (맨 아래가 가장 나중 기록입니다). 윗줄의 기록보다 날짜가 이릅니다'); });
+  l.facts.forEach((f, fi) => f.checks.forEach((ch, i) => { if (i > 0 && ch.date < f.checks[i - 1].date) issue(['facts', fi, 'checks', i, 'date'], '확인 기록은 날짜가 이른 것부터 적습니다 (맨 아래가 가장 나중 기록입니다). 윗줄의 기록보다 날짜가 이릅니다'); }));
+}
 
 const isLocal = (ref: string) => !ref.includes('/');
 
@@ -803,9 +811,7 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
     }
   }
 
-  // 적힌 차례가 시간 차례다. 날짜가 거꾸로 가면(손으로 끼워 넣었거나 가지를 합치다 뒤섞였으면) '마지막 기록'을 믿을 수 없다.
-  l.reviews.forEach((r, i) => { if (i > 0 && r.date < l.reviews[i - 1].date) issue(['reviews', i, 'date'], '검수 기록은 날짜가 이른 것부터 적습니다 (맨 아래가 가장 나중 기록입니다). 윗줄의 기록보다 날짜가 이릅니다'); });
-  l.facts.forEach((f, fi) => f.checks.forEach((ch, i) => { if (i > 0 && ch.date < f.checks[i - 1].date) issue(['facts', fi, 'checks', i, 'date'], '확인 기록은 날짜가 이른 것부터 적습니다 (맨 아래가 가장 나중 기록입니다). 윗줄의 기록보다 날짜가 이릅니다'); }));
+  recordOrder(l, issue);
 
   // 공개 조건(출처, 검수 기록, 지문)은 여기에서 보지 않는다. lib/content.ts 가 본다.
   // 여기에서 막으면 공개된 차시에 사실을 보탠 뒤 지문과 남은 검수(sealsOf·reviewState·publishGaps)를 읽을 수 없다.

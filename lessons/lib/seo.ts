@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ROOT, absoluteUrl, bundleOf, catalog, courseLine, isPublic, lessonRoute, lessonsLabel, loadRegistry, reviewedOn, semesterLabel,
+  ROOT, absoluteUrl, bundleOf, catalog, courseLine, isPublic, lessonRoute, lessonsLabel, loadRegistry, materialsOf, reviewedOn, semesterLabel,
   semesterProgress, showDrafts, standardsOf, visibleLessons,
 } from './content.ts';
 import { ASSET_LABEL, KIND_ORDER, SITE } from './site.ts';
@@ -176,7 +176,7 @@ function partOf(i: ReturnType<typeof catalog>[number]): Json {
 
 function lessonResource(l: Lesson, url: string): Json {
   const ref = bundleOf(l.id);
-  const items = catalog().filter((i) => i.lessonId === l.id);
+  const items = materialsOf(l);
   return {
     '@context': 'https://schema.org',
     '@type': 'LearningResource',
