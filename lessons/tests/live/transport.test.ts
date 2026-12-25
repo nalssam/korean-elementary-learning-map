@@ -1,22 +1,24 @@
 // 함께하기의 두 통로.
 //   - 연습 모드(local.ts): 가짜 저장소와 가짜 알림 통로를 넣어 탭 여럿을 한 과정 안에서 흉내 낸다. 서버 규칙이 막는 것을 똑같이 막는지 본다.
 //   - 실시간 서버(firebase.ts): 가짜 Db 를 넣어 어느 길에 무엇을 쓰는지, 규칙이 막았을 때 어떻게 답하는지를 본다. 진짜 서버에는 이어지지 않는다.
+//   - 두 통로가 같은가: 같은 일을 연습 모드와, 규칙 파일이 지키는 메모리 속 서버(rules.ts)에 똑같이 시켜 본다.
+//   - 서버에 잇기: 기다리기와 실패의 까닭 (SDK 는 가짜다. 진짜 SDK 로 보는 것은 connect.test.ts).
 //   - 서버 설정 읽기와 규칙 파일의 짜임.
-// 규칙이 실제로 그렇게 막는지는 여기에서 볼 수 없다 (서버나 에뮬레이터가 있어야 한다. docs/LIVE.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '#lib/content.ts';
 import { CODE_ALPHABET } from '#lib/live/code.ts';
-import { FirebaseTransport, isDenied } from '#lib/live/firebase.ts';
-import type { Db } from '#lib/live/firebase.ts';
+import { CONNECT_WAIT_MS, FirebaseTransport, connectReason, isDenied, openTransport } from '#lib/live/firebase.ts';
+import type { Db, Sdk } from '#lib/live/firebase.ts';
 import { LOCAL_PREFIX, LocalTransport } from '#lib/live/local.ts';
 import type { KeyStore, Signal } from '#lib/live/local.ts';
-import { LIMIT, ROOM_TTL_MS, lobbyState, openState } from '#lib/live/model.ts';
+import { LIMIT, LIVE_COPY, ROOM_TTL_MS, freeSlot, lobbyState, openState } from '#lib/live/model.ts';
 import type { Answer, Player, Post, RoomConfig, RoomState } from '#lib/live/model.ts';
-import { FIREBASE_ENV, firebaseConfig } from '#lib/live/transport.ts';
-import type { Transport } from '#lib/live/transport.ts';
+import { ConnectError, FIREBASE_ENV, firebaseConfig } from '#lib/live/transport.ts';
+import type { ConnectReason, Transport, Unsubscribe } from '#lib/live/transport.ts';
+import { rulesServer } from './rules.ts';
 
 const QUIZ: RoomConfig = { mode: 'quiz', title: '시험', scored: true, questions: [
   { kind: 'ox', text: '돌탑은 돌을 쌓아 만든다.', choices: ['맞다', '아니다'], answer: 0 },
@@ -330,13 +332,28 @@ test('실시간 서버의 통로: 교사가 쓰는 길과 값', async () => {
   await host.writeState(CODE, open);
   await host.removePlayer(CODE, 'STU');
   await host.hidePost(CODE, 'STU_2', true);
+  await host.removePost(CODE, 'STU_2');
+  await host.clearPosts(CODE);
+  await host.writeMode(CODE, 'poll');
   await host.closeRoom(CODE);
   assert.deepEqual(f.writes, [
     { op: 'set', path: `rooms/${CODE}/state`, value: open },
     { op: 'remove', path: `rooms/${CODE}/players/STU` },
     { op: 'set', path: `rooms/${CODE}/posts/STU_2/hidden`, value: true },
+    { op: 'remove', path: `rooms/${CODE}/posts/STU_2` },
+    { op: 'remove', path: `rooms/${CODE}/posts` },
+    { op: 'set', path: `rooms/${CODE}/meta/mode`, value: 'poll' },
     { op: 'remove', path: `rooms/${CODE}` },
   ]);
+
+  // 별명 고쳐 쓰기는 별명 칸만 쓴다. 나간 사람과 받을 수 없는 별명은 서버에 쓰지 않는다.
+  f.writes.length = 0;
+  f.data.set(`rooms/${CODE}/players/STU`, { nickname: '해모둠', joinedAt: 111 });
+  assert.equal(await host.renamePlayer(CODE, 'STU', ' 해모둠 2 '), true);
+  assert.equal(await host.renamePlayer(CODE, 'GONE', '해모둠 2'), false);
+  assert.equal(await host.renamePlayer(CODE, 'STU', '가'.repeat(LIMIT.nickname + 1)), false);
+  assert.deepEqual(f.writes, [{ op: 'set', path: `rooms/${CODE}/players/STU/nickname`, value: '해모둠 2' }]);
+
   // 학생에게 가는 상태에는 정답이 없고, 서버가 받지 않는 undefined 도 없다
   const sent = JSON.stringify(open);
   assert.ok(!sent.includes('answer') && !sent.includes('explain'));
@@ -457,7 +474,260 @@ test('실시간 서버의 통로: 내 답과 내 의견 읽기', async () => {
   assert.equal(await stu.readMeta('NOPE22'), null);
   assert.deepEqual(await stu.readMyAnswer(CODE, 'r0'), { choice: 1, at: 9 });
   assert.equal(await stu.readMyAnswer(CODE, 'r1'), null);
-  assert.deepEqual((await stu.readMyPosts(CODE)).map((p) => [p.text, p.hidden]), [['첫째', false], ['넷째', true]]);
+  assert.deepEqual((await stu.readMyPosts(CODE)).map((p) => [p.slot, p.text, p.hidden]), [[0, '첫째', false], [3, '넷째', true]], '낸 칸의 번호를 지닌다');
+});
+
+// ───────────────────────── 두 통로가 같은가 ─────────────────────────
+
+/** 같은 방을 함께 쓰는 화면들. later 는 시간이 흐르게 한다. */
+interface World { open(uid: string): Transport; later(ms: number): Promise<void> }
+
+const WORLDS: Record<string, () => World> = {
+  '연습 모드': () => {
+    const t = tabs();
+    return { open: (uid) => t.open(uid), later: async (ms) => { t.clock.now += ms; } };
+  },
+  '서버 규칙': () => {
+    const server = rulesServer();
+    return { open: (uid) => new FirebaseTransport(server.as(uid), uid), later: server.later };
+  },
+};
+
+/** 할 수 없는 일이라고 막힌 것 (끊긴 것과 가린다) */
+const REFUSED = /이 방을 연 화면에서만|PERMISSION_DENIED/;
+
+/** 듣기의 처음 값 하나 */
+async function once<T>(start: (cb: (value: T) => void) => Unsubscribe): Promise<T> {
+  let off: Unsubscribe | undefined;
+  const value = await new Promise<T>((resolve) => { off = start(resolve); });
+  off?.();
+  return value;
+}
+
+for (const [name, world] of Object.entries(WORLDS)) {
+  test(`${name}: 한 방에서 이어 하기. 의견을 비우고 갈래를 바꾸고 다음 회차를 열면, 들어와 있던 학생이 그대로 답한다`, async () => {
+    const w = world();
+    const host = w.open('host'), a = w.open('a'), b = w.open('b');
+    assert.equal(await host.createRoom(CODE, 'quiz', lobbyState(QUIZ)), true);
+    assert.equal(await a.join(CODE, '3번'), true);
+    assert.equal(await b.join(CODE, '해모둠'), true);
+    for (const i of [0, 1]) {
+      await host.writeState(CODE, openState(QUIZ, i));
+      assert.equal(await a.answer(CODE, `r${i}`, 1), true);
+    }
+    await w.later(1000);
+    const made = await host.readMeta(CODE);
+
+    // 두 문제 퀴즈(r0, r1) 뒤의 투표는 r2
+    const next = async (config: RoomConfig, start: number) => {
+      await host.clearPosts(CODE);
+      await host.writeMode(CODE, config.mode);
+      await host.writeState(CODE, openState(config, 0, start));
+    };
+    await next(POLL, 2);
+    assert.deepEqual(await a.readMeta(CODE), { ...made, mode: 'poll' }, '갈래만 바뀌고 연 사람과 연 시각은 그대로다');
+    assert.equal(await a.answer(CODE, 'r0', 0), false, '앞에서 쓴 회차');
+    assert.equal(await a.answer(CODE, 'r2', 0), true, '앞의 두 회차에 답한 사람');
+    assert.equal(await b.answer(CODE, 'r2', 1), true);
+    assert.equal(await a.post(CODE, 0, '의견'), false, '의견 모으기가 아니다');
+
+    await next(BOARD, 3);
+    assert.equal(await a.post(CODE, 0, '밧줄로 끌었어요'), true);
+    assert.equal(await a.post(CODE, 1, '배로 옮겼어요'), true);
+
+    // 의견 모으기를 한 번 더: 앞의 의견은 남지 않고, 같은 칸에 다시 낸다
+    await next(BOARD, 4);
+    assert.deepEqual(await a.readMyPosts(CODE), []);
+    assert.deepEqual(await once<Record<string, Post>>((cb) => host.watchPosts(CODE, cb)), {});
+    assert.equal(await a.post(CODE, 0, '둘째 주제의 의견'), true);
+    assert.deepEqual((await a.readMyPosts(CODE)).map((p) => [p.slot, p.text]), [[0, '둘째 주제의 의견']]);
+
+    // 사람과 앞의 답은 그대로 남아 있다
+    assert.deepEqual(Object.values(await once<Record<string, Player>>((cb) => host.watchPlayers(CODE, cb))).map((p) => p.nickname).sort(), ['3번', '해모둠']);
+    const answers = await once<Record<string, Record<string, Answer>>>((cb) => host.watchAnswers(CODE, cb));
+    assert.deepEqual(Object.entries(answers).map(([round, by]) => [round, Object.keys(by).sort()]), [['r0', ['a']], ['r1', ['a']], ['r2', ['a', 'b']]]);
+  });
+
+  test(`${name}: 교사가 의견 하나를 지우면 그 칸만 비고, 쓴 사람이 거기에 다시 낸다`, async () => {
+    const w = world();
+    const host = w.open('host'), a = w.open('a'), b = w.open('b');
+    await host.createRoom(CODE, 'board', lobbyState(BOARD));
+    await a.join(CODE, '3번');
+    await b.join(CODE, '해모둠');
+    await host.writeState(CODE, openState(BOARD, 0));
+    for (let i = 0; i < LIMIT.postsEach; i++) assert.equal(await a.post(CODE, freeSlot(await a.readMyPosts(CODE)), `의견 ${i}`), true);
+    assert.equal(freeSlot(await a.readMyPosts(CODE)), -1);
+    assert.equal(await a.post(CODE, -1, '여섯째'), false);
+
+    await host.removePost(CODE, 'a_1');
+    const mine = await a.readMyPosts(CODE);
+    assert.deepEqual(mine.map((p) => [p.slot, p.text]), [[0, '의견 0'], [2, '의견 2'], [3, '의견 3'], [4, '의견 4']]);
+    assert.equal(await a.post(CODE, mine.length, '편수를 칸으로 쓰면'), false, '이미 쓴 칸이다');
+    assert.equal(freeSlot(mine), 1);
+    assert.equal(await a.post(CODE, freeSlot(mine), '다시 낸 의견'), true);
+    assert.equal((await a.readMyPosts(CODE))[1].text, '다시 낸 의견');
+    // 없는 의견을 지워도 다른 것은 그대로다
+    await host.removePost(CODE, 'nobody_0');
+    assert.equal(Object.keys(await once<Record<string, Post>>((cb) => host.watchPosts(CODE, cb))).length, LIMIT.postsEach);
+  });
+
+  test(`${name}: 별명 고쳐 쓰기. 들어온 시각은 그대로이고, 나간 사람의 자리가 새로 생기지 않는다`, async () => {
+    const w = world();
+    const host = w.open('host'), a = w.open('a'), b = w.open('b');
+    await host.createRoom(CODE, 'poll', lobbyState(POLL));
+    await a.join(CODE, '해모둠');
+    await w.later(1000);
+    await b.join(CODE, '해모둠');
+    const joined = (await once<Player | null>((cb) => b.watchMe(CODE, cb)))!.joinedAt;
+    await w.later(1000);
+    assert.equal(await host.renamePlayer(CODE, 'b', ' 해모둠 2 '), true);
+    assert.deepEqual(await once<Player | null>((cb) => b.watchMe(CODE, cb)), { nickname: '해모둠 2', joinedAt: joined }, '학생의 화면에도 고친 별명이 보인다');
+    for (const bad of ['', '가'.repeat(LIMIT.nickname + 1), '바보 멍청이', '01000000000']) assert.equal(await host.renamePlayer(CODE, 'b', bad), false, bad);
+
+    await host.removePlayer(CODE, 'b');
+    assert.equal(await host.renamePlayer(CODE, 'b', '해모둠 2'), false, '그 사이에 나간 사람');
+    assert.deepEqual(Object.keys(await once<Record<string, Player>>((cb) => host.watchPlayers(CODE, cb))), ['a']);
+  });
+
+  test(`${name}: 이어 하기·지우기·별명 고치기는 방을 연 화면만, 12시간 안에만 한다`, async () => {
+    const w = world();
+    const host = w.open('host'), a = w.open('a'), b = w.open('b');
+    await host.createRoom(CODE, 'board', lobbyState(BOARD));
+    await a.join(CODE, '3번');
+    await b.join(CODE, '해모둠');
+    await host.writeState(CODE, openState(BOARD, 0));
+    await a.post(CODE, 0, '의견');
+    const jobs = (who: Transport): Record<string, () => Promise<unknown>> => ({
+      갈래: () => who.writeMode(CODE, 'quiz'),
+      '자기 의견 지우기': () => who.removePost(CODE, 'a_0'),
+      '모두 지우기': () => who.clearPosts(CODE),
+      별명: () => who.renamePlayer(CODE, 'b', '다른 별명'),
+    });
+    for (const [job, run] of Object.entries(jobs(a))) await assert.rejects(run(), REFUSED, `학생: ${job}`);
+    await w.later(ROOM_TTL_MS);
+    for (const [job, run] of Object.entries(jobs(host))) await assert.rejects(run(), REFUSED, `12시간 뒤의 교사: ${job}`);
+    assert.equal((await a.readMeta(CODE))?.mode, 'board');
+    assert.equal((await a.readMyPosts(CODE)).length, 1);
+    await host.closeRoom(CODE);
+    assert.equal(await a.readMeta(CODE), null, '방 닫기는 된다');
+  });
+}
+
+test('서버 규칙: 통로를 거치지 않고 바로 써도, 학생은 자기 자리와 비어 있는 칸 말고는 쓰지 못한다', async () => {
+  const server = rulesServer();
+  const host = new FirebaseTransport(server.as('host'), 'host'), a = new FirebaseTransport(server.as('a'), 'a');
+  await host.createRoom(CODE, 'board', lobbyState(BOARD));
+  await a.join(CODE, '3번');
+  await new FirebaseTransport(server.as('b'), 'b').join(CODE, '해모둠');
+  await host.writeState(CODE, openState(BOARD, 0));
+  await a.post(CODE, 0, '의견');
+  const room = `rooms/${CODE}`;
+  const at = { '.sv': 'timestamp' };
+  const good = { uid: 'a', text: '글', at, hidden: false };
+  const student = server.as('a');
+  for (const [p, value] of [
+    [`${room}/meta/mode`, 'quiz'], [`${room}/meta/host`, 'a'], [`${room}/state/closed`, false],
+    [`${room}/players/b/nickname`, '남의 별명'], [`${room}/players/b`, null],
+    [`${room}/posts`, null], [`${room}/posts/a_0`, null], [`${room}/posts/a_0/text`, '고친 글'], [`${room}/posts/a_0`, good],
+    [`${room}/posts/a_5`, good], [`${room}/posts/b_0`, { ...good, uid: 'b' }], [`${room}/posts/a_1`, { ...good, uid: 'b' }],
+    [`${room}/posts/a_1`, { ...good, hidden: true }], [`${room}/posts/a_1`, { ...good, at: 1 }], [`${room}/posts/a_1`, { ...good, phone: 'x' }],
+    [room, null], ['rooms', null],
+  ] as [string, unknown][]) await assert.rejects(student.set(p, value), isDenied, `${p} = ${JSON.stringify(value)}`);
+  await student.set(`${room}/posts/a_1`, good);
+  for (const p of [`${room}/posts`, `${room}/players`, `${room}/answers`, `${room}/players/b`, room, 'rooms']) await assert.rejects(student.get(p), isDenied, p);
+  // 로그인하지 않은 화면은 방이 있는지도 읽지 못한다
+  await assert.rejects(server.as(null).get(`${room}/meta`), isDenied);
+
+  // 교사라도 꼴이 다른 것은 쓰지 못한다: 없는 갈래, 들어온 적 없는 사람의 별명, 남의 의견 고치기
+  const teacher = server.as('host');
+  for (const [p, value] of [[`${room}/meta/mode`, 'chat'], [`${room}/meta/mode`, null], [`${room}/players/ghost/nickname`, '유령'], [`${room}/posts/a_0/text`, '교사가 고친 글']] as [string, unknown][]) {
+    await assert.rejects(teacher.set(p, value), isDenied, `${p} = ${JSON.stringify(value)}`);
+  }
+});
+
+// ───────────────────────── 서버에 잇기 ─────────────────────────
+
+/** 가짜 SDK. info 는 .info/connected 에서 차례로 오는 값이다. */
+function fakeSdk(login: () => Promise<string>, info: readonly unknown[] = [], sync = false) {
+  const f = fakeDb();
+  const calls: string[] = [];
+  const db: Db = {
+    ...f.db,
+    watch(p, cb, onDenied) {
+      const stop = f.db.watch(p, cb, onDenied);
+      const send = () => { for (const v of info) f.emit(p, v); };
+      if (sync) send(); else setTimeout(send, 1);
+      return stop;
+    },
+  };
+  const sdk: Sdk = {
+    login: () => { calls.push('login'); return login(); },
+    open: () => { calls.push('open'); return db; },
+    close: async () => { calls.push('close'); },
+  };
+  return { sdk, calls, watchers: f.watchers };
+}
+
+const never = () => new Promise<string>(() => {});
+const failing = (code: string) => async (): Promise<string> => { throw Object.assign(new Error(`Firebase: Error (${code}).`), { code }); };
+
+/** 잇기가 실패한 까닭 */
+async function reasonOf(work: Promise<unknown>): Promise<ConnectReason> {
+  const error = await work.then(() => assert.fail('이어졌습니다'), (e: unknown) => e);
+  assert.ok(error instanceof ConnectError, String(error));
+  assert.equal(error.message, LIVE_COPY.connect[error.reason], '화면에 보일 글');
+  return error.reason;
+}
+
+test('서버에 잇기: 로그인한 뒤 데이터베이스가 이어졌다고 할 때까지 기다렸다가 통로를 준다', async () => {
+  // 처음 값은 false 이고, 이어지면 true 가 온다
+  for (const sync of [false, true]) {
+    const s = fakeSdk(async () => 'STU', [false, true], sync);
+    const transport = await openTransport(s.sdk, 200);
+    assert.equal(transport.uid, 'STU');
+    assert.deepEqual(s.calls, ['login', 'open'], '이어졌으면 닫지 않는다');
+    assert.equal(s.watchers.length, 0, '기다리려고 듣던 것을 그만두지 않았습니다');
+  }
+  assert.equal(CONNECT_WAIT_MS, 8000);
+});
+
+test('서버에 잇기: 정한 시간 안에 되지 않으면 까닭을 말하고, 연 것을 닫는다', async () => {
+  // 로그인하는 서버가 답하지 않는다 (학교 인터넷이 막았다)
+  const blocked = fakeSdk(never);
+  assert.equal(await reasonOf(openTransport(blocked.sdk, 20)), 'unreachable');
+  assert.deepEqual(blocked.calls, ['login', 'close']);
+
+  // 로그인은 됐는데 데이터베이스가 이어지지 않는다
+  const slow = fakeSdk(async () => 'STU', [false]);
+  assert.equal(await reasonOf(openTransport(slow.sdk, 20)), 'slow');
+  assert.deepEqual(slow.calls, ['login', 'open', 'close']);
+  assert.equal(slow.watchers.length, 0);
+
+  // 닫다가 실패해도 까닭은 그대로 전한다
+  const stuck = fakeSdk(failing('auth/network-request-failed'));
+  stuck.sdk.close = async () => { throw new Error('닫지 못했다'); };
+  assert.equal(await reasonOf(openTransport(stuck.sdk, 20)), 'unreachable');
+});
+
+test('서버에 잇기: SDK 의 실패를 까닭으로 가른다', async () => {
+  const reasons: [string, ConnectReason][] = [
+    ['auth/network-request-failed', 'unreachable'],
+    ['auth/too-many-requests', 'quota'],
+    ['auth/quota-exceeded', 'quota'],
+    // 콘솔의 설정이 틀렸다: 익명 로그인을 켜지 않았다, 열쇠가 틀렸다, 이 주소를 허락하지 않았다
+    ['auth/admin-restricted-operation', 'denied'],
+    ['auth/operation-not-allowed', 'denied'],
+    ['auth/configuration-not-found', 'denied'],
+    ['auth/api-key-not-valid.-please-pass-a-valid-api-key.', 'denied'],
+    ['auth/requests-from-referer-https://example.com-are-blocked.', 'denied'],
+    ['PERMISSION_DENIED', 'denied'],
+  ];
+  for (const [code, reason] of reasons) assert.equal(await reasonOf(openTransport(fakeSdk(failing(code)).sdk, 200)), reason, code);
+  assert.equal(connectReason(new Error('모르는 실패')), 'unreachable');
+  assert.equal(connectReason(null), 'unreachable');
+  // 처음의 실패를 지니고 있어서 개발자 도구에서 볼 수 있다
+  const error = await openTransport(fakeSdk(failing('auth/operation-not-allowed')).sdk, 200).catch((e: unknown) => e as ConnectError);
+  assert.equal((error as ConnectError & { cause: { code: string } }).cause.code, 'auth/operation-not-allowed');
 });
 
 // ───────────────────────── 서버 설정 ─────────────────────────

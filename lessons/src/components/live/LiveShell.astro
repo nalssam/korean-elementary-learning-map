@@ -22,7 +22,7 @@ const { title, description, role } = Astro.props;
       <a class="lv-brand" href={href('/live/')}>함께하기</a>
       <slot name="top" />
     </header>
-    {!SERVER && <p class="lv-banner" data-el="practice">{LIVE_COPY.practice}</p>}
+    {!SERVER && <p class="lv-banner" data-el="practice">{role === 'join' ? LIVE_COPY.practiceJoin : LIVE_COPY.practice}</p>}
     <p class="lv-banner lv-banner-warn" data-el="offline" role="status" hidden>{LIVE_COPY.offline}</p>
     <p class="lv-banner lv-banner-warn" data-el="trouble" role="alert" hidden>{LIVE_COPY.trouble}</p>
     <noscript><p class="lv-banner lv-banner-warn">이 화면은 브라우저의 자바스크립트가 켜져 있어야 쓸 수 있습니다.</p></noscript>
