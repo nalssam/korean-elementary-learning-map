@@ -89,12 +89,14 @@ slides:
   - layout: term
     term: 돌탑
     example: 돌 위에 돌을 올립니다.
+    media: [stone]
   - layout: quiz
     item: 1
   - layout: closing
     title: 오늘 본 것을 말해 봅시다
     points:
       - 돌을 쌓으면 탑이 됩니다.
+    media: [stone]
 
 worksheet:
   title: 시험용 학습지
@@ -128,6 +130,7 @@ quiz:
   items:
     - type: ox
       q: 돌탑은 돌을 쌓아 만든다.
+      media: stone
       answer: true
       explain: 돌을 쌓아 올려 만듭니다.
       facts: [f1]

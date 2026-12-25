@@ -48,8 +48,8 @@ const PINNED = {
   },
   /** 시험용 명세 넷: 빌려 온 사실·그림, 단원 덱, 전개도 모듈까지 지문에 드는 길을 모두 지난다 */
   fixtures: {
-    [ONE]: { lesson: '7e9b4180b637', facts: { f1: '54bbcbf6b442', f2: '68322b746eb6' } },
-    [TWO]: { lesson: 'c7618430b364', facts: { f1: '510c6b0185aa', f2: 'a4137ecb5a9e' } },
+    [ONE]: { lesson: 'c0e89c9417f1', facts: { f1: '54bbcbf6b442', f2: '68322b746eb6' } },
+    [TWO]: { lesson: 'b40b8a175f92', facts: { f1: '510c6b0185aa', f2: 'a4137ecb5a9e' } },
     '5-2/1/04': { lesson: '2725fad227fe', facts: { f1: 'cca6a49ce4b9', f2: '11340770b120' } },
     [REVIEW]: { lesson: '3316ba4bec87', facts: {} },
   },

@@ -44,7 +44,7 @@ function textsOf(q: QuizItem): string[] {
 
 /** 글 한 덩어리와 그 글이 가리킨 사실. 사실 대조의 단위다. */
 export interface FactBox {
-  /** 자리. 예: "slides[3]", "quiz.items[0]", "worksheet", "flow[1]" */
+  /** 자리. 예: "slides[3]", "quiz.items[0]", "worksheet", "flow[1]", "flow[1].title" */
   where: string;
   /** 누가 읽는 글인가. 숫자 대조(factIssues)는 아이가 읽는 글만 본다. */
   reader: 'child' | 'teacher';
@@ -62,7 +62,7 @@ export interface FactBox {
  * 아이가 읽는 글(childStrings)과 교사가 읽는 글(teacherStrings)은 빠짐없이 어느 상자에 든다.
  * 빼는 것은 대조의 기준이 되는 것뿐이다: 사실의 문장과 출처, 그림의 권리 정보.
  * 묶는 단위: 낱말 풀이 하나, 그림 설명 하나, 읽기 자료 한 편, 수업 화면 한 장(진행 메모는 따로), 학습지 전체(풀이 포함), 퀴즈 문항 하나, 카드 한 장,
- * 그 밖의 선택 자료 하나, 흐름의 단계 하나, 그리고 사실을 가리킬 칸이 없는 교사용 글(소개, 목표, 준비물, 오개념, 평가, 교사 메모, 인쇄 안내).
+ * 그 밖의 선택 자료 하나, 흐름의 단계 하나(이름은 따로. 수업 화면에도 보인다), 그리고 사실을 가리킬 칸이 없는 교사용 글(소개, 목표, 준비물, 오개념, 평가, 교사 메모, 인쇄 안내).
  */
 export function factBoxes(from: Lesson | LoadedAddon): FactBox[] {
   if ('addon' in from) return addonBoxes(from);
@@ -91,6 +91,7 @@ export function factBoxes(from: Lesson | LoadedAddon): FactBox[] {
     else if ((m = /^assets\.cards\.cards\[(\d+)\]/.exec(path))) put(m[0], 'child', (a.cards as { cards: unknown[] }).cards[Number(m[1])], text);
     else if (/^assets\.cards\./.test(path)) put('assets.cards', 'child', {}, text);
     else if ((m = /^assets\.(\w+)\./.exec(path))) put(`assets.${m[1]}`, 'child', a[m[1]], text);
+    else if ((m = /^flow\[(\d+)\]\.title$/.exec(path))) put(path, 'child', lesson.flow[Number(m[1])], text);
     else if ((m = /^flow\[(\d+)\]/.exec(path))) put(m[0], 'teacher', lesson.flow[Number(m[1])], text);
     else if ((m = /^(?:misconceptions|teacher_notes)\[\d+\]/.exec(path))) put(m[0], 'teacher', {}, text);
     else put(/^\w+/.exec(path)?.[0] ?? path, 'teacher', {}, text);
@@ -153,7 +154,7 @@ function truthOf(a: LoadedAddon, b: FactBox): string[] {
 /**
  * 사실 대조에서 기계가 볼 수 있는 것.
  *  - 아이가 읽는 글의 숫자(세 자리 이상, "N년"·"N세기", "70만"·"5천" 같은 큰 수, "3·1" 같은 날짜 이름, "8월 15일" 같은 날짜)는 그 글이 가리킨 사실의 문장에 있어야 한다.
- *    글과 사실의 짝은 factBoxes() 의 상자다: 낱말 풀이, 그림 설명, 읽기 자료, 수업 화면 한 장, 학습지 전체(풀이 포함), 퀴즈 문항, 카드 한 장, 그 밖의 선택 자료 하나.
+ *    글과 사실의 짝은 factBoxes() 의 상자다: 낱말 풀이, 그림 설명, 읽기 자료, 흐름 단계의 이름, 수업 화면 한 장, 학습지 전체(풀이 포함), 퀴즈 문항, 카드 한 장, 그 밖의 선택 자료 하나.
  *    문항에서는 참이어야 하는 글만 본다 (거짓으로 낸 OX 문장과 고르기의 틀린 보기는 뺀다). 차시 이름(title)과 교사가 읽는 글은 보지 않는다.
  *  - 어디에서도 가리키지 않는 사실이 없어야 한다.
  *  - 사실의 문장은 한 문장이어야 한다 (둘이면 따로 확인할 수 있게 나눈다).
