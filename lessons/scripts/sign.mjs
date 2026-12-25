@@ -39,10 +39,18 @@ let kindSeen;
 
 function main() {
   const args = parseArgs(process.argv.slice(2), { flags: ['--by', '--result', '--verdict', '--note'], bools: ['--all'] });
-  const [id, kind, ...rest] = args._;
+  // 앞에 열쇠를 여럿 적을 수 있다: 한 번에 읽고 한 번에 적는다 (5-2/1/01#test 5-2/1/01#escape owner)
+  const n = args._.findIndex((a) => !/^[3-6]-[12]\//.test(a));
+  const keys = [...new Set(args._.slice(0, n < 0 ? undefined : n))];
+  const [kind, ...rest] = n < 0 ? [] : args._.slice(n);
   kindSeen = kind;
-  if (!id || !kind) usage('묶음 id 와 종류를 적습니다');
-  if (!c.hasLesson(id)) refuse(`${id} 묶음의 명세가 없습니다 (${rel(c.lessonFile(id))})`);
+  if (!keys.length || !kind) usage('묶음 id 와 종류를 적습니다');
+  for (const key of keys) if (!c.hasKey(key)) refuse(`${key} ${key.includes('#') ? '곁자료가' : '묶음의 명세가'} 없습니다 (${rel(c.keyFile(key))})`);
+  for (const key of keys) signOne(key, kind, rest, args);
+  return 0;
+}
+
+function signOne(id, kind, rest, args) {
   const by = args.flags['--by'];
   const problem = byProblem(by);
   if (problem) refuse(problem);
@@ -55,10 +63,10 @@ function main() {
     if (e instanceof c.SpecError) refuse(`명세에 고칠 곳이 있어 기록하지 않습니다. 먼저 고칩니다:\n${e.issues.map((i) => `  - ${i}`).join('\n')}`);
     throw e;
   }
-  const file = c.lessonFile(id);
-  const lesson = c.parseLessonText(fs.readFileSync(file, 'utf8'), file);
+  const file = c.keyFile(id);
+  const lesson = c.parseKeyText(id, fs.readFileSync(file, 'utf8'), file);
   const date = today();
-  const check = (next) => c.parseLessonText(next, file);
+  const check = (next) => c.parseKeyText(id, next, file);
 
   // 같은 사람의 다른 철자. "서로 다른 두 사람"은 reviewerKey() 로 세므로 철자가 달라도 한 사람이다.
   // 그대로 적으면 기록을 읽는 사람이 두 사람으로 오해하고, 두 사람째 확인을 받은 줄 안다.
@@ -109,7 +117,6 @@ function main() {
   // 공개까지 남은 것. 초안에서는 정보이고, 공개된 차시를 고치는 중이면 무엇을 다시 받아야 하는지 알려 준다.
   const gaps = c.publishGaps(id);
   console.log(gaps.length ? `공개까지 남은 것 ${gaps.length}가지:\n${gaps.map((g) => `  - ${g}`).join('\n')}` : '공개 조건을 모두 채웠습니다. 공개(status: published)는 날쌤이 적습니다.');
-  return 0;
 }
 
 try {

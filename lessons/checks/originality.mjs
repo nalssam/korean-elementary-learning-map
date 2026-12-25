@@ -287,15 +287,13 @@ function allowList() {
 }
 
 /** 차시 하나의 검사 대상 파일: lesson.yaml, 그 묶음의 SVG 그림 전부, 전개도 모듈 (지문에 드는 글 파일과 같은 범위) */
-function lessonFiles(id) {
-  const files = [c.lessonFile(id)];
-  const media = path.join(c.lessonDir(id), 'media');
+function filesOf(key) {
+  const files = [c.keyFile(key)];
+  const media = path.join(path.dirname(c.keyFile(key)), 'media');
   if (fs.existsSync(media)) for (const f of fs.readdirSync(media).sort()) if (f.toLowerCase().endsWith('.svg')) files.push(path.join(media, f));
   try {
-    const lesson = c.parseLessonText(fs.readFileSync(c.lessonFile(id), 'utf8'), c.lessonFile(id));
-    const mod = c.papercraftModuleFile(lesson);
-    if (mod && fs.existsSync(mod)) files.push(mod);
-  } catch { /* 형식 오류가 있으면 모듈 이름을 알 수 없다. lesson.yaml 과 그림은 그대로 본다 */ }
+    for (const f of c.moduleFiles(key)) if (fs.existsSync(f)) files.push(f);
+  } catch { /* 형식 오류가 있으면 모듈 이름을 알 수 없다. 명세와 그림은 그대로 본다 */ }
   return files;
 }
 
@@ -307,7 +305,7 @@ function main() {
     args = parseArgs(process.argv.slice(2), { bools: ['--record', '--registry'] });
     if (!args.bools.has('--registry') && args._.length === 0) throw new UsageError('검사할 묶음 id 를 적습니다');
     if (args.bools.has('--registry') && args._.length) throw new UsageError('--registry 는 묶음 id 와 함께 쓰지 않습니다. 따로 돌립니다');
-    for (const id of args._) if (!c.hasLesson(id)) throw new UsageError(`${id} 묶음의 명세가 없습니다 (${rel(c.lessonFile(id))})`);
+    for (const key of args._) if (!c.hasKey(key)) throw new UsageError(`${key} ${key.includes('#') ? '곁자료가' : '묶음의 명세가'} 없습니다 (${rel(c.keyFile(key))})`);
   } catch (e) {
     if (e instanceof UsageError) { console.error(`${e.message}\n\n${USAGE}`); return 2; }
     throw e;
@@ -324,7 +322,7 @@ function main() {
 
   const targets = args.bools.has('--registry')
     ? [{ key: 'registry', files: [path.join(c.contentDir(), 'registry.yaml')], pages: store.pages }]
-    : args._.map((id) => ({ key: id, files: lessonFiles(id), pages: store.pages.filter((p) => p.semester === id.split('/')[0]) }));
+    : args._.map((key) => ({ key, files: filesOf(key), pages: store.pages.filter((p) => p.semester === key.split('/')[0]) }));
 
   for (const t of targets) {
     lines.push('', t.key === 'registry' ? `차시표 (${rel(t.files[0])})` : t.key);
@@ -335,8 +333,9 @@ function main() {
         continue;
       }
     } else {
-      const b = c.findBundle(t.key);
-      const { problems, missing } = storeCoverage(store.pages, b.semester.id, b.pages);
+      const { id, kind } = c.splitKey(t.key);
+      const b = c.findBundle(id);
+      const { problems, missing } = storeCoverage(store.pages, b.semester.id, kind === 'unit_test' ? c.unitPages(b.unit) : b.pages);
       if (problems.length) {
         for (const p of problems) lines.push(`  ${p}`);
         failed = true;
@@ -347,7 +346,7 @@ function main() {
     const found = t.files.flatMap((f) => compareFile(fs.readFileSync(f, 'utf8'), t.pages, allow, f).map((r) => ({ ...r, file: f })));
     const fails = found.filter((r) => r.level === 'fail');
     for (const r of found) {
-      const where = `${t.key === 'registry' ? rel(r.file) : path.relative(c.lessonDir(t.key), r.file).split(path.sep).join('/')} ${r.line === r.lineEnd ? r.line : `${r.line}~${r.lineEnd}`}번째 줄`;
+      const where = `${t.key === 'registry' ? rel(r.file) : path.relative(path.dirname(c.keyFile(t.key)), r.file).split(path.sep).join('/')} ${r.line === r.lineEnd ? r.line : `${r.line}~${r.lineEnd}`}번째 줄`;
       const head = r.level === 'fail' ? '고칠 것' : '알림   ';
       lines.push(`  ${head}  ${where}: ${r.page}과 한글 ${r.hangul}자가 이어서 같습니다`);
     }
@@ -365,15 +364,14 @@ function main() {
       setRecord(file, ['originality'], { by: store.guard, date, seal: c.registrySeal() }, (next) => c.parseSpecText(Registry, next, file));
       lines.push(`  기록했습니다: 차시표의 originality (${store.guard}, ${date})`);
     } else {
-      const id = t.key;
-      const file = c.lessonFile(id);
-      const last = c.parseLessonText(fs.readFileSync(file, 'utf8'), file).reviews.at(-1);
+      const file = c.keyFile(t.key);
+      const last = c.parseKeyText(t.key, fs.readFileSync(file, 'utf8'), file).reviews.at(-1);
       if (last && last.date > date) {
         lines.push(`  기록하지 못했습니다: 마지막 검수 기록의 날짜(${last.date})가 오늘(${date})보다 늦습니다. 그 기록의 날짜를 확인합니다`);
         failed = true;
         continue;
       }
-      appendRecord(file, ['reviews'], { kind: 'originality', by: store.guard, date, result: 'pass', seal: c.sealsOf(id).lesson }, (next) => c.parseLessonText(next, file), { after: 'status' });
+      appendRecord(file, ['reviews'], { kind: 'originality', by: store.guard, date, result: 'pass', seal: c.sealsOf(t.key).lesson }, (next) => c.parseKeyText(t.key, next, file), { after: 'status' });
       lines.push(`  기록했습니다: reviews 에 originality pass (${store.guard}, ${date})`);
     }
   }

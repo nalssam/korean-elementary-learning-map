@@ -6,25 +6,29 @@
 // 차례
 //   1. 뿌리와 오류            ROOT · contentDir · distDir · cacheDir · SpecError · parseSpecText
 //   2. 차시표                 loadRegistry · allBundles · findBundle · bundleOf · findByPage · unitPages
-//   3. 차시 명세              loadLesson · lessonIds · orphanLessons · visibleLessons · lessonPaths
+//   3. 차시 명세              loadLesson · lessonIds · orphanLessons
+//   3-2. 곁자료               splitKey · keyFile · hasKey · parseKeyText · moduleFiles · addonKinds · loadAddon · visibleAddons · loadMaterial · orphanAddons
+//                            visibleLessons · lessonPaths · isPublic · showDrafts
 //   4. 주소와 이름            lessonRoute · fileRoute · absoluteUrl · downloadName · 표시용 이름표
-//   5. 가리키는 것 풀기       getMedia · mediaRoute · mediaFile · shownMedia · getFact · termMeaning · creditShort · creditFull · creditList
-//   6. 흐름·퀴즈·인쇄물       flowByLesson · quizByLesson · answerText · slideNotes · worksheetKey · printJobs · pptxFile · deckCards · scored · splitFrame · xmlText
+//   5. 가리키는 것 풀기       getMedia · mediaRoute · mediaFile · shownMedia · getFact · getPassage · getQuizItem · termMeaning · creditShort · creditFull · creditList
+//   6. 흐름·퀴즈·인쇄물       flowByLesson · quizByLesson · answerText · slideNotes · worksheetKey · printJobs · printPaths · pptxFile · deckCards · scored · splitFrame · xmlText
 //   7. 검수와 공개            sealsOf · reviewState · publishGaps · registryOriginality · reviewedOn · footerNotice · sheetFooter
 //   8. 성취기준               standardSummary · standardsOf
 //   9. 글 뽑기 (검사용)       childStrings · teacherStrings · recordStrings
-//  10. 플랫폼 페이지          catalog · readyKinds · formatLine · semesterProgress · unitProgress · lessonNeighbours · courseLine · stageFooter
+//  10. 플랫폼 페이지          catalog · materialsOf · readyKinds · formatLine · semesterProgress · unitProgress · lessonNeighbours · courseLine · stageFooter
 //                            slidePhase · thumbRoute · thumbFile · loadUpdates · visibleUpdates
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LineCounter, parseDocument, visit } from 'yaml';
+import { ADDON, ADDON_KINDS, ADDON_SCHEMA, SHEET_PARTS, addonRefs, factUseOf, formatOf, isAddonKind, isPlay, mediaUseOf, scenesOf, sheetsOf } from '../schema/addon.ts';
+import type { Addon, AddonKind, MaterialKind, SheetPart } from '../schema/addon.ts';
 import { lessonsOf } from '../schema/common.ts';
 import type { PrintSpec } from '../schema/common.ts';
 import {
   BLANK, Lesson, OPTIONAL_ASSET_KINDS, REVIEW_KINDS, drawsPainProblem, factUses, leafBlocksOf, mediaUseProblem, mediaUses, painfulUseProblem,
 } from '../schema/lesson.ts';
-import type { AssetKind, Fact, FlowStep, Media, OptionalAssetKind, QuizItem, ReviewKind } from '../schema/lesson.ts';
+import type { Fact, FlowStep, Media, OptionalAssetKind, QuizItem, Review, ReviewKind, Status } from '../schema/lesson.ts';
 import { Registry } from '../schema/registry.ts';
 import type { RegistryBundle, RegistrySemester, RegistryUnit } from '../schema/registry.ts';
 import { Updates } from '../schema/updates.ts';
@@ -32,10 +36,10 @@ import type { UpdateEntry } from '../schema/updates.ts';
 import { siteUrl } from './origin.ts';
 import { factSeal, fileSeal, lessonSeal, registrySeal as sealOfRegistry } from './seal.ts';
 import {
-  ACTIVITY_LABEL, ASSET_LABEL, ASSET_ROUTE, CARDS_PER_SIDE, KIND_ORDER, LICENCE_LABEL, MARK, MEDIA_KIND_LABEL, ORIENTATION_LABEL, PRINT_DEFAULT,
-  REVIEW_LABEL, SITE,
+  ACTIVITY_LABEL, ASSET_LABEL, ASSET_ROUTE, CARDS_PER_SIDE, KIND_ORDER, LICENCE_LABEL, MARK, MEDIA_KIND_LABEL, ORIENTATION_LABEL, PART_LABEL, PRINT_DEFAULT,
+  REVIEW_LABEL, SITE, hasQr,
 } from './site.ts';
-import type { PagedAssetKind, PrintInfo, PrintKind, RoutedKind } from './site.ts';
+import type { PrintInfo, PrintKind, RoutedKind } from './site.ts';
 
 // ═════════════════════════════ 1. 뿌리와 오류 ═════════════════════════════
 
@@ -262,10 +266,22 @@ export interface BundleRef {
   index: number;
 }
 
+// 차시표를 읽은 값마다 한 번만 편다. 목록 한 줄을 만들 때마다 254 묶음을 다시 펴면 그것이 빌드 시간의 대부분이 된다.
+const spread = new WeakMap<Registry, { list: BundleRef[]; byId: Map<string, BundleRef> }>();
+function bundles(): { list: BundleRef[]; byId: Map<string, BundleRef> } {
+  const registry = loadRegistry();
+  let hit = spread.get(registry);
+  if (!hit) { const list = spreadBundles(registry); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
+  return hit;
+}
+
 /** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서 */
 export function allBundles(): BundleRef[] {
+  return [...bundles().list];
+}
+function spreadBundles(registry: Registry): BundleRef[] {
   const out: BundleRef[] = [];
-  for (const semester of loadRegistry().semesters)
+  for (const semester of registry.semesters)
     for (const unit of semester.units)
       for (const bundle of unit.bundles) {
         out.push({
@@ -279,7 +295,7 @@ export function allBundles(): BundleRef[] {
 }
 
 export function findBundle(id: string): BundleRef | undefined {
-  return allBundles().find((b) => b.id === id);
+  return bundles().byId.get(id);
 }
 
 /** 차시표의 값(차시 번호·쪽수·단원명·성취기준). 명세에는 이 값들이 없으므로 여기에서 얻는다. */
@@ -313,7 +329,16 @@ export function hasLesson(id: string): boolean {
 }
 
 interface Entry {
+  /** 차시 명세. 곁자료이면 차시에 그 곁자료를 얹은 보기(view)다. */
   lesson: Lesson;
+  /** 이 파일 자신의 상태·검수 기록·사실 (공개 조건과 지문이 보는 것). 차시 명세이면 lesson 과 같다. */
+  own: { status: Status; reviews: Review[]; facts: Fact[] };
+  /** media 의 file 이 기대는 폴더 */
+  dir: string;
+  /** 곁자료일 때만 */
+  addon?: Addon;
+  /** 곁자료일 때만: 아직 공개되지 않아 이 곁자료를 붙드는 묶음 */
+  held?: string[];
   /** 명세에 적은 칸만, 형식이 읽은 값으로 (지문을 낼 때 쓴다. 기본값으로 채운 칸은 들어 있지 않다) */
   raw: unknown;
   /** 이 파일들이 바뀌면 다시 읽는다: 그림, 전개도 모듈, 가리키는 앞 묶음의 명세와 그 묶음이 기대는 파일 */
@@ -351,41 +376,22 @@ export function papercraftModuleFile(lesson: Lesson): string | undefined {
   return a.state === 'ready' ? path.join(ROOT, 'generators', 'papercraft', 'modules', `${a.module}.ts`) : undefined;
 }
 
-// 명세를 읽고 차시표·파일·같은 단원의 앞 묶음과 맞는지까지 본다. 공개 조건(검수 기록과 지문)은 보지 않는다.
-// 지문과 검수 상태를 묻는 함수(sealsOf·reviewState·publishGaps)는 이것을 쓴다. 공개된 차시를 고친 뒤에도 무엇이 남았는지 읽을 수 있어야 해서다.
-function readEntry(id: string): Entry {
-  const file = lessonFile(id);
-  const ref = findBundle(id);
-  if (!ref) throw new SpecError(file, [`차시표(content/registry.yaml)에 ${id} 가 없습니다. 폴더 이름이 차시표의 묶음 id 와 같은지 봅니다`]);
-  if (!fs.existsSync(file)) throw new SpecError(file, [`${id} 묶음의 명세(lesson.yaml)가 아직 없습니다`]);
-  const stampOf = (deps: string[]) => [registryFile(), file, ...deps].map(mtime).join('|');
-  const hit = cache.get(file);
-  if (hit && hit.stamp === stampOf((hit.value as Entry).deps)) return hit.value as Entry;
+// ── 차시 명세와 곁자료를 읽을 때 같이 쓰는 것 ──
 
-  const { data: lesson, raw: read, lineOf } = parseSpecText<Lesson>(Lesson, fs.readFileSync(file, 'utf8'), file);
-  const raw = written(read, lesson);
-  const at = (p: (string | number)[]) => `${lineOf(p)}번째 줄 · ${where(p)}`;
-  const issues: string[] = [];
-  const deps = new Set<string>();
-  if (lesson.id !== id) issues.push(`id: 파일이 놓인 폴더(${id})와 다릅니다 (지금: ${lesson.id}). id 를 ${id} 로 고칩니다`);
-  for (const m of lesson.media) {
-    const mediaPath = path.join(lessonDir(id), m.file);
+// 그림 파일이 제자리에 그대로 있는가
+function checkMediaFiles(media: Media[], dir: string, folder: string, deps: Set<string>, issues: string[]): void {
+  for (const m of media) {
+    const mediaPath = path.join(dir, m.file);
     deps.add(mediaPath); // 그림 파일만 바꿔 끼워도 다시 읽는다
     if (!fs.existsSync(mediaPath)) issues.push(`media · ${m.id}: 파일이 없습니다 (${m.file})`);
     // 바로 가기(심볼릭 링크)를 그대로 복사하면 묶음 밖의 파일이 사이트에 실린다 (명세는 낯선 사람의 PR 로도 들어온다).
     // 이름의 대소문자만 다른 파일은 macOS·Windows 에서는 읽히다가 배포하는 리눅스에서 '파일이 없습니다'가 된다.
-    else if (fs.realpathSync.native(mediaPath) !== path.join(fs.realpathSync.native(lessonDir(id)), m.file)) issues.push(`media · ${m.id}: 그림 파일을 이 묶음의 media/ 폴더에 그대로 넣습니다. 바로 가기(심볼릭 링크)이거나 파일 이름의 대소문자가 다릅니다 (${m.file})`);
+    else if (fs.realpathSync.native(mediaPath) !== path.join(fs.realpathSync.native(dir), m.file)) issues.push(`media · ${m.id}: 그림 파일을 이 묶음의 ${folder} 폴더에 그대로 넣습니다. 바로 가기(심볼릭 링크)이거나 파일 이름의 대소문자가 다릅니다 (${m.file})`);
   }
-  // 전개도 모듈도 이 차시의 내용이다 (도안의 그림과 조각 이름). 고치면 다시 읽고, 지문에 넣는다.
-  const moduleFile = papercraftModuleFile(lesson);
-  if (moduleFile) deps.add(moduleFile);
+}
 
-  // 차시표를 봐야 알 수 있는 것
-  if (lesson.facts.length === 0 && ref.role !== 'review') issues.push('facts: 이 차시의 사실을 하나 이상 적습니다 (단원 정리 묶음만 비워 둘 수 있습니다)');
-  const cards = lesson.assets.cards.state === 'ready' ? lesson.assets.cards : undefined;
-  if (cards && cards.collect.length > 0 && ref.role !== 'review') issues.push('assets · cards · collect: 단원 덱은 단원 정리(차시표의 role: review) 묶음에서만 만듭니다');
-
-  // 같은 단원의 앞 묶음을 가리키는 것 ("05/f3", "05/rain-gauge", collect)
+// 같은 단원의 앞 묶음을 읽는다 ("05/f3", "05/rain-gauge", collect). refs() 는 읽은 묶음의 id
+function unitReader(ref: BundleRef, deps: Set<string>, issues: string[]): { other: (bundleId: string, what: string) => Entry | undefined; refs: () => string[] } {
   const unitPrefix = `${ref.semester.id}/${ref.unit.no}/`;
   const others = new Map<string, Entry | undefined>();
   const other = (bundleId: string, what: string): Entry | undefined => {
@@ -407,13 +413,48 @@ function readEntry(id: string): Entry {
     others.set(bundleId, found);
     return found;
   };
+  return { other, refs: () => [...others.entries()].filter(([, l]) => l).map(([b]) => unitPrefix + b) };
+}
+
+// 빌려 온 그림의 지문: 읽은 그대로의 값(기본값을 채우기 전)과 파일 내용
+const mediaSeal = (from: Entry, m: Media) => [
+  ((from.raw as { media?: { id?: unknown }[] }).media ?? []).find((x) => x?.id === m.id) ?? m.id,
+  fileSeal(path.join(from.dir, m.file)),
+];
+const sorted = (borrowed: Map<string, unknown>) => [...borrowed.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+// 명세를 읽고 차시표·파일·같은 단원의 앞 묶음과 맞는지까지 본다. 공개 조건(검수 기록과 지문)은 보지 않는다.
+// 지문과 검수 상태를 묻는 함수(sealsOf·reviewState·publishGaps)는 이것을 쓴다. 공개된 차시를 고친 뒤에도 무엇이 남았는지 읽을 수 있어야 해서다.
+function readEntry(id: string): Entry {
+  const file = lessonFile(id);
+  const ref = findBundle(id);
+  if (!ref) throw new SpecError(file, [`차시표(content/registry.yaml)에 ${id} 가 없습니다. 폴더 이름이 차시표의 묶음 id 와 같은지 봅니다`]);
+  if (!fs.existsSync(file)) throw new SpecError(file, [`${id} 묶음의 명세(lesson.yaml)가 아직 없습니다`]);
+  const stampOf = (deps: string[]) => [registryFile(), file, ...deps].map(mtime).join('|');
+  const hit = cache.get(file);
+  if (hit && hit.stamp === stampOf((hit.value as Entry).deps)) return hit.value as Entry;
+
+  const { data: lesson, raw: read, lineOf } = parseSpecText<Lesson>(Lesson, fs.readFileSync(file, 'utf8'), file);
+  const raw = written(read, lesson);
+  const at = (p: (string | number)[]) => `${lineOf(p)}번째 줄 · ${where(p)}`;
+  const issues: string[] = [];
+  const deps = new Set<string>();
+  if (lesson.id !== id) issues.push(`id: 파일이 놓인 폴더(${id})와 다릅니다 (지금: ${lesson.id}). id 를 ${id} 로 고칩니다`);
+  checkMediaFiles(lesson.media, lessonDir(id), 'media/', deps, issues);
+  // 전개도 모듈도 이 차시의 내용이다 (도안의 그림과 조각 이름). 고치면 다시 읽고, 지문에 넣는다.
+  const moduleFile = papercraftModuleFile(lesson);
+  if (moduleFile) deps.add(moduleFile);
+
+  // 차시표를 봐야 알 수 있는 것
+  if (lesson.facts.length === 0 && ref.role !== 'review') issues.push('facts: 이 차시의 사실을 하나 이상 적습니다 (단원 정리 묶음만 비워 둘 수 있습니다)');
+  const cards = lesson.assets.cards.state === 'ready' ? lesson.assets.cards : undefined;
+  if (cards && cards.collect.length > 0 && ref.role !== 'review') issues.push('assets · cards · collect: 단원 덱은 단원 정리(차시표의 role: review) 묶음에서만 만듭니다');
+
+  // 같은 단원의 앞 묶음을 가리키는 것 ("05/f3", "05/rain-gauge", collect)
+  const { other, refs } = unitReader(ref, deps, issues);
   // 빌려 온 것은 이 묶음의 지문에 들어간다. 앞 묶음에서 그것을 고치면 이 묶음의 검수 기록도 없는 것이 된다.
   // 그림은 읽은 그대로의 값(기본값을 채우기 전)과 파일 내용을 넣는다. 형식에 기본값이 새로 생겨도 지문이 바뀌지 않는다.
   const borrowed = new Map<string, unknown>();
-  const mediaSeal = (from: Entry, m: Media) => [
-    ((from.raw as { media?: { id?: unknown }[] }).media ?? []).find((x) => x?.id === m.id) ?? m.id,
-    fileSeal(path.join(lessonDir(from.lesson.id), m.file)),
-  ];
   const painfulRefs = new Set<string>();
   for (const u of factUses(lesson)) {
     if (isLocal(u.ref)) continue;
@@ -489,10 +530,10 @@ function readEntry(id: string): Entry {
   if (issues.length) throw new SpecError(file, issues);
 
   const entry: Entry = {
-    lesson, raw,
+    lesson, own: lesson, dir: lessonDir(id), raw,
     deps: [...deps],
-    refs: [...others.entries()].filter(([, l]) => l).map(([b]) => unitPrefix + b),
-    borrowed: [...borrowed.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    refs: refs(),
+    borrowed: sorted(borrowed),
     sealed: moduleFile ? [moduleFile] : [],
   };
   cache.set(file, { stamp: stampOf(entry.deps), value: entry });
@@ -504,24 +545,25 @@ const REOPEN_HINT = 'status: 공개된 차시를 고칠 때는 같은 커밋에�
 /** 공개된 차시가 가리키는 앞 묶음이 공개되어 있지 않을 때(초안이거나, 고쳐서 공개 조건을 잃었을 때) 맨 끝에 붙이는 안내 */
 const WAIT_HINT = 'status: 가리키는 묶음이 공개되어 있지 않은 동안에는 이 묶음도 status 를 draft 로 둡니다 (가리키는 묶음을 고치는 중이면 같은 커밋에서 draft 로 되돌립니다). 가리키는 묶음을 공개한 뒤에 날쌤이 published 로 적습니다. 빌려 온 사실·그림·카드가 그대로이면 이 묶음의 검수 기록은 그대로 맞습니다';
 
-// 읽고, 공개된 차시이면 공개 조건(검수 기록과 지문)까지 본다. 페이지와 빌드가 쓰는 길이다.
+// published 라고 적힌 것이 공개 조건(검수 기록과 지문)을 갖추었는지 본다. key 는 "5-2/1/01" 이나 "5-2/1/01#test"
+function guardPublished(key: string, entry: Entry, file: string): Entry {
+  if (entry.lesson.status !== 'published') return entry;
+  const gaps = gapsOf(key, entry);
+  if (!gaps.length) return entry;
+  const edited = Object.values(reviewStateOf(entry)).includes('stale');
+  // 이 묶음은 그대로인데 가리키는 앞 묶음이 다시 검수에 들어간 것이면, 할 일은 "이 묶음도 draft 로"이다. 문구만으로는 알 수 없어서 덧붙인다.
+  const waiting = !entry.addon && entry.refs.some((ref) => { const from = readEntry(ref); return from.lesson.status !== 'published' || gapsOf(ref, from).length > 0; });
+  // 사실마다 같은 문구가 열아홉 줄 나오지 않게, 확인이 모자란 사실은 한 줄로 묶는다 (publishGaps() 는 사실마다 한 줄을 그대로 준다)
+  const short = new Set((entry.unconfirmed ?? []).map((u) => u.line));
+  const ids = (entry.unconfirmed ?? []).map((u) => u.id);
+  const lines = gaps.filter((g) => !short.has(g)).map((g) => `status: 공개(published)할 수 없습니다. ${g}`);
+  if (ids.length) lines.push(`status: 공개하려면 사실마다 서로 다른 두 확인자의 기록이 있어야 합니다. 아직 모자란 사실: ${ids.join(', ')} (npm run sign -- ${key} check <사실 id>)`);
+  throw new SpecError(file, [...lines, ...(edited ? [REOPEN_HINT] : waiting ? [WAIT_HINT] : [])], '검수 기록');
+}
+
+// 읽고, 공개된 차시이면 공개 조건까지 본다. 페이지와 빌드가 쓰는 길이다.
 function loadEntry(id: string): Entry {
-  const entry = readEntry(id);
-  if (entry.lesson.status === 'published') {
-    const gaps = gapsOf(id, entry);
-    if (gaps.length) {
-      const edited = Object.values(reviewStateOf(id, entry)).includes('stale');
-      // 이 묶음은 그대로인데 가리키는 앞 묶음이 다시 검수에 들어간 것이면, 할 일은 "이 묶음도 draft 로"이다. 문구만으로는 알 수 없어서 덧붙인다.
-      const waiting = entry.refs.some((ref) => { const from = readEntry(ref); return from.lesson.status !== 'published' || gapsOf(ref, from).length > 0; });
-      // 사실마다 같은 문구가 열아홉 줄 나오지 않게, 확인이 모자란 사실은 한 줄로 묶는다 (publishGaps() 는 사실마다 한 줄을 그대로 준다)
-      const short = new Set((entry.unconfirmed ?? []).map((u) => u.line));
-      const ids = (entry.unconfirmed ?? []).map((u) => u.id);
-      const lines = gaps.filter((g) => !short.has(g)).map((g) => `status: 공개(published)할 수 없습니다. ${g}`);
-      if (ids.length) lines.push(`status: 공개하려면 사실마다 서로 다른 두 확인자의 기록이 있어야 합니다. 아직 모자란 사실: ${ids.join(', ')} (npm run sign -- ${id} check <사실 id>)`);
-      throw new SpecError(lessonFile(id), [...lines, ...(edited ? [REOPEN_HINT] : waiting ? [WAIT_HINT] : [])], '검수 기록');
-    }
-  }
-  return entry;
+  return guardPublished(id, readEntry(id), lessonFile(id));
 }
 
 /** 차시 명세를 읽는다. 고칠 곳이 있으면 SpecError 를 던진다. id 는 "5-2/1/01" */
@@ -558,6 +600,232 @@ export function orphanLessons(): string[] {
   return out.sort();
 }
 
+// ═════════════════════════════ 3-2. 곁자료 ═════════════════════════════
+// 검수를 마친 차시 옆에 하나씩 보태는 자료: content/<id>/add/<kind>.yaml, 그 그림은 content/<id>/add/media/.
+// 곁자료는 차시와 같은 단원의 앞 묶음에 기댄다. 차시는 곁자료를 모르고(loadLesson 은 add/ 를 읽지 않는다), 곁자료끼리도 서로 가리키지 않는다.
+
+/** "5-2/1/01#test" → { id: "5-2/1/01", kind: "test" }. "#…" 이 없으면 차시 명세다. catalog() 의 key 와 같은 글이다. */
+export function splitKey(key: string): { id: string; kind?: AddonKind } {
+  const [id, kind, ...rest] = key.split('#');
+  if (kind === undefined) return { id };
+  if (rest.length || !isAddonKind(kind)) throw new Error(`곁자료의 열쇠가 아닙니다: ${key} (예: 5-2/1/01#test. 종류는 ${ADDON_KINDS.join(', ')})`);
+  return { id, kind };
+}
+const addonDir = (id: string): string => path.join(lessonDir(id), 'add');
+const addonFile = (id: string, kind: AddonKind): string => path.join(addonDir(id), `${kind}.yaml`);
+/** 열쇠가 가리키는 파일: content/5-2/1/01/lesson.yaml, content/5-2/1/01/add/test.yaml. 그 파일의 그림은 어느 쪽이든 곁의 media/ 에 있다. */
+export function keyFile(key: string): string {
+  const { id, kind } = splitKey(key);
+  return kind ? addonFile(id, kind) : lessonFile(id);
+}
+/** 그 명세나 곁자료가 있는가 */
+export function hasKey(key: string): boolean {
+  const { id, kind } = splitKey(key);
+  return kind ? addonKinds(id).includes(kind) : hasLesson(id);
+}
+/** 글을 그 열쇠의 형식으로 읽는다 (파일을 읽지 않는다). 명세와 곁자료에 함께 있는 칸(status·reviews·facts·media·corrections)을 쓰는 도구가 부른다. */
+export function parseKeyText(key: string, text: string, file: string): Lesson | Addon {
+  const { kind } = splitKey(key);
+  return kind ? parseSpecText<Addon>(ADDON_SCHEMA[kind], text, file).data : parseLessonText(text, file);
+}
+/** 그 열쇠의 자료만 쓰는 코드 파일: 페이퍼크래프트의 전개도 모듈, 놀이 곁자료의 장면 코드. 지문과 베끼기 검사에 든다. 절대 경로 */
+export function moduleFiles(key: string): string[] {
+  const file = keyFile(key);
+  const doc = parseKeyText(key, fs.readFileSync(file, 'utf8'), file);
+  if ('kind' in doc) return scenesOf(doc).map((f) => path.join(ROOT, f));
+  const module = papercraftModuleFile(doc);
+  return module ? [module] : [];
+}
+/** 이 묶음에 파일이 있는 곁자료 종류, KIND_ORDER 차례 (공개되지 않은 것도) */
+export function addonKinds(id: string): AddonKind[] {
+  let names: string[];
+  try { names = fs.readdirSync(addonDir(id)); } catch { return []; }
+  const has = new Set(names);
+  return KIND_ORDER.filter((k): k is AddonKind => isAddonKind(k) && has.has(`${k}.yaml`));
+}
+
+const LEVELS = ['none', 'care', 'no_play'] as const;
+type Level = (typeof LEVELS)[number];
+const heavier = (a: Level, b: Level): Level => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
+
+// 차시에 곁자료를 얹은 보기. Lesson 꼴이라 getFact·getMedia·scored·sheetFooter·footerNotice·Base·Sheet 가 그대로 돈다.
+function viewOf(host: Lesson, a: Addon, open: boolean): Lesson {
+  const level = heavier(host.sensitivity.level, a.sensitivity?.level ?? 'none');
+  const note = a.sensitivity?.note ?? host.sensitivity.note;
+  return {
+    ...host,
+    status: open ? 'published' : 'draft',
+    reviews: a.reviews, corrections: a.corrections, teacher_notes: a.teacher_notes,
+    sensitivity: { level, ...(note ? { note } : {}) },
+    facts: [...host.facts, ...a.facts],
+    media: [...host.media, ...a.media.map((m) => ({ ...m, file: `add/${m.file}` }))],
+    // 컬러링은 차시 명세에도 자리가 있는 종류다. 그 자리에 넣어 주면 컬러링 페이지가 어느 쪽에서 왔는지 몰라도 된다.
+    ...(a.kind === 'coloring' ? { assets: { ...host.assets, coloring: { state: 'ready' as const, title: a.title, ...(a.print ? { print: a.print } : {}), ...a.body } } } : {}),
+  };
+}
+
+// 곁자료를 읽고 차시·파일·앞 묶음과 맞는지까지 본다. 공개 조건은 보지 않는다 (readEntry 와 같은 자리다).
+function readAddon(id: string, kind: AddonKind): Entry {
+  const file = addonFile(id, kind);
+  if (!fs.existsSync(file)) throw new SpecError(file, [`${id} 묶음에 곁자료 ${kind} 가 없습니다`]);
+  const stampOf = (deps: string[]) => [registryFile(), file, ...deps].map(mtime).join('|');
+  const hit = cache.get(file);
+  if (hit && hit.stamp === stampOf((hit.value as Entry).deps)) return hit.value as Entry;
+
+  const ref = findBundle(id);
+  if (!ref || !hasLesson(id)) throw new SpecError(file, [`곁자료가 붙을 차시 명세(${id}/lesson.yaml)가 없습니다`]);
+  let host: Entry;
+  try { host = readEntry(id); } catch (e) {
+    if (!(e instanceof SpecError)) throw e;
+    throw new SpecError(file, ['차시 명세에 고칠 곳이 있어 읽지 못했습니다. 차시 명세부터 고칩니다']);
+  }
+  const { data: addon, raw: read, lineOf } = parseSpecText<Addon>(ADDON_SCHEMA[kind], fs.readFileSync(file, 'utf8'), file);
+  const raw = written(read, addon);
+  const at = (p: (string | number)[]) => `${lineOf(p)}번째 줄 · ${where(p)}`;
+  const issues: string[] = [];
+  const scenes = scenesOf(addon).map((f) => path.join(ROOT, f));
+  const deps = new Set<string>([lessonFile(id), ...host.deps, ...scenes]);
+  const lesson = host.lesson;
+  for (const f of scenes) if (!fs.existsSync(f)) issues.push(`body: 장면 코드 파일이 없습니다 (${path.relative(ROOT, f)})`);
+
+  if (addon.id !== id) issues.push(`id: 파일이 놓인 폴더(${id})와 다릅니다 (지금: ${addon.id}). id 를 ${id} 로 고칩니다`);
+  if (kind === 'unit_test' && ref.role !== 'review') issues.push('kind: 단원평가지는 단원 정리(차시표의 role: review) 묶음에만 둡니다');
+  if (kind in lesson.assets && lesson.assets[kind as OptionalAssetKind].state === 'ready') issues.push(`kind: 차시 명세의 assets.${kind} 가 이미 ready 입니다. 한 종류는 한 곳에만 둡니다`);
+  if (addon.sensitivity && heavier(lesson.sensitivity.level, addon.sensitivity.level) !== addon.sensitivity.level) issues.push(`${at(['sensitivity', 'level'])}: 차시(${lesson.sensitivity.level})보다 가볍게 적을 수 없습니다. 이 칸을 지우면 차시의 것을 잇습니다`);
+  const own = new Set(addon.facts.map((f) => f.id));
+  for (const f of lesson.facts) if (own.has(f.id)) issues.push(`facts: 차시에 이미 있는 사실 id 입니다: ${f.id}`);
+  const pictures = new Map(addon.media.map((m) => [m.id, m]));
+  for (const m of lesson.media) if (pictures.has(m.id)) issues.push(`media: 차시에 이미 있는 그림 id 입니다: ${m.id}`);
+  checkMediaFiles(addon.media, addonDir(id), 'add/media/', deps, issues);
+
+  const { other, refs } = unitReader(ref, deps, issues);
+  const view = viewOf(lesson, addon, false);
+  const { level } = view.sensitivity;
+  if (level === 'no_play' && isPlay(kind)) issues.push('kind: sensitivity 가 no_play 인 차시에는 놀이 자료를 두지 않습니다');
+  // 빌려 온 것은 이 곁자료의 지문에 들어간다. 차시에서 그것을 고치면 이 곁자료의 검수 기록도 낡는다. 빌리지 않은 것을 고치면 그대로다.
+  const borrowed = new Map<string, unknown>([['level', level]]);
+  // "f3" 은 이 차시의 것, "05/f3" 은 앞 묶음의 것
+  const find = (r: string, what: string): { from: Entry; id: string } | undefined => {
+    if (isLocal(r)) return { from: host, id: r };
+    const [bundleId, x] = r.split('/');
+    const from = other(bundleId, what);
+    return from && { from, id: x };
+  };
+  const painful = new Set<string>();
+  const factOf = (r: string, what: string): Fact | undefined => {
+    const mine = addon.facts.find((f) => f.id === r);
+    if (mine) return mine;
+    const hit = find(r, what);
+    const fact = hit?.from.lesson.facts.find((f) => f.id === hit.id);
+    if (hit && !fact) issues.push(`${what}: 없는 사실 id 입니다: ${r}`);
+    if (fact) borrowed.set(`fact ${r}`, [factSeal(fact), fact.painful]);
+    return fact;
+  };
+  for (const r of addonRefs(addon)) {
+    const what = at(r.path);
+    if (r.to === 'facts') {
+      const fact = factOf(r.ref, what);
+      if (!fact?.painful) continue;
+      painful.add(r.ref);
+      const p = painfulUseProblem(r.ref, factUseOf(kind, r));
+      if (p) issues.push(`${what}: ${p}`);
+    } else if (r.to === 'media') {
+      const mine = pictures.get(r.ref);
+      const hit = mine ? undefined : find(r.ref, what);
+      const m = mine ?? hit?.from.lesson.media.find((x) => x.id === hit.id);
+      if (!m) { if (hit) issues.push(`${what}: 없는 그림 id 입니다: ${r.ref}`); continue; }
+      if (hit) borrowed.set(`media ${r.ref}`, mediaSeal(hit.from, m));
+      const p = mediaUseProblem(m, mediaUseOf(kind));
+      if (p) issues.push(`${what}: ${p}`);
+      // 그 그림이 가리키는 사실은 그 그림이 적힌 곳에서 푼다
+      if ((isPlay(kind) || r.graded) && m.facts.some((f) => getFact(hit ? hit.from.lesson : view, f).painful)) issues.push(`${what}: ${drawsPainProblem(r.ref)}`);
+    } else {
+      const hit = find(r.ref, what);
+      if (!hit) continue;
+      const box = hit.from.raw as { quiz?: { items?: unknown[] }; passages?: { id?: unknown }[] };
+      const n = Number(hit.id.slice(1));
+      const item = r.to === 'quiz' ? hit.from.lesson.quiz.items[n - 1] : hit.from.lesson.passages.find((p) => p.id === hit.id);
+      if (!item) { issues.push(r.to === 'quiz' ? `${what}: 차시 퀴즈에 ${n}번 문항이 없습니다 (문항은 ${hit.from.lesson.quiz.items.length}개)` : `${what}: 없는 읽기 자료 id 입니다: ${r.ref}`); continue; }
+      borrowed.set(`${r.to} ${r.ref}`, [
+        r.to === 'quiz' ? box.quiz?.items?.[n - 1] : box.passages?.find((p) => p?.id === hit.id),
+        item.facts.map((f) => factSeal(getFact(hit.from.lesson, f))),
+      ]);
+      // 읽기 자료를 가리키면 그 글이 기댄 사실도 가리킨 것이다. 놀이 자료가 읽기 자료를 거쳐 피해를 담은 사실에 닿지 못하게 한다.
+      if (r.to === 'passage') for (const f of item.facts) {
+        if (!getFact(hit.from.lesson, f).painful) continue;
+        painful.add(f);
+        const p = painfulUseProblem(f, factUseOf(kind, r));
+        if (p) issues.push(`${what}: ${p}`);
+      }
+    }
+  }
+  if (painful.size > 0 && level === 'none') issues.push(`sensitivity: 피해를 담은 사실(${[...painful].join(', ')})을 가리키면 sensitivity.level 을 care 나 no_play 로 적습니다`);
+  if (issues.length) throw new SpecError(file, issues);
+
+  const waits = [id, ...refs()];
+  const held = waits.filter((b) => readEntry(b).lesson.status !== 'published');
+  const entry: Entry = {
+    lesson: viewOf(lesson, addon, addon.status === 'published' && held.length === 0),
+    own: addon, dir: addonDir(id), addon, held, raw, deps: [...deps], refs: waits, borrowed: sorted(borrowed), sealed: scenes,
+  };
+  cache.set(file, { stamp: stampOf(entry.deps), value: entry });
+  return entry;
+}
+const readKey = (key: string): Entry => { const { id, kind } = splitKey(key); return kind ? readAddon(id, kind) : readEntry(id); };
+
+/** 읽은 곁자료 하나 */
+export interface LoadedAddon<K extends AddonKind = AddonKind> {
+  /** "5-2/1/01#test" */
+  key: string;
+  kind: K;
+  /** 파일에 적은 것 (형식이 읽은 값) */
+  addon: Addon<K>;
+  /** 차시에 얹은 보기. status 는 곁자료와 기대는 묶음이 모두 공개일 때만 published 다. isPublic·sheetFooter·scored·getFact·getMedia 에 넘긴다. */
+  view: Lesson;
+  /** 아직 공개되지 않은 묶음(차시와, 가리키는 앞 묶음). 비어 있지 않으면 published 라고 적혀 있어도 공개 빌드에 나오지 않는다. */
+  held: string[];
+}
+
+/** 곁자료를 읽는다. 고칠 곳이 있거나, 보일 차례가 된 published 가 공개 조건을 갖추지 못했으면 SpecError 를 던진다. */
+export function loadAddon<K extends AddonKind>(id: string, kind: K): LoadedAddon<K> {
+  const key = `${id}#${kind}`;
+  const e = guardPublished(key, readAddon(id, kind), addonFile(id, kind));
+  return { key, kind, addon: e.addon as Addon<K>, view: e.lesson, held: e.held ?? [] };
+}
+
+/** 이번 빌드에 실리는 이 차시의 곁자료, KIND_ORDER 차례. 공개 빌드에서는 차시와 곁자료가 모두 공개된 것만 나온다. */
+export function visibleAddons(id: string): LoadedAddon[] {
+  return addonKinds(id).flatMap((k) => skipBroken(`${id}#${k}`, () => loadAddon(id, k))).filter((a) => isPublic(a.view) || showDrafts());
+}
+
+/** 그 종류의 자료가 든 명세: 곁자료이면 그 보기, 아니면 차시 명세. 컬러링처럼 두 곳 가운데 하나에 있는 종류의 페이지가 쓴다. */
+export function loadMaterial(id: string, kind: MaterialKind): Lesson {
+  return isAddonKind(kind) && fs.existsSync(addonFile(id, kind)) ? loadAddon(id, kind).view : loadLesson(id);
+}
+
+/**
+ * 읽히지 않고 조용히 빠지는 곁자료. 검사가 실패시킨다: 모르는 이름의 파일(test.yml, exam.yaml), 차시 명세가 없는 묶음의 add/,
+ * 어느 곁자료의 media 에도 적히지 않은 그림. content/ 에서부터의 경로로 돌려준다.
+ */
+export function orphanAddons(): string[] {
+  const out: string[] = [];
+  const known = new Set(lessonIds());
+  const all = fs.readdirSync(contentDir(), { recursive: true, withFileTypes: true })
+    .filter((e) => !e.isDirectory())
+    .map((e) => path.relative(contentDir(), path.join(e.parentPath, e.name)).split(path.sep).join('/'));
+  for (const file of all) {
+    const m = /^(.*?)\/?add\/(.+)$/.exec(file);
+    if (!m) continue;
+    const [, id, name] = m;
+    const kind = /^([a-z_]+)\.yaml$/.exec(name)?.[1];
+    if (known.has(id) && kind && isAddonKind(kind)) continue;
+    // 고칠 곳이 있어 읽히지 않는 곁자료가 있는 동안에는 그림이 쓰이는지 알 수 없다 (그 오류는 따로 난다)
+    if (known.has(id) && name.startsWith('media/') && addonKinds(id).some((k) => { try { return readAddon(id, k).addon?.media.some((x) => x.file === name); } catch { return true; } })) continue;
+    out.push(file);
+  }
+  return out.sort();
+}
+
 /** 초안도 싣는 미리 보기 빌드인가. SHOW_DRAFTS=1 일 때만이다 (astro dev 는 astro.config.mjs 가 켠다). */
 export function showDrafts(): boolean {
   return process.env.SHOW_DRAFTS === '1';
@@ -570,20 +838,16 @@ export function isPublic(lesson: Lesson): boolean {
  * 공개 빌드에서는 공개된 차시만 나온다.
  */
 export function visibleLessons(): Lesson[] {
-  if (!devServer()) return lessonIds().map(loadLesson).filter((l) => isPublic(l) || showDrafts());
-  // astro dev 에서는 고칠 곳이 있는 묶음 하나 때문에 모든 페이지가 500 이 되지 않게, 그 묶음만 빼고 터미널에 알린다.
-  // 빌드와 npm run check 는 그대로 멈춘다 (여기를 지나지 않는다).
-  const out: Lesson[] = [];
-  for (const id of lessonIds()) {
-    try {
-      const l = loadLesson(id);
-      if (isPublic(l) || showDrafts()) out.push(l);
-    } catch (e) {
-      if (!(e instanceof SpecError)) throw e;
-      if (!devWarned.has(e.message)) { devWarned.add(e.message); console.error(`[명세] ${id} 묶음을 빼고 보여 줍니다. 고칠 곳:\n${e.message}`); }
-    }
+  return lessonIds().flatMap((id) => skipBroken(id, () => loadLesson(id))).filter((l) => isPublic(l) || showDrafts());
+}
+// astro dev 에서는 고칠 곳이 있는 파일 하나 때문에 모든 페이지가 500 이 되지 않게, 그것만 빼고 터미널에 알린다.
+// 빌드와 npm run check 는 그대로 멈춘다 (여기에서 잡지 않는다).
+function skipBroken<T>(key: string, load: () => T): T[] {
+  try { return [load()]; } catch (e) {
+    if (!devServer() || !(e instanceof SpecError)) throw e;
+    if (!devWarned.has(e.message)) { devWarned.add(e.message); console.error(`[명세] ${key} 를 빼고 보여 줍니다. 고칠 곳:\n${e.message}`); }
+    return [];
   }
-  return out;
 }
 // 같은 알림을 페이지마다 되풀이하지 않는다
 const devWarned = new Set<string>();
@@ -603,9 +867,9 @@ export function splitId(id: string): { semester: string; unit: string; bundle: s
  * props 로는 id 만 넘긴다. lesson 을 넘기면 astro dev 가 처음 읽은 값을 붙들고 있어서 명세를 고쳐도 화면이 바뀌지 않는다.
  * 페이지 본문에서 loadLesson(Astro.props.id) 로 읽는다.
  */
-export function lessonPaths(kind?: PagedAssetKind): { params: { semester: string; unit: string; bundle: string }; props: { id: string } }[] {
+export function lessonPaths(kind?: RoutedKind): { params: { semester: string; unit: string; bundle: string }; props: { id: string } }[] {
   return visibleLessons()
-    .filter((l) => !kind || l.assets[kind].state === 'ready')
+    .filter((l) => !kind || readyKinds(l).includes(kind))
     .map((l) => ({ params: splitId(l.id), props: { id: l.id } }));
 }
 
@@ -644,7 +908,9 @@ export function fileRoute(id: string, name: string): string {
 /** 내려받을 때 쓰는 한글 파일 이름. 예: "5-2_1단원_1차시_학습지.pdf" */
 export function downloadName(id: string, label: string, ext: string): string {
   const ref = bundleOf(id);
-  return `${ref.semester.id}_${ref.unit.no}단원_${lessonsLabel(ref.lessons)}_${label}.${ext}`;
+  // 단원평가지는 정리 차시의 폴더에 놓이지만 단원의 것이다. 파일 이름에 차시를 적지 않는다.
+  const at = label.startsWith(ASSET_LABEL.unit_test) ? '' : `_${lessonsLabel(ref.lessons)}`;
+  return `${ref.semester.id}_${ref.unit.no}단원${at}_${label}.${ext}`;
 }
 
 /**
@@ -690,7 +956,7 @@ export function getMedia(lesson: Lesson, ref: string): ResolvedMedia {
 /** 그림의 사이트 안 주소 (base 없음). 파일은 빌드 때 /media/<id>/ 아래로 복사된다. */
 export function mediaRoute(lesson: Lesson, ref: string): string {
   const m = getMedia(lesson, ref);
-  return `/media/${m.lessonId}/${path.basename(m.file)}`;
+  return `/media/${m.lessonId}/${m.file.replace(/^(add\/)?media\//, '$1')}`;
 }
 /** 그림 파일이 저장소에 놓인 자리 (절대 경로) */
 export function mediaFile(lesson: Lesson, ref: string): string {
@@ -721,10 +987,21 @@ export function getFact(lesson: Lesson, ref: string): Fact & { lessonId: string 
 }
 
 /** 읽기 자료 하나 */
-export function getPassage(lesson: Lesson, id: string): Lesson['passages'][number] {
-  const p = lesson.passages.find((x) => x.id === id);
-  if (!p) throw new Error(`${lesson.id}: 없는 읽기 자료 id ${id}`);
+export function getPassage(lesson: Lesson, ref: string): Lesson['passages'][number] {
+  const { owner, id } = resolveRef(lesson, ref);
+  const p = owner.passages.find((x) => x.id === id);
+  if (!p) throw new Error(`${lesson.id}: 없는 읽기 자료 id ${ref}`);
   return p;
+}
+
+/** 차시 확인 퀴즈의 문항 하나. ref 는 "q3" 이나 같은 단원 앞 묶음의 "05/q3". 문항의 facts 는 lesson 에서 그대로 getFact() 에 넘길 수 있게 "05/f3" 꼴로 바꿔 준다. */
+export function getQuizItem(lesson: Lesson, ref: string): QuizItem & { lessonId: string; no: number } {
+  const { owner, id } = resolveRef(lesson, ref);
+  const no = Number(id.slice(1));
+  const item = owner.quiz.items[no - 1];
+  if (!item) throw new Error(`${lesson.id}: 없는 퀴즈 문항 ${ref}`);
+  const home = isLocal(ref) ? '' : `${ref.split('/')[0]}/`;
+  return { ...item, facts: item.facts.map((f) => (isLocal(f) ? home + f : f)), lessonId: owner.id, no };
 }
 
 /** 낱말의 아이 눈높이 풀이. 낱말 장(term)과 뒷면 없는 카드가 쓴다. */
@@ -889,7 +1166,9 @@ export function slideNotes(lesson: Lesson, no: number): string[] {
 /** PDF 로 만드는 인쇄물 하나 */
 export interface PrintJob {
   kind: PrintKind;
-  /** 우리말 이름. 예: "학습지" */
+  /** 벌. 차시 명세의 인쇄물은 늘 main 이다. main 이 같은 종류의 맨 앞에 온다. */
+  part: SheetPart;
+  /** 우리말 이름. 예: "학습지", "평가지 교사용" */
   label: string;
   /** 인쇄 페이지 경로 (base 없음). 예: /5-2/1/01/worksheet/ */
   route: string;
@@ -901,6 +1180,10 @@ export interface PrintJob {
   print: PrintInfo;
   /** PDF 가 가져야 할 쪽수. 인쇄 페이지의 .sheet 개수와도 같아야 한다. */
   pages: number;
+  /** 자료의 이름. 학습지는 명세의 worksheet.title, 곁자료는 그 title */
+  title: string;
+  /** 검수 전인가. 곁자료는 차시가 공개되어도 저마다 초안일 수 있다. PDF 의 초안 표시와 검사가 이것을 본다. */
+  draft: boolean;
 }
 
 function fillPrint(kind: PrintKind, spec: PrintSpec | undefined): PrintInfo {
@@ -923,20 +1206,42 @@ function fillPrint(kind: PrintKind, spec: PrintSpec | undefined): PrintInfo {
  * 쪽수: 학습지는 pages 의 수, 페이퍼크래프트는 명세의 pages, 컬러링은 1, 카드는 2 × ceil(장수 ÷ 8).
  */
 export function printJobs(lesson: Lesson): PrintJob[] {
-  const job = (kind: PrintKind, spec: PrintSpec | undefined, pages: number): PrintJob => ({
-    kind, pages,
-    label: ASSET_LABEL[kind],
-    route: lessonRoute(lesson.id, ASSET_ROUTE[kind]),
-    file: fileRoute(lesson.id, `${kind}.pdf`),
-    download: downloadName(lesson.id, ASSET_LABEL[kind], 'pdf'),
-    print: fillPrint(kind, spec),
-  });
+  return jobsOf(lesson, visibleAddons(lesson.id));
+}
+function jobsOf(lesson: Lesson, addons: LoadedAddon[]): PrintJob[] {
+  const job = (kind: PrintKind, spec: PrintSpec | undefined, pages: number, addon?: LoadedAddon, part: SheetPart = 'main'): PrintJob => {
+    const label = [ASSET_LABEL[kind], PART_LABEL[part]].filter(Boolean).join(' ');
+    return {
+      kind, part, pages, title: titleOf(lesson, kind, addon), label,
+      route: lessonRoute(lesson.id, [ASSET_ROUTE[kind], partSegment(kind, part)].filter(Boolean).join('/')),
+      file: fileRoute(lesson.id, `${kind}${part === 'main' ? '' : `-${part}`}.pdf`),
+      download: downloadName(lesson.id, [ASSET_LABEL[kind], PART_LABEL[part].replace(/ /g, '')].filter(Boolean).join('_'), 'pdf'),
+      // 교사용은 학급에 한 부다. 파일에 적은 인쇄 안내(양면, 두꺼운 종이)는 아이에게 주는 벌의 것이다.
+      print: part === 'teacher' ? { ...fillPrint(kind, undefined), per: 'class', materials: [] } : fillPrint(kind, spec),
+      draft: !isPublic(addon?.view ?? lesson),
+    };
+  };
   const a = lesson.assets;
   const out = [job('worksheet', lesson.worksheet.print, lesson.worksheet.pages.length)];
   if (a.papercraft.state === 'ready') out.push(job('papercraft', a.papercraft.print, a.papercraft.pages));
   if (a.coloring.state === 'ready') out.push(job('coloring', a.coloring.print, 1));
   if (a.cards.state === 'ready') out.push(job('cards', a.cards.print, 2 * Math.ceil(deckCards(lesson).length / CARDS_PER_SIDE)));
+  for (const x of addons) {
+    const sheets = sheetsOf(x.addon);
+    // 곁자료의 보기(view)로 물으면 그 컬러링은 위에서 이미 들어갔다
+    if (!sheets || out.some((j) => j.kind === x.kind)) continue;
+    for (const part of SHEET_PARTS) if (sheets[part]) out.push(job(x.kind as PrintKind, x.addon.print, sheets[part], x, part));
+  }
   return out;
+}
+
+// 벌마다의 주소 조각. 아이가 여는 자료(방탈출)의 종이판은 그 자료의 주소 아래 print/ 에 둔다.
+const partSegment = (kind: PrintKind, part: SheetPart): string | undefined => (part !== 'main' ? part : hasQr(kind) ? 'print' : undefined);
+
+/** 벌이 여럿인 인쇄물 페이지([...part].astro)의 getStaticPaths: 그 종류의 벌마다 한 쪽. props.part 로 printJobs() 에서 제 벌을 고른다. */
+export function printPaths(kind: PrintKind): { params: { semester: string; unit: string; bundle: string; part: string | undefined }; props: { id: string; part: SheetPart } }[] {
+  return visibleLessons().flatMap((l) => printJobs(l).filter((j) => j.kind === kind)
+    .map((j) => ({ params: { ...splitId(l.id), part: partSegment(kind, j.part) }, props: { id: l.id, part: j.part } })));
 }
 
 /** 수업 화면 PPTX 파일의 경로(base 없음)와 내려받을 이름 */
@@ -996,17 +1301,17 @@ export function xmlText(s: string): string {
 // ═════════════════════════════ 7. 검수와 공개 ═════════════════════════════
 
 // 명세의 지문: 명세의 값, 그림 파일, 앞 묶음에서 빌려 온 것, 전개도 모듈 파일
-function sealOf(id: string, entry: Entry): string {
-  return (entry.seal ??= lessonSeal(entry.raw, lessonDir(id), { borrowed: entry.borrowed, files: entry.sealed }));
+function sealOf(entry: Entry): string {
+  return (entry.seal ??= lessonSeal(entry.raw, entry.dir, { borrowed: entry.borrowed, files: entry.sealed }));
 }
 
 /**
  * 지금 내용의 지문. `npm run sign` 과 `npm run check:originality` 가 검수 기록에 적는다.
  * 공개된 차시를 고친 뒤(공개 조건을 잃은 뒤)에도 읽힌다.
  */
-export function sealsOf(id: string): { lesson: string; facts: Record<string, string> } {
-  const entry = readEntry(id);
-  return { lesson: sealOf(id, entry), facts: Object.fromEntries(entry.lesson.facts.map((f) => [f.id, factSeal(f)])) };
+export function sealsOf(key: string): { lesson: string; facts: Record<string, string> } {
+  const entry = readKey(key);
+  return { lesson: sealOf(entry), facts: Object.fromEntries(entry.own.facts.map((f) => [f.id, factSeal(f)])) };
 }
 
 /** pass 지금 내용으로 통과 · fix 마지막 기록이 고치라는 것 · stale 통과한 뒤에 내용이 바뀜 · none 기록 없음 */
@@ -1015,10 +1320,10 @@ export type ReviewState = 'pass' | 'fix' | 'stale' | 'none';
 /** 베끼기 검사의 pass 기록에 적히는 이름: copy-guard@<비공개 자료 묶음의 지문 8자>. `npm run check:originality` 만 적는다. */
 export const COPY_GUARD = /^copy-guard@[0-9a-f]{8}$/;
 
-function reviewStateOf(id: string, entry: Entry): Record<ReviewKind, ReviewState> {
-  const seal = sealOf(id, entry);
+function reviewStateOf(entry: Entry): Record<ReviewKind, ReviewState> {
+  const seal = sealOf(entry);
   const state = (kind: ReviewKind): ReviewState => {
-    const last = entry.lesson.reviews.filter((r) => r.kind === kind).at(-1);
+    const last = entry.own.reviews.filter((r) => r.kind === kind).at(-1);
     if (!last) return 'none';
     if (last.result === 'fix') return 'fix';
     // 베끼기 검사의 통과는 검사 도구가 적은 것만 친다 (비공개 자료 없이 손으로 적은 pass 는 기록이 없는 것과 같다)
@@ -1029,35 +1334,36 @@ function reviewStateOf(id: string, entry: Entry): Record<ReviewKind, ReviewState
 }
 
 /** 검수 종류마다 지금 어디까지 왔는가. 적힌 차례가 시간 차례이고 마지막 기록만 친다. 공개된 차시를 고친 뒤에도 읽힌다. */
-export function reviewState(id: string): Record<ReviewKind, ReviewState> {
-  return reviewStateOf(id, readEntry(id));
+export function reviewState(key: string): Record<ReviewKind, ReviewState> {
+  return reviewStateOf(readKey(key));
 }
 
 function gapsOf(id: string, entry: Entry): string[] {
   if (entry.gaps) return entry.gaps;
-  const { lesson } = entry;
+  const { own } = entry;
   const out: string[] = [];
   const unconfirmed: { line: string; id: string }[] = [];
-  const state = reviewStateOf(id, entry);
+  const state = reviewStateOf(entry);
   for (const k of REVIEW_KINDS) {
     const name = `${REVIEW_LABEL[k]}(${k})`;
-    const last = lesson.reviews.filter((r) => r.kind === k).at(-1);
+    const last = own.reviews.filter((r) => r.kind === k).at(-1);
     if (state[k] === 'none' && last) out.push(`${name}의 통과 기록은 npm run check:originality -- ${id} --record 가 적습니다 (by 가 "copy-guard@…" 인 기록만 칩니다)`);
     else if (state[k] === 'none') out.push(`${name} 기록이 없습니다`);
     else if (state[k] === 'fix') out.push(`${name}의 마지막 기록이 fix 입니다. 고친 뒤 다시 검수합니다`);
     else if (state[k] === 'stale' && k === 'originality') out.push(`${name}를 통과한 뒤에 내용이 바뀌었습니다. 다시 검사하고 npm run check:originality -- ${id} --record 로 적습니다`);
     else if (state[k] === 'stale') out.push(`${name}를 통과한 뒤에 내용이 바뀌었습니다. 다시 검수하고 npm run sign 으로 적습니다`);
   }
-  const owner = lesson.reviews.filter((r) => r.kind === 'owner').at(-1);
+  const owner = own.reviews.filter((r) => r.kind === 'owner').at(-1);
   if (owner && /^ai:/i.test(owner.by)) out.push('날쌤 승인(owner)은 사람이 적습니다');
-  // 가리키는 앞 묶음도 공개되어 있어야 한다 (앞 묶음은 늘 차시표에서 앞에 있으므로 돌고 돌지 않는다)
-  for (const ref of entry.refs) {
+  // 가리키는 앞 묶음도 공개되어 있어야 한다 (앞 묶음은 늘 차시표에서 앞에 있으므로 돌고 돌지 않는다).
+  // 곁자료는 다르다: 기대는 묶음이 공개되지 않은 동안 오류를 내지 않고 붙들려 있는다(held). 차시를 고칠 때마다 곁자료를 모두 초안으로 되돌리지 않게 하려는 것이다.
+  if (!entry.addon) for (const ref of entry.refs) {
     const from = readEntry(ref);
     if (from.lesson.status !== 'published') out.push(`가리키는 ${ref} 묶음이 아직 초안입니다. 공개된 차시는 공개된 묶음만 가리킬 수 있습니다`);
     // 그 묶음이 고쳐졌을 수도 있고, 그 묶음이 가리키는 더 앞 묶음이 초안으로 돌아갔을 수도 있다. 무엇이 남았는지는 그 묶음에 묻게 한다.
     else if (gapsOf(ref, from).length) out.push(`가리키는 ${ref} 묶음이 공개 조건을 잃었습니다. 그 묶음부터 바로잡습니다 (남은 것은 publishGaps("${ref}") 가 알려 줍니다)`);
   }
-  for (const f of lesson.facts) {
+  for (const f of own.facts) {
     const now = factSeal(f);
     // 이름은 reviewerKey() 로 견준다. "ai:검증자A" 와 "AI:검증자a", 사이에 보이지 않는 글자를 넣은 이름을 두 사람으로 세지 않는다.
     const who = new Set(f.checks.filter((c) => c.verdict === 'confirmed' && c.seal === now).map((c) => reviewerKey(c.by)));
@@ -1087,8 +1393,8 @@ export function reviewerKey(by: string): string {
  * 공개(published)하려면 더 채워야 할 것. 빈 목록이면 공개할 수 있다.
  * 초안에도, 공개된 뒤 고쳐서 공개 조건을 잃은 차시에도 쓸 수 있다.
  */
-export function publishGaps(id: string): string[] {
-  return [...gapsOf(id, readEntry(id))];
+export function publishGaps(key: string): string[] {
+  return [...gapsOf(key, readKey(key))];
 }
 
 /** 차시표의 글(학기 소개 blurb, 묶음의 focus)의 지문. `npm run check:originality -- --registry --record` 가 차시표의 originality 에 적는다. */
@@ -1189,15 +1495,52 @@ export const NOT_PROSE: ReadonlySet<string> = new Set([
  */
 export const NOT_PROSE_AT: ReadonlySet<string> = new Set(['assets.making_kit.when']);
 
+// ── 곁자료의 글 ──
+// 몸(body)의 글은 모두 아이가 읽는 글로 본다. 교사만 읽는 칸(teacher)과 글이 아닌 칸(notProse)은 종류의 표(schema/addon/<kind>.ts)에 적는다.
+// 표에 적는 것을 잊은 칸은 검사를 덜 받는 쪽이 아니라 더 받는 쪽으로 간다.
+const isAddon = (x: Lesson | LoadedAddon): x is LoadedAddon => 'addon' in x;
+// 공용 NOT_PROSE 는 쓰지 않는다: 그 안의 이름(level·from·by …)을 몸이 글 칸으로 쓰면 말투·맞춤법 검사에서 소리 없이 빠진다.
+const notProseOf = (a: LoadedAddon): string[] => ['facts', 'media', 'quiz', 'passage', ...ADDON[a.kind].notProse];
+function underKeys(node: unknown, base: string, keys: ReadonlySet<string>, skip: ReadonlySet<string>, out: Str[]): void {
+  if (Array.isArray(node)) node.forEach((v, i) => underKeys(v, `${base}[${i}]`, keys, skip, out));
+  else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) (keys.has(k) ? collect(v, `${base}.${k}`, skip, out) : underKeys(v, `${base}.${k}`, keys, skip, out));
+}
+const captions = (media: Media[]): Str[] => media.flatMap((m) => [{ path: `media.${m.id}.alt`, text: m.alt }, ...(m.caption ? [{ path: `media.${m.id}.caption`, text: m.caption }] : [])]);
+const credits = (media: Media[]): Str[] => media.flatMap((m) => [{ path: `media.${m.id}.credit.holder`, text: m.credit.holder }, ...(m.credit.title ? [{ path: `media.${m.id}.credit.title`, text: m.credit.title }] : [])]);
+const claims = (facts: Fact[]): Str[] => facts.flatMap((f, i) => [
+  { path: `facts[${i}].claim`, text: f.claim },
+  ...f.sources.flatMap((x, si) => [{ path: `facts[${i}].sources[${si}].name`, text: x.name }, ...(x.title ? [{ path: `facts[${i}].sources[${si}].title`, text: x.title }] : [])]),
+]);
+// 검수·확인 기록과 근거 구절, 권리 메모 (차시 명세와 곁자료가 같은 칸을 쓴다)
+function records(own: { reviews: Review[]; facts: Fact[]; media: Media[] }): Str[] {
+  const out: Str[] = [];
+  own.reviews.forEach((r, i) => {
+    out.push({ path: `reviews[${i}].by`, text: r.by });
+    if (r.note) out.push({ path: `reviews[${i}].note`, text: r.note });
+  });
+  own.facts.forEach((f, i) => {
+    f.sources.forEach((x, si) => { if (x.quote) out.push({ path: `facts[${i}].sources[${si}].quote`, text: x.quote }); });
+    f.checks.forEach((c, ci) => {
+      out.push({ path: `facts[${i}].checks[${ci}].by`, text: c.by });
+      if (c.note) out.push({ path: `facts[${i}].checks[${ci}].note`, text: c.note });
+    });
+  });
+  for (const m of own.media) if (m.credit.note) out.push({ path: `media.${m.id}.credit.note`, text: m.credit.note });
+  return out;
+}
+
 /** 아이가 읽는 글 전부: 수업 화면, 읽기 자료, 낱말 풀이, 학습지(연표의 when 포함), 퀴즈(풀이 포함), 카드·웹 활동·만들기, 그림 설명 */
-export function childStrings(lesson: Lesson): Str[] {
+export function childStrings(from: Lesson | LoadedAddon): Str[] {
+  if (isAddon(from)) {
+    const out: Str[] = [{ path: 'title', text: from.addon.title }, ...captions(from.addon.media)];
+    collect(from.addon.body, 'body', new Set([...notProseOf(from), ...ADDON[from.kind].teacher]), out);
+    return out;
+  }
+  const lesson = from;
   const out: Str[] = [{ path: 'title', text: lesson.title }];
   const skip = new Set([...NOT_PROSE, 'notes', 'guide', 'print', 'reason', 'idea']);
   collect(lesson.terms.new, 'terms.new', skip, out);
-  for (const m of lesson.media) {
-    out.push({ path: `media.${m.id}.alt`, text: m.alt });
-    if (m.caption) out.push({ path: `media.${m.id}.caption`, text: m.caption });
-  }
+  out.push(...captions(lesson.media));
   collect(lesson.passages, 'passages', skip, out);
   collect(lesson.slides, 'slides', skip, out);
   collect(lesson.worksheet, 'worksheet', skip, out);
@@ -1207,24 +1550,26 @@ export function childStrings(lesson: Lesson): Str[] {
 }
 
 /** 교사가 읽는 글 전부: 소개, 목표, 흐름, 진행 메모, 풀이, 인쇄 안내, 사실 문장과 출처 이름, 그림의 소장처·제목 */
-export function teacherStrings(lesson: Lesson): Str[] {
-  const out: Str[] = [{ path: 'title', text: lesson.title }, { path: 'tagline', text: lesson.tagline }];
+export function teacherStrings(from: Lesson | LoadedAddon): Str[] {
   const skip = NOT_PROSE;
+  if (isAddon(from)) {
+    const a = from.addon;
+    const out: Str[] = [{ path: 'title', text: a.title }];
+    collect(a.corrections, 'corrections', skip, out);
+    if (a.sensitivity?.note) out.push({ path: 'sensitivity.note', text: a.sensitivity.note });
+    out.push(...claims(a.facts), ...credits(a.media));
+    collect(a.print, 'print', skip, out);
+    collect(a.teacher_notes, 'teacher_notes', skip, out);
+    underKeys(a.body, 'body', new Set(ADDON[a.kind].teacher), new Set(notProseOf(from)), out);
+    return out;
+  }
+  const lesson = from;
+  const out: Str[] = [{ path: 'title', text: lesson.title }, { path: 'tagline', text: lesson.tagline }];
   collect(lesson.corrections, 'corrections', skip, out);
   collect(lesson.objectives, 'objectives', skip, out);
   collect(lesson.prepare, 'prepare', skip, out);
   if (lesson.sensitivity.note) out.push({ path: 'sensitivity.note', text: lesson.sensitivity.note });
-  lesson.facts.forEach((f, i) => {
-    out.push({ path: `facts[${i}].claim`, text: f.claim });
-    f.sources.forEach((s, si) => {
-      out.push({ path: `facts[${i}].sources[${si}].name`, text: s.name });
-      if (s.title) out.push({ path: `facts[${i}].sources[${si}].title`, text: s.title });
-    });
-  });
-  for (const m of lesson.media) {
-    out.push({ path: `media.${m.id}.credit.holder`, text: m.credit.holder });
-    if (m.credit.title) out.push({ path: `media.${m.id}.credit.title`, text: m.credit.title });
-  }
+  out.push(...claims(lesson.facts), ...credits(lesson.media));
   collect(lesson.flow, 'flow', skip, out);
   lesson.slides.forEach((s, i) => { if (s.notes) out.push({ path: `slides[${i}].notes`, text: s.notes }); });
   collect(lesson.worksheet.guide, 'worksheet.guide', skip, out);
@@ -1240,26 +1585,16 @@ export function teacherStrings(lesson: Lesson): Str[] {
 }
 
 /** 제작 기록: 사이트에 보여 주지 않지만 공개 저장소에는 실리는 글 (만들지 않는 까닭, 계획, 검수·확인 기록, 근거 구절, 권리 메모) */
-export function recordStrings(lesson: Lesson): Str[] {
+export function recordStrings(from: Lesson | LoadedAddon): Str[] {
+  if (isAddon(from)) return records(from.addon);
+  const lesson = from;
   const out: Str[] = [];
   for (const k of OPTIONAL_ASSET_KINDS) {
     const a = lesson.assets[k];
     if (a.state === 'skip') out.push({ path: `assets.${k}.reason`, text: a.reason });
     if (a.state === 'planned') out.push({ path: `assets.${k}.idea`, text: a.idea });
   }
-  lesson.reviews.forEach((r, i) => {
-    out.push({ path: `reviews[${i}].by`, text: r.by });
-    if (r.note) out.push({ path: `reviews[${i}].note`, text: r.note });
-  });
-  lesson.facts.forEach((f, i) => {
-    f.sources.forEach((s, si) => { if (s.quote) out.push({ path: `facts[${i}].sources[${si}].quote`, text: s.quote }); });
-    f.checks.forEach((c, ci) => {
-      out.push({ path: `facts[${i}].checks[${ci}].by`, text: c.by });
-      if (c.note) out.push({ path: `facts[${i}].checks[${ci}].note`, text: c.note });
-    });
-  });
-  for (const m of lesson.media) if (m.credit.note) out.push({ path: `media.${m.id}.credit.note`, text: m.credit.note });
-  return out;
+  return [...out, ...records(lesson)];
 }
 
 // ═════════════════════════════ 10. 플랫폼 페이지 ═════════════════════════════
@@ -1267,8 +1602,11 @@ export function recordStrings(lesson: Lesson): Str[] {
 // 명세에 없는 것을 만들어 내지 않는다: 자료는 ready 인 것만, 차시의 이름은 명세의 title 만 쓴다 (차시표의 focus 는 쓰지 않는다).
 
 /** 이 차시에서 준비된 자료 종류 전부, KIND_ORDER 차례. 수업 화면·학습지·확인 퀴즈는 모든 차시에 있다. */
-export function readyKinds(lesson: Lesson): AssetKind[] {
-  const ready = new Set<AssetKind>(['slides', 'worksheet', 'quiz', ...readyAssets(lesson)]);
+export function readyKinds(lesson: Lesson): MaterialKind[] {
+  return kindsOf(lesson, visibleAddons(lesson.id));
+}
+function kindsOf(lesson: Lesson, addons: LoadedAddon[]): MaterialKind[] {
+  const ready = new Set<MaterialKind>(['slides', 'worksheet', 'quiz', ...readyAssets(lesson), ...addons.map((a) => a.kind)]);
   return KIND_ORDER.filter((k) => ready.has(k));
 }
 
@@ -1314,10 +1652,15 @@ export function slidePhase(lesson: Lesson, no: number): { index: number; label: 
  * 자료 카드의 한 줄 설명 (R47). 예: "화면 22장 · PPTX", "PDF · A4 2쪽", "PDF · A4 가로 2쪽", "휴대폰·태블릿 · 5문항", "휴대폰·태블릿 · 분류하기".
  * 그 자료가 이 차시에서 준비되어 있지 않으면 undefined.
  */
-export function formatLine(lesson: Lesson, kind: AssetKind): string | undefined {
-  if (!readyKinds(lesson).includes(kind)) return undefined;
-  const job = printJobs(lesson).find((j) => j.kind === kind);
-  if (job) return `PDF · A4 ${job.print.orientation === 'landscape' ? `${ORIENTATION_LABEL.landscape} ` : ''}${job.pages}쪽`;
+export function formatLine(lesson: Lesson, kind: MaterialKind): string | undefined {
+  const addons = visibleAddons(lesson.id);
+  if (!kindsOf(lesson, addons).includes(kind)) return undefined;
+  return lineOf(lesson, kind, jobsOf(lesson, addons).find((j) => j.kind === kind), addons.find((x) => x.kind === kind));
+}
+function lineOf(lesson: Lesson, kind: MaterialKind, job: PrintJob | undefined, addon: LoadedAddon | undefined): string | undefined {
+  const pdf = job && `PDF · A4 ${job.print.orientation === 'landscape' ? `${ORIENTATION_LABEL.landscape} ` : ''}${job.pages}쪽`;
+  if (addon) return [hasQr(kind) ? '휴대폰·태블릿' : pdf, formatOf(addon.addon)].filter(Boolean).join(' · ');
+  if (pdf) return pdf;
   const a = lesson.assets;
   switch (kind) {
     // 수업 화면의 장 수. PPTX 에는 그림 출처 장이 하나 더 붙을 수 있어 파일의 장 수와 다를 수 있다. 여는 단추는 웹 화면이고 PPTX 는 내려받기다.
@@ -1338,7 +1681,7 @@ export interface CatalogItem {
   /** "5-2/1/01#worksheet". 내 자료함(localStorage)에 이 글로 담는다 (R51). */
   key: string;
   lessonId: string;
-  kind: AssetKind;
+  kind: MaterialKind;
   /** 자료 종류의 이름 (ASSET_LABEL). 예: "학습지" */
   label: string;
   /** 자료의 이름: 명세에 적은 그 자료의 title, 따로 없으면(수업 화면, 확인 퀴즈) 차시의 title */
@@ -1365,38 +1708,51 @@ export interface CatalogItem {
   draft: boolean;
 }
 
-// 명세에 적은 그 자료의 이름. 수업 화면과 확인 퀴즈에는 따로 없다.
-function assetTitle(lesson: Lesson, kind: AssetKind): string | undefined {
+// 자료의 이름: 곁자료이면 그 title, 차시 명세의 것이면 그 자료의 title, 따로 없으면(수업 화면, 확인 퀴즈) 차시의 title.
+// 자료 카드(materialsOf)와 인쇄물(printJobs)이 같은 이름을 쓴다.
+function titleOf(lesson: Lesson, kind: MaterialKind, addon?: LoadedAddon): string {
+  if (addon) return addon.addon.title;
   if (kind === 'worksheet') return lesson.worksheet.title;
-  if (kind === 'slides' || kind === 'quiz') return undefined;
-  const a = lesson.assets[kind];
-  return a.state === 'ready' && 'title' in a ? a.title : undefined;
+  const a = kind in lesson.assets ? lesson.assets[kind as OptionalAssetKind] : undefined;
+  return a?.state === 'ready' && 'title' in a ? a.title : lesson.title;
+}
+// 여는 곳. 페이지가 없는 종류는 만들기 세트뿐이고, 그것은 차시 자료실 안의 자리를 연다.
+// 새 종류를 더하고 주소를 적는 것을 잊었을 때 카드가 엉뚱한 자리를 열지 않게 멈춘다.
+function routeOf(id: string, kind: MaterialKind): string {
+  if (kind in ASSET_ROUTE) return lessonRoute(id, ASSET_ROUTE[kind as RoutedKind]);
+  if (kind === 'making_kit') return `${lessonRoute(id)}#making-kit`;
+  throw new Error(`${id}: ${ASSET_LABEL[kind]}(${kind})을 여는 주소가 없습니다. lib/site.ts 의 ASSET_ROUTE 에 적습니다`);
 }
 
-/** 이번 빌드에 실리는 자료 전부: visibleLessons() 의 차시마다 readyKinds() 의 자료. 차시표 차례, 그 안에서 KIND_ORDER 차례. */
+/** 이 차시에서 이번 빌드에 실리는 자료 전부, KIND_ORDER 차례. 차시 명세의 것과 곁자료가 한 줄로 선다. */
+export function materialsOf(lesson: Lesson): CatalogItem[] {
+  const ref = bundleOf(lesson);
+  const list = visibleAddons(lesson.id);
+  // 자료 카드 하나에는 아이에게 주는 벌(main) 하나만 건다. 짧은 판과 교사용은 인쇄 페이지에서 고른다.
+  const jobs = new Map<MaterialKind, PrintJob>(jobsOf(lesson, list).filter((j) => j.part === 'main').map((j) => [j.kind, j]));
+  const addons = new Map<MaterialKind, LoadedAddon>(list.map((a) => [a.kind, a]));
+  return kindsOf(lesson, list).map((kind) => {
+    const addon = addons.get(kind);
+    const job = jobs.get(kind);
+    const pptx = kind === 'slides' ? pptxFile(lesson) : undefined;
+    const file = pptx ? { route: pptx.file, name: pptx.download } : job ? { route: job.file, name: job.download } : undefined;
+    const routed = kind in ASSET_ROUTE ? (kind as RoutedKind) : undefined;
+    return {
+      key: `${lesson.id}#${kind}`,
+      lessonId: lesson.id, kind, label: ASSET_LABEL[kind], title: titleOf(lesson, kind, addon), lessonTitle: lesson.title,
+      semester: ref.semester.id, unit: ref.unit.no, lessonsLabel: lessonsLabel(ref.lessons), pagesLabel: pagesLabel(ref.pages), course: courseLine(lesson.id),
+      route: routeOf(lesson.id, kind),
+      ...(file ? { file } : {}),
+      format: lineOf(lesson, kind, job, addon) ?? '',
+      ...(routed ? { thumb: thumbRoute(lesson.id, routed) } : {}),
+      draft: !isPublic(addon?.view ?? lesson),
+    };
+  });
+}
+
+/** 이번 빌드에 실리는 자료 전부: visibleLessons() 의 차시마다 materialsOf(). 차시표 차례, 그 안에서 KIND_ORDER 차례. */
 export function catalog(): CatalogItem[] {
-  const out: CatalogItem[] = [];
-  for (const lesson of visibleLessons()) {
-    const ref = bundleOf(lesson);
-    const jobs = new Map(printJobs(lesson).map((j) => [j.kind as AssetKind, j]));
-    for (const kind of readyKinds(lesson)) {
-      const own = assetTitle(lesson, kind);
-      const job = jobs.get(kind);
-      const file = kind === 'slides' ? { route: pptxFile(lesson).file, name: pptxFile(lesson).download } : job ? { route: job.file, name: job.download } : undefined;
-      const routed = kind in ASSET_ROUTE ? (kind as RoutedKind) : undefined;
-      out.push({
-        key: `${lesson.id}#${kind}`,
-        lessonId: lesson.id, kind, label: ASSET_LABEL[kind], title: own ?? lesson.title, lessonTitle: lesson.title,
-        semester: ref.semester.id, unit: ref.unit.no, lessonsLabel: lessonsLabel(ref.lessons), pagesLabel: pagesLabel(ref.pages), course: courseLine(lesson.id),
-        route: routed ? lessonRoute(lesson.id, ASSET_ROUTE[routed]) : `${lessonRoute(lesson.id)}#making-kit`,
-        ...(file ? { file } : {}),
-        format: formatLine(lesson, kind) ?? '',
-        ...(routed ? { thumb: thumbRoute(lesson.id, routed) } : {}),
-        draft: !isPublic(lesson),
-      });
-    }
-  }
-  return out;
+  return visibleLessons().flatMap(materialsOf);
 }
 
 /** 차시 수로 센 진행 (두 차시 묶음은 2). 첫 화면의 학기 타일, 교과서 목차, 제작 현황이 쓴다. */
@@ -1477,8 +1833,10 @@ export function loadUpdates(): UpdateEntry[] {
   const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, fs.readFileSync(file, 'utf8'), file);
   const known = new Set(allBundles().map((b) => b.id));
   const issues: string[] = [];
-  data.forEach((u, i) => u.lessons?.forEach((id, j) => {
+  data.forEach((u, i) => u.lessons?.forEach((key, j) => {
+    const { id, kind } = splitKey(key);
     if (!known.has(id)) issues.push(`${lineOf([i, 'lessons', j])}번째 줄 · ${i + 1}번째 · lessons: 차시표(registry.yaml)에 없는 묶음 id 입니다: ${id}`);
+    else if (kind && !fs.existsSync(addonFile(id, kind))) issues.push(`${lineOf([i, 'lessons', j])}번째 줄 · ${i + 1}번째 · lessons: 없는 곁자료입니다: ${key}`);
   }));
   if (issues.length) throw new SpecError(file, issues);
   const value = data.map((u, i) => ({ u, i })).sort((a, b) => (a.u.date < b.u.date ? 1 : a.u.date > b.u.date ? -1 : a.i - b.i)).map(({ u }) => u);
@@ -1499,12 +1857,15 @@ export interface VisibleUpdate extends UpdateEntry {
  * 차시를 가리키는 소식은 가리킨 차시가 모두 visibleLessons() 에 있을 때만 보인다 (공개 빌드에는 초안의 소식이 없다).
  */
 export function visibleUpdates(): VisibleUpdate[] {
-  const visible = new Map(visibleLessons().map((l) => [l.id, l]));
+  const lessons = visibleLessons();
+  const visible = new Map([
+    ...lessons.map((l) => [l.id, { id: l.id, title: l.title, route: lessonRoute(l.id), draft: !isPublic(l) }] as const),
+    ...lessons.flatMap((l) => visibleAddons(l.id)).map((a) => [a.key, { id: a.view.id, title: a.addon.title, route: a.kind in ASSET_ROUTE ? lessonRoute(a.view.id, ASSET_ROUTE[a.kind]) : lessonRoute(a.view.id), draft: !isPublic(a.view) }] as const),
+  ]);
   const out: VisibleUpdate[] = [];
   for (const u of loadUpdates()) {
-    const lessons = (u.lessons ?? []).map((id) => visible.get(id));
-    if (lessons.some((l) => !l)) continue;
-    const links = (lessons as Lesson[]).map((l) => ({ id: l.id, title: l.title, route: lessonRoute(l.id), draft: !isPublic(l) }));
+    const links = (u.lessons ?? []).flatMap((key) => visible.get(key) ?? []);
+    if (links.length < (u.lessons ?? []).length) continue;
     out.push({ ...u, links, draft: links.some((l) => l.draft) });
   }
   return out;

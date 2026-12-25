@@ -1,5 +1,6 @@
 // 글과 그림을 보는 규칙 (docs/CONTRACT.md 11·15절). checks/run.mjs 가 쓰고, tests/repo/ 가 규칙 하나하나를 시험한다.
 // 규칙을 더하거나 고칠 때는 "무엇을 대신 쓰는지"를 함께 적는다. 검사 결과를 읽는 사람은 교사다.
+import { hasQr } from '#lib/site.ts';
 
 /** 화면에 쓰지 않는 말 (15절). 하나라도 나오면 실패한다. */
 export const BANNED = [
@@ -27,8 +28,11 @@ export const CLASSROOM = [
 /** 무게가 있는 차시(scored() 가 false)의 퀴즈·카드·웹 활동에 나오면 알리는 피해 낱말 (11절) */
 export const PAIN_WORDS = /사망|희생|학살|전사|고문|끌려|처형|살해|폭격|숨졌|목숨을\s*잃/;
 
-/** 놀이 자료의 글인가 (퀴즈·카드·웹 활동). childStrings() 의 경로로 가린다. */
-export const isPlayPath = (p) => /^(quiz\.|assets\.cards\.|assets\.web_activity\.)/.test(p);
+/**
+ * 차시 명세의 놀이 자료의 글인가: 아이가 QR 로 여는 것(확인 퀴즈, 웹 활동)과 카드. childStrings() 의 경로("quiz.items[0].q", "assets.cards.title")에서
+ * 자료의 종류를 읽는다. 곁자료는 파일 하나가 자료 하나라서 checks/run.mjs 가 isPlay(kind) 로 가린다.
+ */
+export const isPlayPath = (p) => { const [kind] = p.replace(/^assets\./, '').split(/[.[]/); return hasQr(kind) || kind === 'cards'; };
 
 /**
  * 곧은 따옴표(' ")를 쓴 한국어 글 (15절 '글'). 아이와 교사가 읽는 글에서는 굽은 따옴표(‘ ’ “ ”)를 씁니다.
