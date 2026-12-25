@@ -4,7 +4,7 @@
     ".write": false,
     "rooms": {
       "$code": {
-        ".write": "auth != null && $code.length === 6 && $code.matches(/^[A-HJKMNP-Z2-9]+$/) && (((!data.exists() || data.child('meta/createdAt').val() < now - 43200000) && newData.child('meta/host').val() === auth.uid && newData.child('meta/createdAt').val() === now && !newData.child('players').exists() && !newData.child('answers').exists() && !newData.child('posts').exists()) || (data.child('meta/host').val() === auth.uid && (!newData.exists() || data.child('meta/createdAt').val() > now - 43200000)))",
+        ".write": "auth != null && $code.length === 6 && $code.matches(/^[A-HJKMNP-Z2-9]+$/) && (((!data.exists() || data.child('meta/createdAt').val() < now - 43200000) && newData.child('meta/host').val() === auth.uid && newData.child('meta/createdAt').val() === now && newData.parent().parent().child('expiry/' + $code).val() === now && !newData.child('players').exists() && !newData.child('answers').exists() && !newData.child('posts').exists()) || (!newData.exists() && !newData.parent().parent().child('expiry/' + $code).exists() && (data.child('meta/host').val() === auth.uid || data.child('meta/createdAt').val() < now - 43200000)) || (newData.exists() && data.child('meta/host').val() === auth.uid && data.child('meta/createdAt').val() > now - 43200000))",
         ".validate": "newData.hasChildren(['meta', 'state'])",
         "meta": {
           ".read": "auth != null",
@@ -68,6 +68,27 @@
               ".validate": "$i.matches(/^[0-5]$/) && newData.isNumber() && newData.val() >= 0"
             }
           },
+          "answers": {
+            ".validate": "newData.parent().child('phase').val() === 'ended'",
+            "$i": {
+              ".validate": "$i.matches(/^[0-9][0-9]?$/) && newData.hasChildren(['text', 'answer', 'label'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 160"
+              },
+              "answer": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
+              },
+              "label": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "scored": {
+            ".validate": "newData.isBoolean()"
+          },
           "$other": {
             ".validate": false
           }
@@ -83,6 +104,9 @@
             },
             "joinedAt": {
               ".validate": "newData.isNumber() && (newData.val() === now || (data.exists() && newData.val() === data.val()))"
+            },
+            "online": {
+              ".validate": "newData.isBoolean()"
             },
             "$other": {
               ".validate": false
@@ -135,6 +159,14 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "expiry": {
+      ".read": "auth != null && query.orderByValue && query.endAt === now - now % 3600000 - 46800000",
+      ".indexOn": ".value",
+      "$code": {
+        ".write": "auth != null && ((newData.val() === now && newData.parent().parent().child('rooms/' + $code + '/meta/host').val() === auth.uid && newData.parent().parent().child('rooms/' + $code + '/meta/createdAt').val() === now) || (!newData.exists() && !newData.parent().parent().child('rooms/' + $code).exists()))",
+        ".validate": "newData.isNumber()"
       }
     }
   }

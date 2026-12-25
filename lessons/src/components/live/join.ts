@@ -27,7 +27,8 @@ class LiveJoin extends HTMLElement {
   /** 내 답을 서버에서 읽어 본 회차 (화면을 다시 열었을 때 한 번씩) */
   private asked = new Set<string>();
   private posts: MyPost[] = [];
-  private postsRead = false;
+  /** 내가 낸 의견을 듣고 있는가 */
+  private postsHeard = false;
   private stops: Unsubscribe[] = [];
   private busy = false;
   /** 대기 중에 별명을 바꾸고 있는가 */
@@ -122,6 +123,7 @@ class LiveJoin extends HTMLElement {
   private stopState(): void {
     for (const stop of this.stops.splice(1)) stop();
     this.state = undefined;
+    this.postsHeard = false;
   }
 
   private async onSubmit(e: Event): Promise<void> {
@@ -185,16 +187,18 @@ class LiveJoin extends HTMLElement {
       this.closed();
       return;
     }
-    // 화면을 다시 열었을 때: 이 회차에 이미 낸 답과 내가 낸 의견을 한 번 읽어 온다
+    // 화면을 다시 열었을 때: 이 회차에 이미 낸 답을 한 번 읽어 온다. 내가 낸 의견은 의견 모으기가 열린 뒤로 계속 듣는다.
     if (state.q && state.q.kind !== 'board' && !this.mine.has(state.round) && !this.asked.has(state.round)) {
       this.asked.add(state.round);
       const answer = await this.transport.readMyAnswer(this.code, state.round).catch(() => null);
       if (answer && !this.mine.has(state.round)) this.mine.set(state.round, answer.choice);
     }
-    if (state.q?.kind === 'board' && !this.postsRead) {
-      this.postsRead = true;
-      const posts = await this.transport.readMyPosts(this.code).catch(() => []);
-      if (posts.length > this.posts.length) this.posts = posts;
+    if (state.q?.kind === 'board' && !this.postsHeard) {
+      this.postsHeard = true;
+      this.stops.push(this.transport.watchMyPosts(this.code, (posts) => {
+        this.posts = posts;
+        this.render();
+      }));
     }
     this.render();
   }
@@ -334,13 +338,10 @@ class LiveJoin extends HTMLElement {
     }
     const slot = freeSlot(this.posts);
     if (await this.transport.post(this.code, slot, checked.value)) {
-      this.posts = [...this.posts, { uid: this.transport.uid, text: checked.value, at: Date.now(), hidden: false, slot }];
       input.value = '';
       part(this, 'post-counter').textContent = `0 / ${LIMIT.post}`;
       this.alert('post');
     } else {
-      // 그 칸을 이미 썼을 수 있다 (다른 탭에서 냈다). 어느 칸이 비었는지 서버의 것을 다시 읽는다.
-      this.posts = await this.transport.readMyPosts(this.code).catch(() => this.posts);
       this.alert('post', '의견을 받지 못했습니다. 선생님이 받기를 마쳤을 수 있습니다.');
     }
     this.render();

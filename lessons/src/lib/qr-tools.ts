@@ -43,8 +43,12 @@ export function bindQrTools(root: ParentNode = document): void {
 export function setQrTools(root: ParentNode, { url, file, svg, label }: QrToolsData): void {
   const row = rows(root)[0];
   if (!row) return;
-  // 같은 주소로 다시 부르면(대기 화면은 아이가 들어올 때마다 그린다) 보이던 말과 골라 놓은 주소를 지우지 않는다
-  if (row.dataset.url !== url) quiet(row);
+  // 같은 주소로 다시 부르면(대기 화면은 아이가 들어올 때마다 그린다) 보이던 말과 골라 놓은 주소를 지우지 않는다.
+  // 주소가 바뀌면 앞의 QR 도 잊는다. 새 QR 을 넘기지 않고 부른 줄이 앞 방의 QR 을 저장해 주면 아이가 닫힌 방으로 간다.
+  if (row.dataset.url !== url) {
+    quiet(row);
+    drawn.delete(row);
+  }
   row.dataset.url = url;
   if (file !== undefined) row.dataset.file = file;
   if (svg) drawn.set(row, svg);
@@ -79,7 +83,7 @@ function press(e: MouseEvent): void {
   const row = e.currentTarget as HTMLElement;
   const name = (e.target as Element).closest<HTMLElement>('button[data-qrt]')?.dataset.qrt;
   if (name === 'copy') void copy(row);
-  else if (name === 'save') void save(row);
+  else if (name === 'save') save(row);
   else if (name === 'share') void share(row);
 }
 
@@ -121,12 +125,12 @@ function copyByField(row: HTMLElement, url: string): boolean {
 
 // ───────── QR 그림 저장 ─────────
 
-async function save(row: HTMLElement): Promise<void> {
+function save(row: HTMLElement): void {
   const svg = qrOf(row);
-  const png = svg && (await toPng(svg));
-  if (!png) return;
+  // 두 번 이어 누르면 같은 그림이 두 벌 생긴다. '내려받습니다'가 보이는 동안의 누름은 앞의 누름과 하나로 본다.
+  if (!svg || 'said' in part(row, 'save').dataset) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(png);
+  a.href = URL.createObjectURL(toPng(svg));
   a.download = row.dataset.file || 'QR.png';
   a.click();
   // 곧바로 거두면 내려받기를 묻고 시작하는 브라우저(아이패드)가 빈 파일을 받는다
@@ -138,7 +142,7 @@ async function save(row: HTMLElement): Promise<void> {
  * QR(Qr.astro 와 같은 꼴의 SVG)을 1024×1024 PNG 로 그린다.
  * 한 칸을 온전한 픽셀 수로 맞춘다: 소수로 늘리면 칸의 가장자리가 흐려진다. 나누고 남는 픽셀은 흰 테두리로 간다 (테두리는 늘 네 칸 이상이다).
  */
-function toPng(svg: SVGSVGElement): Promise<Blob | null> {
+function toPng(svg: SVGSVGElement): Blob {
   // viewBox 의 한 단위가 QR 의 한 칸이다. 둘레의 흰 네 칸이 이미 들어 있다.
   const cells = svg.viewBox.baseVal.width;
   const px = Math.floor(SIDE / cells);
@@ -153,18 +157,27 @@ function toPng(svg: SVGSVGElement): Promise<Blob | null> {
   pen.setTransform(px, 0, 0, px, edge, edge);
   pen.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--navy').trim();
   pen.fill(new Path2D(svg.querySelector('.qr-ink')!.getAttribute('d')!));
-  return new Promise((done) => canvas.toBlob(done, 'image/png'));
+  // toBlob() 은 쓰지 않는다. 크롬이 한가할 때까지 미루어, 눌러도 1~2초 동안 아무 일이 없을 때가 있다.
+  const bytes = atob(canvas.toDataURL('image/png').split(',')[1]!);
+  return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type: 'image/png' });
 }
 
 // ───────── 보내기 ─────────
 
+/** 보내기 창을 부른 때 (ms). 창이 닫히면 0 이다. 창은 기기에 하나뿐이라 줄마다 두지 않는다 */
+let sharing = 0;
+
 async function share(row: HTMLElement): Promise<void> {
+  // 창이 뜨는 사이에 한 번 더 누른 것은 앞의 누름과 하나로 본다. 창이 닫혔다는 답을 주지 않는 기기에서 단추가 죽지 않게 2초까지만 그런다.
+  if (Date.now() - sharing < SAID_MS) return;
+  sharing = Date.now();
   try {
     await navigator.share({ title: row.dataset.label, url: row.dataset.url });
   } catch (e) {
     // 고르다가 그만둔 것은 그대로 둔다. 보내지 못하는 기기면 주소라도 복사해 준다.
     if ((e as Error).name !== 'AbortError') await copy(row);
   }
+  sharing = 0;
 }
 
 // ───────── 알리기 ─────────

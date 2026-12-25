@@ -32,8 +32,8 @@ export interface Counted { print: OfMaterial; download: OfMaterial; slides: OfMa
 /** countAttrs() 가 돌려주는 속성. 적힌 값이 그대로 간다 */
 export type CountAttrs = { 'data-count': EventKey } & { [Name in keyof Values as `data-count-${Name}`]: string };
 
-// 함께하기의 문제 묶음 id("5-2/1/01#1")를 넘겨도 된다. # 뒤는 떼고 차시 id 만 보낸다.
-const LESSON = /^([3-6]-[12]\/[1-9]\d?(?:\/\d{2}(?:-\d{2})?)?)(?:#\d+)?$/;
+// 함께하기의 문제 묶음 id("5-2/1/01#1")와 자료의 열쇠("5-2/1/01#test")를 넘겨도 된다. # 뒤는 떼고 차시 id 만 보낸다.
+const LESSON = /^([3-6]-[12]\/[1-9]\d?(?:\/\d{2}(?:-\d{2})?)?)(?:#(?:\d+|[a-z_]+))?$/;
 // 영문 글자가 하나는 있어야 한다. 숫자뿐인 것은 도구의 id 가 아니다.
 const TOOL = /^(?=.*[a-z])[a-z0-9-]{1,30}$/;
 

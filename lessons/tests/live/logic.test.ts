@@ -49,7 +49,8 @@ test('참여 코드: 친 글을 고르고(작은 글자, 빈칸, 붙임표), 고
   assert.equal(codeProblem(''), '참여 코드를 넣어 봅시다.');
   assert.equal(codeProblem('ABC23'), '참여 코드는 6글자입니다. 지금 5글자입니다.');
   assert.equal(codeProblem('ABCD234'), '참여 코드는 6글자입니다. 지금 7글자입니다.');
-  for (const bad of ['ABCD20', 'ABCDO2', 'ABCD1E', 'ABCDI2', 'ABCDL2', '가나다라마바', 'ABC!23']) assert.match(codeProblem(bad) ?? '', /코드에는 숫자 0·1 과 글자 O·I·L 이 없습니다/, bad);
+  for (const bad of ['ABCD20', 'ABCDO2', 'ABCD1E', 'ABCDI2', 'ABCDL2', 'ABC!23']) assert.match(codeProblem(bad) ?? '', /코드에는 숫자 0·1 과 글자 O·I·L 이 없습니다/, bad);
+  assert.equal(codeProblem('가나다라마바'), '한글 자판입니다. 영어 자판으로 바꿔 다시 쳐 봅시다.');
   assert.ok(!isCode('abcd23') && !isCode('ABCD2') && !isCode('ABCD20'));
 });
 
