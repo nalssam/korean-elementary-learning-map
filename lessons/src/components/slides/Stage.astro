@@ -6,6 +6,7 @@
 //   다음 장: → ↓ Space PageDown Enter, 화면 오른쪽 클릭·탭, 손가락으로 왼쪽으로 밀기
 //   이전 장: ← ↑ Shift+Space PageUp Backspace, 화면 왼쪽 클릭·탭, 손가락으로 오른쪽으로 밀기
 //   처음·끝: Home(지금 차시의 첫 장) End     전체 화면: F     교사 메모: N     화면 가리기: B .     차시 자료실로 돌아가기: Esc
+//   글자 하나로 듣는 키는 교사 메모 창의 '글자 키' 단추로 끈다 (이 브라우저에 남는다). 끄면 글쇠 이름도 단추에서 사라진다.
 //   학생 페이지 QR: Q (확인 퀴즈·웹 활동의 QR 과 주소를 장 위에 띄운다. Esc, Q, 창 바깥 누르기로 닫는다. R25)
 //   교사 메모를 열면 장 전체를 메모 창 위의 자리에 줄여 그린다. 메모 창이 장을 가리지 않는다 (R24).
 //   발표자 창: P (교사만 보는 창을 따로 연다. 지금 장, 다음 장, 메모, 지난 시간. presenter.ts)
@@ -18,14 +19,17 @@
 //   1번 장으로 열면 한 번 저절로 보였다가 숨는다 (넘기는 방법과 글쇠가 거기에 적혀 있다).
 //   손가락·펜으로 화면 아래쪽 12% 를 누르면 조작 단추만 보이고 장은 넘어가지 않는다.
 //   주소의 #4 는 4번 장에서 시작한다. 장을 넘기면 주소의 번호도 바뀐다 (새로 고쳐도 그 장이 열린다).
+//   브라우저를 크게 확대한 창에서는 장이 창보다 크다. 휠이나 Shift+방향키로 밀어 본다 (stage.css).
+// 이 화면이 떠 있는 동안 컴퓨터의 화면이 꺼지지 않게 한다 (src/lib/wake.ts).
 // 스크립트가 돌지 않으면 모든 장을 위에서 아래로 늘어놓는다.
 import UrlText from '#src/components/UrlText.astro';
 import Base from '#src/layouts/Base.astro';
-import { flowByLesson, lessonRoute, scored, slidePhase } from '#lib/content.ts';
+import { downloadName, flowByLesson, lessonRoute, scored, slidePhase } from '#lib/content.ts';
 import type { Lesson } from '#schema/lesson.ts';
 import { href } from '#src/lib/url.ts';
 import Slide from './Slide.astro';
 import Qr from '#src/components/Qr.astro';
+import QrTools from '#src/components/QrTools.astro';
 import { CREDITS_ANCHOR, DESK_COPY, NOTE_COPY, QR_COPY, STAGE_COPY, STAGE_PICTURE, TIMER_COPY, ZOOM_COPY } from './copy.ts';
 import { slideCounter } from './counter.ts';
 import type { PlanStep } from './presenter.ts';
@@ -61,34 +65,35 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       <p class="desk-label is-next" hidden>{DESK_COPY.next}</p>
     </div>
     <nav class="hud" aria-label={STAGE_COPY.controls}>
-      {/* 지금 장에서만 쓰는 단추는 윗줄에 따로 둔다. 있다가 없어져도 아랫줄의 이전·다음 단추가 움직이지 않는다 */}
-      <p class="hud-note" role="status" hidden></p>
+      <div class="hud-row">
+        <button type="button" data-act="prev"><span>{STAGE_COPY.prev}</span><kbd>{k.prev}</kbd></button>
+        <p class="hud-count">{firstCount}</p>
+        <button type="button" data-act="next"><span>{STAGE_COPY.next}</span><kbd>{k.next}</kbd></button>
+        <span class="hud-gap"></span>
+        <button type="button" data-act="notes" aria-pressed="false"><span>{STAGE_COPY.notes}</span><kbd class="is-letter">{k.notes}</kbd></button>
+        <button type="button" data-act="desk"><span>{STAGE_COPY.desk}</span><kbd class="is-letter">{k.desk}</kbd></button>
+        {pages.length > 0 && <button type="button" data-act="qr" aria-pressed="false" aria-controls="qr-layer"><span>{STAGE_COPY.qr}</span><kbd class="is-letter">{k.qr}</kbd></button>}
+        <button type="button" data-act="fullscreen"><span>{STAGE_COPY.fullscreen}</span><kbd class="is-letter">{k.fullscreen}</kbd></button>
+        <a href={`${href(lessonRoute(lesson.id))}#${CREDITS_ANCHOR}`} data-act="credits"><span>{STAGE_COPY.credits}</span></a>
+        <a href={href(lessonRoute(lesson.id))} data-act="exit"><span>{STAGE_COPY.exit}</span><kbd>{k.exit}</kbd></a>
+      </div>
+      {/* 지금 장에서만 쓰는 단추. 화면에서는 윗줄에 뜬다. 있다가 없어져도 아랫줄의 이전·다음 단추가 움직이지 않는다 */}
       <div class="hud-row hud-now" hidden>
-        <button type="button" data-act="all" aria-pressed="false" hidden><span>{STAGE_COPY.all}</span><kbd>{k.all}</kbd></button>
-        <button type="button" data-act="zoom" aria-pressed="false" aria-controls="zoom-layer" hidden><span>{STAGE_COPY.zoom}</span><kbd>{k.zoom}</kbd></button>
+        <button type="button" data-act="all" aria-pressed="false" hidden><span>{STAGE_COPY.all}</span><kbd class="is-letter">{k.all}</kbd></button>
+        <button type="button" data-act="zoom" aria-pressed="false" aria-controls="zoom-layer" hidden><span>{STAGE_COPY.zoom}</span><kbd class="is-letter">{k.zoom}</kbd></button>
         {hasTimer && (
           <span class="hud-clock" hidden>
-            <button type="button" data-clock="toggle"><span>{TIMER_COPY.act.ready}</span><kbd>{k.timer}</kbd></button>
+            <button type="button" data-clock="toggle"><span>{TIMER_COPY.act.ready}</span><kbd class="is-letter">{k.timer}</kbd></button>
             <button type="button" data-clock="more">{TIMER_COPY.more}</button>
             <button type="button" data-clock="reset">{TIMER_COPY.reset}</button>
             <button type="button" data-clock="sound" aria-pressed="true">{TIMER_COPY.sound}</button>
           </span>
         )}
       </div>
-      <div class="hud-row">
-        <button type="button" data-act="prev"><span>{STAGE_COPY.prev}</span><kbd>{k.prev}</kbd></button>
-        <p class="hud-count">{firstCount}</p>
-        <button type="button" data-act="next"><span>{STAGE_COPY.next}</span><kbd>{k.next}</kbd></button>
-        <span class="hud-gap"></span>
-        <button type="button" data-act="notes" aria-pressed="false"><span>{STAGE_COPY.notes}</span><kbd>{k.notes}</kbd></button>
-        <button type="button" data-act="desk"><span>{STAGE_COPY.desk}</span><kbd>{k.desk}</kbd></button>
-        {pages.length > 0 && <button type="button" data-act="qr" aria-pressed="false" aria-controls="qr-layer"><span>{STAGE_COPY.qr}</span><kbd>{k.qr}</kbd></button>}
-        <button type="button" data-act="fullscreen"><span>{STAGE_COPY.fullscreen}</span><kbd>{k.fullscreen}</kbd></button>
-        <a href={`${href(lessonRoute(lesson.id))}#${CREDITS_ANCHOR}`} data-act="credits"><span>{STAGE_COPY.credits}</span></a>
-        <a href={href(lessonRoute(lesson.id))} data-act="exit"><span>{STAGE_COPY.exit}</span><kbd>{k.exit}</kbd></a>
-      </div>
+      <p class="hud-note" role="status" hidden></p>
     </nav>
     <p class="visually-hidden stage-say" role="status"></p>
+    <p class="stage-print">{STAGE_COPY.print}</p>
     <div class="stage-blank" hidden role="status" aria-label={STAGE_COPY.blank}></div>
     {pages.length > 0 && (
       <div class="qr-layer" id="qr-layer" hidden role="dialog" aria-modal="true" aria-labelledby="qr-heading">
@@ -100,6 +105,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
                 <p class="qr-name">{p.name}</p>
                 <Qr url={p.url} label={QR_COPY.code(p.name)} />
                 <p class="qr-addr"><UrlText url={p.url} /></p>
+                <QrTools url={p.url} file={downloadName(lesson.id, `${p.name.replaceAll(' ', '')}_QR`, 'png')} label={p.name} />
               </li>
             ))}
           </ul>
@@ -120,10 +126,16 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       </div>
     </div>
     <aside class="notes" hidden aria-labelledby="notes-heading" data-missing={STAGE_COPY.missing}>
-      <h2 id="notes-heading">{NOTE_COPY.heading} <span class="notes-no"></span></h2>
-      <p class="notes-seen">{STAGE_COPY.notesSeen} <span class="notes-desk">{STAGE_COPY.notesDesk}</span></p>
+      <div class="notes-top">
+        <h2 id="notes-heading">{NOTE_COPY.heading} <span class="notes-no"></span></h2>
+        <p class="notes-seen">{STAGE_COPY.notesSeen} <span class="notes-desk">{STAGE_COPY.notesDesk}</span></p>
+      </div>
       <div class="notes-body"></div>
       <p class="notes-hint" hidden>{STAGE_COPY.revealHint}</p>
+      <p class="notes-letters">
+        <button type="button" aria-pressed="true">{STAGE_COPY.letters} <span class="notes-letters-state" aria-hidden="true">{STAGE_COPY.lettersOn}</span></button>
+        <span>{STAGE_COPY.lettersHint}</span>
+      </p>
     </aside>
     {/* 발표자 창으로 열렸을 때만 보인다 (presenter.ts) */}
     <div class="desk" hidden data-title={DESK_COPY.title(lesson.title)} data-plan={timed ? JSON.stringify(plan) : undefined}>
@@ -143,12 +155,14 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   </main>
   <!-- 스크립트는 Base 안에 둔다. 틀 밖에 두면 </html> 뒤에 붙는다 -->
 <script>
+  import { keepAwake } from '#src/lib/wake.ts';
   import { DESK_COPY, NOTE_COPY, STAGE_COPY } from './copy.ts';
   import { type StageState, canPresent, hostPresenter, presenterRoom, runPresenter } from './presenter.ts';
   import { type Layer, createLayers } from './layer.ts';
   import { type Timer, createTimer } from './timer.ts';
   import { createZoom } from './zoom.ts';
 
+  keepAwake();
   const stage = document.querySelector<HTMLElement>('.stage')!;
   const screen = stage.querySelector<HTMLElement>('.screen')!;
   const slides = [...screen.querySelectorAll<HTMLElement>('.slide')];
@@ -160,7 +174,8 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   const notesHint = notes.querySelector<HTMLElement>('.notes-hint')!;
   const notesBtn = stage.querySelector<HTMLButtonElement>('[data-act="notes"]')!;
   const fsBtn = stage.querySelector<HTMLButtonElement>('[data-act="fullscreen"]')!;
-  const nowRow = stage.querySelector<HTMLElement>('.hud-now')!;
+  const hud = stage.querySelector<HTMLElement>('.hud')!;
+  const nowRow = hud.querySelector<HTMLElement>('.hud-now')!;
   const allBtn = nowRow.querySelector<HTMLButtonElement>('[data-act="all"]')!;
   const blank = stage.querySelector<HTMLElement>('.stage-blank')!;
   const zoomBtn = nowRow.querySelector<HTMLButtonElement>('[data-act="zoom"]')!;
@@ -172,7 +187,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   // ───── 화면 읽기 프로그램에 알리는 글 ─────
   // 숨은 role=status 하나로 알린다: 넘긴 장의 번호와 제목, 새로 드러난 항목, 드러난 정답, 시계의 남은 시간.
   // 교사 메모와 아직 열지 않은 정답은 알리지 않는다.
-  const say = (text: string) => { stage.querySelector('.stage-say')!.textContent = text; };
+  const say = (text: string) => { const el = stage.querySelector('.stage-say')!; if (el.textContent !== text) el.textContent = text; };
   /** 요소의 글. 화면 읽기 프로그램에 감춘 것(번호 동그라미)과 그림의 출처 표시는 뺀다 */
   function spoken(el: Element): string {
     const copy = el.cloneNode(true) as Element;
@@ -397,6 +412,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
 
   /** i 번째 장을 연다. done 이면 정답과 항목을 모두 드러낸 채로 (이전 장으로 돌아갈 때) */
   function show(i: number, done = false) {
+    if (i !== cur) scrollTo(0, 0); // 크게 확대한 창에서 밀어 보던 자리
     cur = Math.min(Math.max(i, 0), total - 1);
     const s = slides[cur];
     slides.forEach((x, j) => { x.hidden = j !== cur; });
@@ -440,15 +456,22 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   // 앞 장으로 돌아가면 퀴즈의 정답도 항목도 드러난 채로 보여 준다 (방금 본 것을 다시 짚을 때)
   function prev() { if (cur > 0) show(cur - 1, true); }
 
+  /** 메모를 연 동안 조작 단추의 왼쪽 끝 (stage.css). 아랫줄이 가운데에 놓일 때의 자리다: 띠의 안쪽 여백과 테두리 7px 을 뺀다 */
+  function anchorHud() {
+    const row = hud.firstElementChild as HTMLElement;
+    stage.style.setProperty('--hud-left', `${Math.max(8, (innerWidth - row.offsetWidth) / 2 - 7)}px`);
+  }
+  addEventListener('resize', anchorHud);
   // 메모 창을 열고 닫을 때 장의 크기가 바뀌므로 다시 잰다
   function toggleNotes(open: boolean = notes.hidden === true) {
+    if (open) anchorHud();
     notes.hidden = !open;
     stage.classList.toggle('has-notes', open);
     notesBtn.setAttribute('aria-pressed', String(open));
     refit();
   }
   // 장 위에 뜨는 창. 열려 있는 동안 다른 글쇠는 장을 넘기지 않는다 (layer.ts)
-  const layers = createLayers([screen, stage.querySelector<HTMLElement>('.hud')!, notes]);
+  const layers = createLayers([screen, hud, notes]);
   const qrLayer = stage.querySelector<HTMLElement>('.qr-layer');
   const LAYERS: Layer[] = [
     layers.add(createZoom(stage.querySelector<HTMLElement>('.zoom-layer')!, zoomBtn, () => slides[cur])),
@@ -475,20 +498,38 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     { keys: 'fㄹ', act: toggleFullscreen, here: true },
     { keys: 'bㅠ.', act: () => setBlank(blank.hidden === true) },
   ];
-  const letter = (k: string, keys: string) => k.length === 1 && keys.includes(k.toLowerCase());
-  const isKey = (k: string) => NEXT.includes(k) || PREV.includes(k) || [' ', 'Home', 'End', 'Escape'].includes(k) || LETTERS.some(({ keys }) => letter(k, keys));
+  const same = (k: string, keys: string) => k.length === 1 && keys.includes(k.toLowerCase());
+  const isKey = (k: string) => NEXT.includes(k) || PREV.includes(k) || [' ', 'Home', 'End', 'Escape'].includes(k) || LETTERS.some(({ keys }) => same(k, keys));
+
+  // 글자 키를 끄면 글자와 마침표만 듣지 않는다: 음성으로 글을 넣거나 키를 잘못 건드려 화면이 가려지거나 메모가 뜨지 않게.
+  // 고른 것은 이 브라우저에 적어 둔다. 저장이 막힌 브라우저에서는 이 화면을 닫을 때까지만 이어진다.
+  const LETTERS_KEY = 'nalssam-cloud:stage-letters:v1';
+  const lettersBtn = notes.querySelector<HTMLButtonElement>('.notes-letters button')!;
+  let letters = true;
+  try { letters = localStorage.getItem(LETTERS_KEY) !== 'off'; } catch { /* 막혀 있다 */ }
+  function renderLetters() {
+    stage.classList.toggle('no-letters', !letters);
+    lettersBtn.setAttribute('aria-pressed', String(letters));
+    lettersBtn.querySelector('.notes-letters-state')!.textContent = letters ? STAGE_COPY.lettersOn : STAGE_COPY.lettersOff;
+  }
+  function toggleLetters() {
+    letters = !letters;
+    renderLetters();
+    try { if (letters) localStorage.removeItem(LETTERS_KEY); else localStorage.setItem(LETTERS_KEY, 'off'); } catch { /* 막혀 있다 */ }
+  }
 
   /** 글쇠 하나를 듣는다. far 는 발표자 창에서 누른 것이다. 들은 글쇠면 true */
   function onKey(k: string, shift: boolean, far = false): boolean {
     const isNext = NEXT.includes(k) || (k === ' ' && !shift);
     const isPrev = PREV.includes(k) || (k === ' ' && shift);
+    const letter = (keys: string) => letters && same(k, keys);
     if (layers.now) {
-      if (k === 'Escape' || letter(k, layers.now.keys)) layers.close();
+      if (k === 'Escape' || letter(layers.now.keys)) layers.close();
       else if ((isNext || isPrev) && layers.now.turn) layers.now.turn(isNext ? 1 : -1);
       else return false;
       return true;
     }
-    const hit = LETTERS.find(({ keys, here }) => letter(k, keys) && !(far && here));
+    const hit = LETTERS.find(({ keys, here }) => letter(keys) && !(far && here));
     if (!blank.hidden && (isNext || isPrev)) setBlank(false);
     else if (isNext) next();
     else if (isPrev) prev();
@@ -499,6 +540,15 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     else if (!blank.hidden) setBlank(false);
     else if (!notes.hidden) toggleNotes(false);
     else if (!far) location.href = stage.dataset.exit!;
+    return true;
+  }
+
+  // 크게 확대한 창: 장(이나 크게 본 그림)이 창보다 크면 Shift+방향키가 창의 절반씩 민다. 그냥 방향키는 언제나 장을 넘긴다.
+  const PAN: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] };
+  function pan(k: string): boolean {
+    const at = layers.now?.el ?? document.scrollingElement!;
+    if (!(k in PAN) || !blank.hidden || (at.scrollWidth <= at.clientWidth + 2 && at.scrollHeight <= at.clientHeight + 2)) return false;
+    at.scrollBy(PAN[k][0] * at.clientWidth, PAN[k][1] * at.clientHeight);
     return true;
   }
 
@@ -526,7 +576,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       // 키보드로 단추에 초점을 옮겼을 때 Space·Enter 는 그 단추를 누른다
       if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement).closest('button, a')) return;
-      if (onKey(e.key, e.shiftKey)) e.preventDefault();
+      if ((e.shiftKey && pan(e.key)) || onKey(e.key, e.shiftKey)) e.preventDefault();
     });
 
     // 브라우저는 장이 바뀌거나 페이지가 열릴 때 마우스가 그대로인데도 pointermove 를 보낸다. 4px 넘게 움직였을 때만 깨운다.
@@ -566,12 +616,13 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     // 민 뒤에 따라오는 click 하나는 버린다 (장이 두 번 넘어가거나 손가락 아래의 단추가 눌리지 않게)
     screen.addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
 
-    // 화면 왼쪽 3분의 1을 누르면 이전 장, 나머지는 다음 장
+    // 장이 보이는 자리의 왼쪽 3분의 1을 누르면 이전 장, 나머지는 다음 장
     screen.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a, button')) return;
       if (touchBar) { touchBar = false; return; }
       const r = screen.getBoundingClientRect();
-      if (e.clientX - r.left < r.width / 3) prev(); else next();
+      const [left, right] = [Math.max(r.left, 0), Math.min(r.right, innerWidth)];
+      if (e.clientX - left < (right - left) / 3) prev(); else next();
     });
     blank.addEventListener('click', () => setBlank(false));
 
@@ -583,6 +634,8 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     const acts: Record<string, () => void> = { prev, next, all: toggleAll, notes: () => toggleNotes(), desk: openPresenter, fullscreen: toggleFullscreen };
     for (const [name, act] of Object.entries(acts)) stage.querySelector<HTMLElement>(`.hud [data-act="${name}"]`)!.addEventListener('click', press(act));
     for (const l of LAYERS) l.button.addEventListener('click', () => layers.open(l));
+    lettersBtn.addEventListener('click', press(toggleLetters));
+    renderLetters();
     if (!document.fullscreenEnabled) fsBtn.hidden = true;
 
     window.addEventListener('hashchange', () => { if (fromHash() !== cur) show(fromHash()); });

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser, Page } from 'playwright';
-import { ROOT, answerText, creditShort, getMedia, loadLesson, scored, slideNotes, visibleLessons } from '#lib/content.ts';
+import { ROOT, answerText, creditShort, downloadName, getMedia, loadLesson, scored, slideNotes, visibleLessons } from '#lib/content.ts';
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
 import { slideProblems } from './helpers.ts';
 import { SCORED_ID, type StageSite, addTimedSlide, current, jamo, load, putSlide, stageSite } from './stage-site.ts';
@@ -82,6 +82,31 @@ test('QR 창 (R25): Q 와 단추로 열고, 학생 페이지의 QR 과 주소만
     });
     // 교실 뒤에서도 찍히게 크게: 1920 × 1080 에서 한 변 360px 넘게. 장 위에 뜨고, 바깥 주소를 부르지 않는다
     for (const r of await page.locator('.qr-layer .qr').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))) assert.ok(r >= 360, `QR ${r}px`);
+    // 주소마다 복사와 QR 그림 저장 단추가 있고, 화면이 낮아도 창 안에서 굴리지 않는다
+    assert.deepEqual(await page.locator('.qr-item [data-qr-tools]').evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.url, (e as HTMLElement).dataset.file])),
+      want.map((p) => [p.url, downloadName(lesson.id, `${p.name.replaceAll(' ', '')}_QR`, 'png')]));
+    for (const [width, height] of [[1024, 768], [1280, 600], [1366, 650], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      assert.equal(await page.locator('.qr-panel').evaluate((e) => e.scrollHeight - e.clientHeight), 0, `${width}×${height}`);
+      const buttons = await page.locator('.qr-item [data-qrt="copy"], .qr-item [data-qrt="save"]').evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().height, Number.parseFloat(getComputedStyle(e).fontSize)]));
+      assert.equal(buttons.length, want.length * 2);
+      assert.ok(buttons.every(([high, font]) => high >= 56 && font >= 18), JSON.stringify(buttons));
+    }
+    // 휴대폰과 세운 태블릿에서도 머리 글이 닫기 단추 밑에 들어가지 않고, 주소가 창의 가운데에 온전히 보인다
+    for (const [width, height] of [[390, 844], [820, 1180]]) {
+      await page.setViewportSize({ width, height });
+      const far = await page.locator('.qr-panel').evaluate((e) => {
+        const box = (x: Element) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
+        const [panel, close, head] = [e.getBoundingClientRect(), e.querySelector('.qr-close')!.getBoundingClientRect(), box(e.querySelector('.qr-heading')!)];
+        return {
+          under: head.top < close.bottom && head.right > close.left,
+          off: [...e.querySelectorAll('.qr-item')].map((x) => { const a = box(x.querySelector('.qr-addr')!); const q = x.querySelector('.qr')!.getBoundingClientRect(); return Math.round(Math.max(panel.left - a.left, a.right - panel.right, Math.abs((a.left + a.right) / 2 - (q.left + q.right) / 2) - 1)); }),
+        };
+      });
+      assert.equal(far.under, false, `${width}×${height}`);
+      assert.ok(far.off.every((x) => x <= 0), `${width}×${height}: 주소가 ${far.off}px 벗어났습니다`);
+    }
+    await page.setViewportSize({ width: 1920, height: 1080 });
     // 열려 있는 동안 다른 글쇠는 장을 넘기지 않는다
     await page.keyboard.press('ArrowRight');
     assert.equal(new URL(page.url()).hash, '#2');
@@ -117,9 +142,9 @@ test('QR 창 (R25): Q 와 단추로 열고, 학생 페이지의 QR 과 주소만
     await page.keyboard.press('Escape');
     assert.deepEqual(await covered(), [false, false, false]);
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.act), 'qr');
-    // 준비된 학생 페이지가 없으면 싣지 않는다 (확인 퀴즈는 형식이 모든 차시에 요구하므로 실제로는 늘 하나 이상이다)
-    const bare = { ...lesson, quiz: { items: [] }, assets: { ...lesson.assets, web_activity: { state: 'planned' } } } as unknown as typeof lesson;
-    assert.deepEqual(studentPages(bare), []);
+    // 아직 준비되지 않은 웹 활동은 싣지 않는다 (확인 퀴즈는 형식이 모든 차시에 요구한다)
+    const bare = { ...lesson, assets: { ...lesson.assets, web_activity: { state: 'planned' } } } as unknown as typeof lesson;
+    assert.deepEqual(studentPages(bare).map((p) => p.kind), ['quiz']);
   } finally { await page.close(); }
 });
 
