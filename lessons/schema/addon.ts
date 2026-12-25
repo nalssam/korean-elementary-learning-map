@@ -5,7 +5,7 @@
 //
 // 이 파일은 곁자료 파일 하나만 보고 알 수 있는 것을 검사한다. 차시와 맞는지, 가리킨 것이 있는지, 지문은 lib/content.ts 의 loadAddon() 이 본다.
 import { z } from 'zod';
-import { AddonFactId, DateStr, LessonId, PrintSpec, SchemaVersion, T, Text } from './common.ts';
+import { AddonFactId, DateStr, LessonId, PrintSpec, SchemaVersion, T, Text, dups } from './common.ts';
 import { Fact, Media, Review, Status, recordOrder } from './lesson.ts';
 import type { AssetKind, FactUse, MediaUse } from './lesson.ts';
 import { coloring } from './addon/coloring.ts';
@@ -95,7 +95,6 @@ const schemaOf = <K extends AddonKind>(kind: K) => so({
 }).superRefine((a, ctx) => {
   const issue = (path: Path, message: string) => ctx.addIssue({ code: 'custom', path, message });
   recordOrder(a, issue);
-  const dups = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   for (const d of dups(a.facts.map((f) => f.id))) issue(['facts'], `사실 id 가 겹칩니다: ${d}`);
   for (const d of dups(a.media.map((m) => m.id))) issue(['media'], `그림 id 가 겹칩니다: ${d}`);
   const sheets = sheetsOf(a as Addon);

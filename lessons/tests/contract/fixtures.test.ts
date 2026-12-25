@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
 import { ASSET_ROUTE, CARDS_PER_SIDE, MARK, MARK_LABEL, PRINT_DEFAULT, SITE, keepParticle, printLine } from '#lib/site.ts';
-import { OPTIONAL_ASSET_KINDS } from '#schema/lesson.ts';
-import { FIXTURES } from './helpers.ts';
+import { OPTIONAL_ASSET_KINDS, mediaUses } from '#schema/lesson.ts';
+import type { Lesson } from '#schema/lesson.ts';
+import { FIXTURES, fixtureRaw, toYaml } from './helpers.ts';
 
 process.env.CONTENT_DIR = FIXTURES;
 process.env.SHOW_DRAFTS = '1';
@@ -290,12 +291,53 @@ test("shownMedia: 안내 페이지의 '출처'와 PPTX 마지막 장에 올릴 �
   assert.deepEqual(ids(c.shownMedia(review())), ['5-2/1/01#stone', '5-2/1/02-03#map']);
   assert.deepEqual(ids(c.shownMedia(review(), 'slides')), ['5-2/1/01#stone', '5-2/1/02-03#map']);
   // 수업 화면에 실리는 그림만 / 화면·인쇄물에 실리는 그림 전부
-  assert.deepEqual(ids(c.shownMedia(two(), 'slides')), ['5-2/1/02-03#sample']);
+  assert.deepEqual(ids(c.shownMedia(two(), 'slides')), ['5-2/1/02-03#sample', '5-2/1/02-03#map']);
   assert.deepEqual(ids(c.shownMedia(two())), ['5-2/1/02-03#sample', '5-2/1/02-03#map', '5-2/1/02-03#stone-line']);
   assert.deepEqual(ids(c.shownMedia(one())), ['5-2/1/01#stone']);
   assert.deepEqual(c.shownMedia(heavy()), []);
   // 출처 표시는 이 목록에서 만든다
   assert.deepEqual(c.shownMedia(review()).map((m) => c.creditFull(m).text), ['그림: 시험용 그린이, CC BY-NC-SA 4.0', '지도: 시험용 그린이, CC BY-NC-SA 4.0']);
+});
+
+test('그림을 적을 수 있는 장과 문항: 표지 하나, 낱말 1~2장, 활동 0~2장, 마무리 0~4장, 문항마다 하나', () => {
+  const at = (l: Lesson) => mediaUses(l).filter((u) => u.path[0] === 'slides' || u.path[0] === 'quiz').map((u) => `${u.path.join('.')} ${u.ref} ${u.use}`);
+  // 곁그림(slide)은 지어낸 것도 되고, 보고 읽어 내는 그림(picture)과 문항의 그림(quiz)은 사실 그림만 된다
+  assert.deepEqual(at(one()), ['slides.1.media stone picture', 'slides.2.media.0 stone picture', 'slides.4.media.0 stone slide', 'quiz.items.0.media stone quiz']);
+  assert.deepEqual(at(two()), ['slides.1.media sample slide', 'slides.4.media sample slide', 'slides.5.media.0 map picture', 'quiz.items.1.media map quiz']);
+  // 적지 않은 칸은 채워 넣지 않는다. 활동 장과 마무리 장에서는 적지 않은 것(앞의 그림을 이어 싣는다)과 빈 목록(싣지 않는다)이 다르다.
+  for (const [l, i] of [[one(), 0], [two(), 0], [two(), 7], [heavy(), heavy().slides.length - 1]] as const) assert.ok(!('media' in l.slides[i]), `${l.id} 의 ${i + 1}번 장`);
+  for (const q of [one().quiz.items[1], two().quiz.items[0]]) assert.ok(!('media' in q));
+  const emptied = c.parseLessonText(toYaml((() => { const l = fixtureRaw('5-2/1/02-03'); l.slides[5].media = []; return l; })()), '5-2/1/02-03');
+  assert.deepEqual((emptied.slides[5] as { media?: string[] }).media, []);
+});
+
+test('빌려 온 문항의 그림은 부르는 묶음에서 그대로 찾을 수 있는 꼴로 온다', () => {
+  assert.equal(c.getQuizItem(one(), 'q1').media, 'stone');
+  const q = c.getQuizItem(review(), '01/q1');
+  assert.deepEqual([q.media, q.facts, q.no, q.lessonId], ['01/stone', ['01/f1'], 1, '5-2/1/01']);
+  assert.equal(c.getMedia(review(), q.media!).lessonId, '5-2/1/01');
+  // 그림이 없는 문항에는 칸이 생기지 않는다
+  assert.ok(!('media' in c.getQuizItem(review(), '01/q2')));
+  // 문항이 제 묶음보다 더 앞 묶음의 그림을 가리키고 있으면 그대로 둔다
+  const raw = fixtureRaw('5-2/1/05');
+  raw.quiz.items[0].media = '01/stone';
+  assert.equal(c.getQuizItem(c.parseLessonText(toYaml(raw), '5-2/1/05'), 'q1').media, '01/stone');
+});
+
+test('퀴즈 문항의 그림은 그 문항을 퀴즈 장으로 띄울 때만 수업 화면의 그림으로 친다', () => {
+  // 시험용 두 차시의 2번 문항에는 지도가 붙어 있고, 퀴즈 장은 3번 문항을 띄운다
+  const shown = (change: (l: Record<string, any>) => void) => {
+    const raw = fixtureRaw('5-2/1/02-03');
+    delete raw.slides[5].media;
+    change(raw);
+    const l = c.parseLessonText(toYaml(raw), '5-2/1/02-03');
+    return { slides: c.shownMedia(l, 'slides').map((m) => m.id), all: c.shownMedia(l).map((m) => m.id) };
+  };
+  assert.deepEqual(shown(() => {}), { slides: ['sample'], all: ['sample', 'map', 'stone-line'] });
+  const asked = shown((l) => { l.quiz.items[1].lesson = 3; l.slides[6].item = 2; });
+  assert.deepEqual(asked.slides, ['sample', 'map']);
+  // 화면에 띄우지 않는 문항의 그림도 출처에는 오른다 (퀴즈 화면과 학습지에 실린다)
+  assert.deepEqual(shown((l) => { l.media.push({ ...l.media[2], id: 'only-quiz' }); l.quiz.items[0].media = 'only-quiz'; }).all, ['sample', 'map', 'only-quiz', 'stone-line']);
 });
 
 test('초안의 맨 아래 문구와 지문', () => {
@@ -350,8 +392,9 @@ test('글 뽑기: 빠지는 글이 없다', () => {
   assert.ok(paths(c.childStrings(one())).includes('media.stone.caption'));
   // 학습지의 보기 블록(example)은 칸의 이름표와 글이 모두 아이가 읽는 글이다
   for (const p of ['worksheet.pages[0].blocks[1].parts[0].label', 'worksheet.pages[0].blocks[1].parts[2].text']) assert.ok(paths(c.childStrings(one())).includes(p), `childStrings 에 없음: ${p}`);
-  // 아이가 읽지 않는 글은 들어가지 않는다 (빈 표 칸, 교사용 풀이, 인쇄 안내, 제작 기록)
-  for (const p of child) assert.ok(!/\.guide|\.print\.|\.notes$|\.reason$|\.idea$|^flow/.test(p), `childStrings 에 들어가면 안 됨: ${p}`);
+  // 아이가 읽지 않는 글은 들어가지 않는다 (빈 표 칸, 교사용 풀이, 인쇄 안내, 제작 기록). 흐름에서는 단계의 이름만 아이가 본다 (수업 화면의 머리말).
+  for (const p of child) assert.ok(!/\.guide|\.print\.|\.notes$|\.reason$|\.idea$|^flow\[\d+\]\.(?!title$)/.test(p), `childStrings 에 들어가면 안 됨: ${p}`);
+  assert.deepEqual(child.filter((p) => p.startsWith('flow')), two().flow.map((_, i) => `flow[${i}].title`));
   assert.ok(!child.includes('worksheet.pages[0].blocks[2].rows[0][1]'));
   // 연표의 when 은 늘 찍히는 글이고, 만들기 세트의 when(in_class·extended)은 선택값이라 글이 아니다
   assert.equal(c.childStrings(two()).find((s) => s.path === 'worksheet.pages[1].blocks[0].points[1].when')?.text, '1446년');

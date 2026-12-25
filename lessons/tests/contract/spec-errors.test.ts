@@ -32,6 +32,7 @@ const harm = (l: Raw) => {
 
 const papercraft = (print: Raw): Raw => ({ state: 'ready', title: '시험용 만들기', module: 'test-shape', pages: 2, print, steps: ['자릅니다.', '붙입니다.'] });
 const scene = { kind: 'drawing', ai_generated: true, factual: false, credit: { holder: '몽당분필 날쌤', licence: 'original' } };
+const matching = (lefts: string[], rights = lefts.map((_, i) => `오른쪽 ${i + 1}`)): Raw => ({ kind: 'match', pairs: lefts.map((left, i) => ({ left, right: rights[i] })), facts: ['f1'] });
 
 const cases: [string, string, (l: Raw) => void, string[]][] = [
   // ── 오타와 틀린 값 ──
@@ -51,6 +52,14 @@ const cases: [string, string, (l: Raw) => void, string[]][] = [
   ['OX 의 답은 true·false', ONE, (l) => { l.quiz.items[0].answer = 'X'; }, ['quiz · items · 1번째 · answer', 'true 또는 false 를 씁니다 (지금: "X")']],
   ['고르기의 답은 1부터', ONE, (l) => { l.quiz.items[1].answer = 0; }, ['quiz · items · 2번째 · answer: 보기가 3개이므로 1~3 가운데 하나를 적습니다 (지금: 0)']],
   ['고르기의 답이 보기 수를 넘음', ONE, (l) => { l.quiz.items[1].answer = 4; }, ['quiz · items · 2번째 · answer: 보기가 3개이므로 1~3 가운데 하나를 적습니다 (지금: 4)']],
+  ['고르기에 글이 같은 보기 둘', ONE, (l) => { l.quiz.items[1].choices = ['돌', '물', '돌']; }, ['quiz · items · 2번째 · choices: 같은 보기가 두 번 있습니다: 돌. 보기의 글을 서로 다르게 적습니다']],
+  ['퀴즈의 풀이는 60자까지', ONE, (l) => { l.quiz.items[0].explain = '가'.repeat(61); }, ['quiz · items · 1번째 · explain: 60자까지만 씁니다 (지금 61자)']],
+  // 맞게 놓아도 틀렸다고 나오는 활동
+  ['짝 맞추기에 왼쪽 글이 같은 짝 둘', ONE, (l) => { l.assets.web_activity.activity = matching(['가', '나', '가']); }, ['assets · web_activity · activity · pairs: 왼쪽 글이 같은 짝이 있습니다: 가. 왼쪽 글을 서로 다르게 적습니다']],
+  ['학습지의 짝 잇기에 왼쪽 글이 같은 짝 둘', TWO, (l) => { l.worksheet.pages[1].blocks[1].pairs[1].left = '서쪽'; }, ['worksheet · pages · 2번째 · blocks · 2번째 · pairs: 왼쪽 글이 같은 짝이 있습니다: 서쪽']],
+  ['분류하기에 이름이 같은 상자 둘', ONE, (l) => { l.assets.web_activity.activity.bins[1].label = '돌'; }, ['assets · web_activity · activity · bins: 이름이 같은 상자가 있습니다: 돌']],
+  ['분류하기에 id 가 같은 상자 둘', ONE, (l) => { l.assets.web_activity.activity.bins[1].id = 'stone'; }, ['assets · web_activity · activity · bins: 상자 id 가 겹칩니다: stone', '없는 상자 id 입니다: other']],
+  ['분류하기에 글이 같은 카드 둘', ONE, (l) => { l.assets.web_activity.activity.items[1].text = '바위'; }, ['assets · web_activity · activity · items: 글이 같은 카드가 있습니다: 바위. 아이가 두 카드를 가려낼 수 없습니다. 글이나 그림을 다르게 적습니다']],
   ['날짜 형식', ONE, (l) => { l.facts[0].sources[0].accessed = '2026년 11월 18일'; }, ['accessed', '날짜는 "2026-11-18"처럼 씁니다']],
   ['달력에 없는 날짜', ONE, (l) => { l.facts[0].sources[0].accessed = '2026-13-45'; }, ['달력에 없는 날짜입니다']],
   ['schema_version 이 다름', ONE, (l) => { l.schema_version = 2; }, ['schema_version: 이 칸에는 1 을 적습니다', 'scripts/migrate/']],
@@ -199,6 +208,14 @@ const cases: [string, string, (l: Raw) => void, string[]][] = [
   ['지어낸 그림을 학습지 그림(figure)에', ONE, (l) => { Object.assign(l.media[0], { factual: false }); }, ['worksheet · pages · 1번째 · blocks · 1번째 · media', '지어낸 그림(stone)']],
   ['지어낸 그림을 본 것·짐작한 것 칸에', TWO, (l) => { l.media[0].factual = false; }, ['worksheet · pages · 1번째 · blocks · 4번째 · media', '지어낸 그림(map)']],
   ['지어낸 그림을 지도에 놓기에', TWO, (l) => { l.media[0].factual = false; }, ['assets · web_activity · activity · media', '지어낸 그림(map)']],
+  ['지어낸 그림을 낱말(term) 장에', ONE, (l) => { l.media[0].factual = false; }, ['slides · 3번째 · media · 1번째: 지어낸 그림(stone)은 수업 화면의 곁그림으로만 씁니다 (title·question·points·closing 장)', '낱말(term)·활동(activity) 장과 학습지·퀴즈·카드·컬러링·웹 활동에는 실물 사진이나 사실을 그린 도해를 씁니다']],
+  ['지어낸 그림을 활동(activity) 장에', TWO, (l) => { Object.assign(l.media[2], scene); l.slides[5].media = ['map', 'sample']; }, ['slides · 6번째 · media · 2번째: 지어낸 그림(sample)']],
+  ['지어낸 그림을 퀴즈 문항에', TWO, (l) => { Object.assign(l.media[2], scene); l.quiz.items[1].media = 'sample'; }, ['quiz · items · 2번째 · media: 지어낸 그림(sample)']],
+  ['퀴즈 문항의 그림이 없는 id', ONE, (l) => { l.quiz.items[1].media = 'nothing'; }, ['quiz · items · 2번째 · media: 없는 그림 id 입니다: nothing']],
+  ['표지·낱말·활동·마무리 장의 그림이 없는 id', TWO, (l) => { l.slides[0].media = 'no-a'; l.slides[5].media = ['no-b']; l.slides[7].media = ['map', 'no-c']; }, ['slides · 1번째 · media: 없는 그림 id 입니다: no-a', 'slides · 6번째 · media · 1번째: 없는 그림 id 입니다: no-b', 'slides · 8번째 · media · 2번째: 없는 그림 id 입니다: no-c']],
+  ['장마다 실을 수 있는 그림의 수', TWO, (l) => { l.slides[4] = { layout: 'term', term: '시험용 돌', media: [] }; l.slides[5].media = ['map', 'sample', 'stone-line']; l.slides[7].media = ['map', 'sample', 'stone-line', 'map', 'sample']; }, ['slides · 5번째 · media: 1개 이상 적습니다 (지금 0개)', 'slides · 6번째 · media: 2개까지만 적습니다 (지금 3개)', 'slides · 8번째 · media: 4개까지만 적습니다 (지금 5개)']],
+  ['한 장에 같은 그림을 두 번', TWO, (l) => { l.slides[5].media = ['map', 'map']; l.slides[7].media = ['sample', 'map', 'sample']; }, ['slides · 6번째 · media: 같은 그림을 두 번 적었습니다: map', 'slides · 8번째 · media: 같은 그림을 두 번 적었습니다: sample']],
+  ['표지의 그림은 목록이 아니라 하나', TWO, (l) => { l.slides[0].media = ['sample']; }, ['slides · 1번째 · media']],
   ['지어낸 그림을 카드에', ONE, (l) => { l.media[0].factual = false; }, ['assets · cards · cards · 3번째 · media', '지어낸 그림(stone)']],
   ['지어낸 그림을 컬러링에', TWO, (l) => { l.media[1].factual = false; }, ['assets · coloring · media', '지어낸 그림(stone-line)']],
   ['사람이 나오는 그림을 카드에', ONE, (l) => { l.media[0].person = true; l.media[0].credit.note = '초상 확인함'; }, ['실제 사람이 나오는 그림(stone)은 카드·컬러링·웹 활동에 쓰지 않습니다']],
@@ -211,7 +228,8 @@ const cases: [string, string, (l: Raw) => void, string[]][] = [
   ['피해를 담은 사실을 웹 활동이 가리킴', HEAVY, (l) => { l.assets.web_activity.activity.facts = ['f2']; }, ['assets · web_activity · activity · facts', '피해를 담은 사실(f2)']],
   ['피해를 담은 사실에 기댄 낱말은 카드로 만들지 않는다', HEAVY, (l) => { l.terms.new[0].facts = ['f2']; }, ['"규칙 하나" 의 풀이는 피해를 담은 사실에 기대고 있어 카드로 만들지 않습니다']],
   // 카드나 활동이 다른 사실을 가리켜도, 그림이 피해를 담은 사실을 그린 것이면 그 그림이 놀이 자료에 찍힌다
-  ['피해를 담은 사실을 그린 그림을 카드에', TWO, (l) => { harm(l); l.assets.cards.cards[1].media = 'harm'; }, ['assets · cards · cards · 2번째 · media', '피해를 담은 사실을 그린 그림(harm)은 카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다']],
+  ['피해를 담은 사실을 그린 그림을 카드에', TWO, (l) => { harm(l); l.assets.cards.cards[1].media = 'harm'; }, ['assets · cards · cards · 2번째 · media', '피해를 담은 사실을 그린 그림(harm)은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다']],
+  ['피해를 담은 사실을 그린 그림을 퀴즈 문항에', TWO, (l) => { harm(l); l.quiz.items[1].media = 'harm'; }, ['quiz · items · 2번째 · media: 피해를 담은 사실을 그린 그림(harm)은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다']],
   ['피해를 담은 사실을 그린 그림을 컬러링에', TWO, (l) => { harm(l); l.assets.coloring.media = 'harm'; }, ['assets · coloring · media', '피해를 담은 사실을 그린 그림(harm)']],
   ['피해를 담은 사실을 그린 그림을 지도에 놓기에', TWO, (l) => { harm(l); l.assets.web_activity.activity.media = 'harm'; }, ['assets · web_activity · activity · media', '피해를 담은 사실을 그린 그림(harm)']],
   ['피해를 담은 사실을 그린 그림을 분류하기의 항목에 (no_play)', HEAVY, (l) => { l.media = [{ id: 'harm', kind: 'drawing', file: 'media/harm.svg', alt: '시험용 그림', credit: { holder: '시험용 그린이', licence: 'original' }, facts: ['f2'] }]; l.assets.web_activity.activity.items[0].media = 'harm'; }, ['assets · web_activity · activity · items · 1번째 · media', '피해를 담은 사실을 그린 그림(harm)']],
@@ -291,8 +309,20 @@ test('통과해야 한다: 손으로 쓰기 쉬운 여러 꼴', () => {
   passes(ONE, (l) => { delete l.slides[0].notes; });
   // 인쇄 안내는 기본과 다를 때만 적는다
   passes(TWO, (l) => { delete l.assets.cards.print; delete l.assets.coloring.print; });
-  // 지어낸 그림(AI 포함)도 수업 화면의 곁그림으로는 쓸 수 있다 (question·points 장)
-  passes(TWO, (l) => { Object.assign(l.media[2], scene); });
+  // 지어낸 그림(AI 포함)도 수업 화면의 곁그림으로는 쓸 수 있다 (title·question·points·closing 장)
+  passes(TWO, (l) => { Object.assign(l.media[2], scene); l.slides[0].media = 'sample'; l.slides[3].media = 'sample'; l.slides[7].media = ['sample']; });
+  // 활동 장과 마무리 장의 그림은 빈 목록으로 끌 수 있다. 적지 않은 것과 다른 값이다.
+  passes(TWO, (l) => { l.slides[5].media = []; l.slides[7].media = []; });
+  // 퀴즈의 풀이는 60자까지 쓸 수 있다
+  passes(ONE, (l) => { l.quiz.items[0].explain = '가'.repeat(60); });
+  // 실제 사람이 나오는 사진도 퀴즈 문항에는 쓸 수 있다 (역사 인물을 묻는 문항). 카드·컬러링·웹 활동에는 쓰지 않는다.
+  passes(TWO, (l) => { l.media[2].person = true; l.media[2].credit.note = '세상을 떠난 지 오래된 인물이라 초상의 문제가 없음을 확인함'; l.quiz.items[1].media = 'sample'; });
+  // 오른쪽 글이 같은 짝, 이름이 같은 이름표, 글이 같은 차례의 줄, 그림이 다른 같은 글의 카드는 가려낼 수 있거나 글로 견주므로 된다
+  passes(ONE, (l) => { l.assets.web_activity.activity = matching(['가', '나', '다'], ['청동기 시대', '청동기 시대', '석기 시대']); });
+  passes(TWO, (l) => { l.worksheet.pages[1].blocks[1].pairs[1].right = l.worksheet.pages[1].blocks[1].pairs[0].right; });
+  passes(TWO, (l) => { const a = l.assets.web_activity.activity; a.spots[1].label = a.spots[0].label; });
+  passes(ONE, (l) => { l.assets.web_activity.activity = { kind: 'order', items: ['쌓기', '다지기', '쌓기'], facts: ['f1'] }; });
+  passes(TWO, (l) => { l.assets.web_activity.activity = { kind: 'sort', bins: [{ id: 'a', label: '앞' }, { id: 'b', label: '뒤' }], items: [{ text: '이것', media: 'map', bin: 'a' }, { text: '이것', media: 'sample', bin: 'b' }, { text: '하나', bin: 'a' }, { text: '둘', bin: 'b' }], facts: ['f1'] }; });
   // 실물 사진은 견주기·단계 장에 쓸 수 있다
   passes(TWO, (l) => { l.slides[3] = { layout: 'compare', title: '둘을 견주어 봅시다', left: { label: '왼쪽', points: ['하나'], media: 'sample' }, right: { label: '오른쪽', points: ['둘'], media: 'map' } }; });
   // 두 쪽이 함께 보는 그림 한 장도 된다 (쪽마다의 그림은 없이)

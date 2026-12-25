@@ -21,7 +21,7 @@ function placeName(lesson, where) {
   if ((m = /^terms\.new\[(\d+)\]$/.exec(where))) return `낱말 풀이 「${lesson.terms.new[Number(m[1])]?.term ?? ''}」`;
   if ((m = /^media\.(.+)$/.exec(where))) return `그림 ${m[1]}`;
   if ((m = /^passages\[(\d+)\]$/.exec(where))) return `읽기 자료 「${lesson.passages[Number(m[1])]?.title ?? ''}」`;
-  if ((m = /^flow\[(\d+)\]$/.exec(where))) return `수업 흐름 ${n(m[1])}단계`;
+  if ((m = /^flow\[(\d+)\](\.title)?$/.exec(where))) return `수업 흐름 ${n(m[1])}단계${m[2] ? '의 이름' : ''}`;
   if (where === 'worksheet') return '학습지';
   if (where === 'worksheet.print') return '학습지 · 인쇄 안내';
   if ((m = /^assets\.cards\.cards\[(\d+)\]$/.exec(where))) return `카드 ${n(m[1])}번`;

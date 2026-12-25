@@ -153,6 +153,9 @@ test('factBoxes: 아이와 교사가 읽는 글은 빠짐없이 어느 상자에
     assert.deepEqual(box('media.stone'), { where: 'media.stone', reader: 'child', texts: ['네모난 돌 세 개가 차곡차곡 쌓여 있는 그림', '시험용 돌탑'], refs: ['f1'] });
     assert.deepEqual(box('flow[0]')?.refs, ['f1']);
     assert.equal(box('flow[0]')?.reader, 'teacher');
+    // 단계의 이름은 수업 화면에도 보이므로 아이가 읽는 글이고, 그 단계가 가리킨 사실과 견준다
+    assert.deepEqual(box('flow[0].title'), { where: 'flow[0].title', reader: 'child', texts: [c.loadLesson('5-2/1/01').flow[0].title], refs: ['f1'] });
+    assert.ok(!box('flow[0]')?.texts.includes(c.loadLesson('5-2/1/01').flow[0].title));
     // 문항은 거짓으로 낸 문장과 틀린 보기까지 모두 표에 오른다 (숫자 대조는 참인 글만 본다)
     assert.deepEqual(box('quiz.items[1]'), { where: 'quiz.items[1]', reader: 'child', texts: ['돌탑을 만드는 것은 무엇인가요?', '돌', '물', '바람', '돌을 쌓습니다.'], refs: ['f1'] });
     assert.deepEqual(box('assets.cards.cards[2]'), { where: 'assets.cards.cards[2]', reader: 'child', texts: ['자갈', '작고 둥근 돌'], refs: ['f1'] });

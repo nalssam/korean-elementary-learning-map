@@ -23,6 +23,9 @@ export const T = (max: number) =>
       .max(max, { error: (iss) => `${max}자까지만 씁니다 (지금 ${String(iss.input).length}자). 문장을 줄이거나 둘로 나눕니다` }),
   );
 
+/** 두 번 넘게 나온 글, 처음 나온 차례. 겹치면 안 되는 자리(id, 카드의 앞면, 짝의 왼쪽, 분류 상자, 퀴즈의 보기)를 형식이 이것으로 본다. */
+export const dups = (xs: readonly string[]): string[] => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
+
 /**
  * 지금 형식의 판. 차시표(registry.yaml)와 차시 명세(lesson.yaml)가 같이 쓴다.
  * 칸 이름·값·뜻이 바뀌거나 필수 칸이 늘 때만 올린다 (docs/CONTRACT.md "형식을 바꿀 때").
