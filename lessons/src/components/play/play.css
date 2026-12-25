@@ -24,7 +24,8 @@ body[data-kind='student'] p, body[data-kind='student'] li { text-wrap: pretty; }
 .student-noscript { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 body[data-kind='student'] .site-notice { max-width: 720px; margin-top: var(--s7); }
 @media (min-width: 600px) { .student { padding-top: var(--s6); } }
-/* 컴퓨터와 TV: 가운데 좁은 기둥에 몰리지 않게 넓힌다 */
+/* 눕힌 태블릿, 컴퓨터, TV: 가운데 좁은 기둥에 몰리지 않게 넓힌다 */
+@media (min-width: 900px) { .student, body[data-kind='student'] .site-notice { max-width: 960px; } }
 @media (min-width: 1200px) { .student, body[data-kind='student'] .site-notice { max-width: 1100px; } }
 
 /* ───────── 단추 ───────── */
@@ -63,6 +64,22 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
   .q-steps li.done, .q-steps li.now { forced-color-adjust: none; background: CanvasText; }
 }
 .q-text { margin: 0 0 var(--s4); font-size: var(--fs-xl); line-height: 1.35; font-weight: 800; text-wrap: balance; }
+
+/* 보고 답하는 그림 (QuizPicture.astro). 높이(--pic-h)를 먼저 정하고 너비는 그림의 비율(--ar)을 따라간다. 자르지 않는다.
+   휴대폰과 세운 태블릿에서는 물음과 보기 사이에, 넓은 화면과 눕힌 휴대폰에서는 보기의 왼쪽에 놓는다. */
+.q-pic { --pic-h: clamp(180px, 30vh, 240px); margin: 0 0 var(--s4); }
+.q-pic .media { margin: 0; }
+.q-pic img { display: block; box-sizing: border-box; width: min(100%, calc(var(--pic-h) * var(--ar))); height: auto; aspect-ratio: var(--ar); margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.q-pic figcaption { justify-content: center; margin-top: var(--s1); line-height: 1.5; text-align: center; }
+.q-pic.is-review { --pic-h: 160px; margin-bottom: var(--s3); }
+.q-pic.is-review img { margin-left: 0; }
+/* 휴대폰: 물음, 그림, 보기 넷이 한 화면에 들어오게 보기를 조금 낮춘다 (자리에는 아래의 .choice-btn 보다 앞서게 .q-body 를 붙인다) */
+@media (max-width: 599px) { .q-body.has-pic .choice-btn { min-height: 68px; padding-block: var(--s2); } }
+@media (min-width: 600px) { .q-pic { --pic-h: clamp(240px, 34vh, 420px); } }
+@media (min-width: 900px) {
+  .q-body.has-pic { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; gap: var(--s5); }
+  .q-body > .q-pic { --pic-h: min(52vh, 440px); margin: 0; }
+}
 
 /* 답 단추(보기, OX). 답하기 전에는 놓인 차례의 색(--tone)을 깔고, 답한 뒤에는 색을 걷어 정답(초록)과 고른 틀린 답(주황)에만 색이 남는다. */
 .ans { position: relative; font: inherit; color: var(--navy); background: var(--card); border: 4px solid var(--navy); border-radius: var(--radius); cursor: pointer; }
@@ -166,6 +183,13 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .review-q { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 700; line-height: 1.5; }
 .review-no { color: var(--teal); font-variant-numeric: tabular-nums; }
 .review-explain { margin: var(--s3) 0 0; font-size: var(--fs-md); line-height: var(--lh); max-width: var(--measure); }
+/* 그림이 있던 문항은 풀이 옆에 그 그림을 작게 다시 보여 준다 (휴대폰에서는 물음 아래) */
+@media (min-width: 600px) {
+  .review-item.has-pic { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: var(--s5); }
+  .review-item.has-pic > * { grid-column: 2; }
+  .review-item.has-pic > .review-q { grid-column: 1 / -1; }
+  .review-item.has-pic > .q-pic { grid-column: 1; grid-row: 2 / span 3; width: min(240px, calc(var(--pic-h) * var(--ar))); margin: 0; }
+}
 
 /* ───────── 웹 활동 ───────── */
 .board { display: block; }
@@ -283,6 +307,8 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .place-pic { position: relative; margin-bottom: var(--s4); }
 .place-pic .media img { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
 .place-pic .media figcaption { margin-top: var(--s1); }
+/* 넓은 화면에서 그림이 화면보다 커지지 않게: 그림과 그 아래의 이름표가 함께 보인다 (번호 판은 board.ts 의 layoutPicture 가 그림을 따라간다) */
+@media (min-width: 900px) { .place-pic .media img { width: auto; max-width: 100%; max-height: 50vh; } }
 .place-layer { position: absolute; display: none; }
 .place-layer.is-ready { display: block; }
 .marker { position: absolute; left: clamp(22px, var(--x), calc(100% - 22px)); top: clamp(22px, var(--y), calc(100% - 22px)); display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 3px solid var(--navy); border-radius: 50%; background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -364,6 +390,11 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choice-btn { grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s3); height: 100%; min-height: calc(var(--tap) + var(--s3)); padding: var(--s1) var(--s3); }
   .choice-btn .ans-tag { grid-column: 2; }
+  /* 그림이 있는 문항은 왼쪽에 그림, 오른쪽에 보기를 한 줄에 하나씩 놓는다 */
+  .q-body.has-pic { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--s4); }
+  .q-body > .q-pic { --pic-h: calc(100vh - 160px); margin: 0; }
+  .has-pic .choices { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .q-body.has-pic .choice-btn { min-height: 50px; padding-block: 0; }
   .ox { --ox: 64px; }
   .ox-btn { min-height: 0; padding-bottom: var(--s1); }
   .feedback { margin-top: var(--s3); padding: var(--s3) var(--s4); }
@@ -376,7 +407,7 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 
   .board-how { margin-bottom: var(--s2); }
   .tray { padding: var(--s3); }
-  /* 그림과 번호가 한 화면에 다 보이게 (번호 판은 board.ts 의 layoutPicture 가 그림을 따라간다) */
+  /* 그림과 번호가 한 화면에 다 보이게 */
   .place-pic .media img { width: auto; max-height: 64vh; }
 }
 
@@ -394,6 +425,11 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
   .q-text { margin: 0 0 var(--s2); font-size: var(--fs-md); text-wrap: pretty; }
   .q-text::before { content: attr(data-no) '. '; }
 
+  .q-body.has-pic { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--s5); }
+  .q-body > .q-pic { --pic-h: 42mm; margin: 0; }
+  /* 칸은 출처 한두 줄이 들어갈 만큼은 넓게 */
+  .q-pic .media { width: clamp(56mm, calc(var(--pic-h) * var(--ar)), 75mm); }
+  .q-pic img { border-color: var(--rule); }
   .quiz .ans { border: 0; background: none; color: var(--navy); }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .choices > li { order: var(--k); }
