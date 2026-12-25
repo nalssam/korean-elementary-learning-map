@@ -50,9 +50,16 @@ export function pollCsv(question: string, options: readonly string[], players: P
   return toCsv([['물음', question], ['투표한 사람', total], [], ['보기', '표 수', '비율(%)'], ...options.map((o, i): Cell[] => [o, counts[i], percent(counts[i], total)])]);
 }
 
-/** 의견 모으기 결과. 의견마다 한 줄: 별명, 의견, 교사가 가렸는지. */
-export function boardCsv(prompt: string, players: Players, posts: Posts): string {
-  return toCsv([['주제', prompt], [], ['별명', '의견', '가림'], ...wall(posts, players).map((w): Cell[] => [w.name, w.post.text, w.post.hidden ? '가림' : ''])]);
+/**
+ * 의견 모으기 결과. 의견마다 한 줄: 별명, 의견, 가렸는지.
+ * 벽에 붙지 않은 글은 옮기지 않고 까닭만 적는다: 교사가 가린 것은 '가림', 확인할 의견으로 붙잡아 두고 아직 올리지 않은 것(held)은 '확인 전'.
+ * 이 파일은 TV 에서 열어 보거나 다른 사람에게 보낼 때가 있다. 가린 까닭(거친 말, 전화번호)이 그대로 따라 나가면 가린 뜻이 없다.
+ */
+export function boardCsv(prompt: string, players: Players, posts: Posts, held: ReadonlySet<string> = new Set()): string {
+  return toCsv([['주제', prompt], [], ['별명', '의견', '가림'], ...wall(posts, players).map((w): Cell[] => {
+    const why = w.post.hidden ? '가림' : held.has(w.id) ? '확인 전' : '';
+    return [w.name, why ? '' : w.post.text, why];
+  })]);
 }
 
 /** 내려받는 파일 이름. "함께하기_실시간퀴즈_ABC234_2026-12-20.csv" */

@@ -348,7 +348,7 @@ test('투표 CSV 는 누가 무엇을 골랐는지 적지 않는다. 의견 CSV 
   assert.equal(poll, '\ufeff물음,어느 쪽?\r\n투표한 사람,2\r\n\r\n보기,표 수,비율(%)\r\n찬성,2,100\r\n반대,0,0\r\n');
   assert.ok(!poll.includes('3번') && !poll.includes('해모둠'));
   const board = boardCsv('어떻게?', players, { u1_0: post('u1', '밧줄, 통나무', 1), u2_0: post('u2', '가린 글', 2, true) });
-  assert.equal(board, '\ufeff주제,어떻게?\r\n\r\n별명,의견,가림\r\n3번,"밧줄, 통나무",\r\n해모둠,가린 글,가림\r\n');
+  assert.equal(board, '\ufeff주제,어떻게?\r\n\r\n별명,의견,가림\r\n3번,"밧줄, 통나무",\r\n해모둠,,가림\r\n');
 });
 
 test('CSV 파일 이름', () => {
