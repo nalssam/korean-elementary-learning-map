@@ -81,6 +81,35 @@ test('빌린 그림의 파일 내용, 제 그림의 파일 내용, 민감도의 
   assert.equal(c.mediaRoute(view, 'stone'), `/media/${ONE}/stone.svg`);
 });
 
+test('빌려 온 문항에 붙은 그림: 바뀌면 지문이 달라지고, 그 종류에 쓸 수 없는 그림이면 문항째 막힌다', () => {
+  const picture = path.join(t.dir, ...ONE.split('/'), 'media', 'stone.svg');
+  const redraw = () => { fs.appendFileSync(picture, '<!-- 고침 -->'); t.touch(picture); };
+  // 그림이 붙은 문항(q1)을 빌린 것과, 그림이 없는 문항(q3)을 빌린 것
+  put(ONE, 'test', make(ONE, 'test', (a) => { a.body.items[0].quiz = 'q1'; }));
+  put(ONE, 'escape', make(ONE, 'escape', (a) => { a.body.rooms[0].media = undefined; a.body.rooms[0].locks = [{ quiz: 'q3' }]; }));
+  const withPicture = sealOf(`${ONE}#test`), without = sealOf(`${ONE}#escape`);
+  redraw();
+  assert.notEqual(sealOf(`${ONE}#test`), withPicture, '문항의 그림을 고치면 그 문항을 빌린 자료도 다시 본다');
+  assert.equal(sealOf(`${ONE}#escape`), without);
+
+  // 문항이 더 앞 묶음의 그림을 쓰고 있어도 그 그림까지 따라간다. 그 묶음이 공개되어야 보인다.
+  t.edit(CARE, (l) => { l.quiz.items[0].media = '01/stone'; });
+  put(REVIEW, 'unit_test', make(REVIEW, 'unit_test', (a) => { a.body.items = [{ quiz: '02-03/q1' }]; }));
+  const far = sealOf(`${REVIEW}#unit_test`);
+  redraw();
+  assert.notEqual(sealOf(`${REVIEW}#unit_test`), far);
+  assert.deepEqual(c.loadAddon(REVIEW, 'unit_test').held.sort(), [ONE, CARE, REVIEW]);
+
+  // 실제 사람이 나오는 그림: 퀴즈 문항과 평가지에는 되고, 놀이 자료에는 안 된다
+  t.edit(ONE, (l) => {
+    l.media.push({ ...l.media[0], id: 'person', person: true, credit: { ...l.media[0].credit, note: '초상 확인함' } });
+    l.quiz.items[0].media = 'person';
+  });
+  assert.equal(c.loadAddon(ONE, 'test').addon.kind, 'test');
+  put(ONE, 'escape');
+  failsWith(() => c.loadAddon(ONE, 'escape'), 'body · rooms · 1번째 · locks · 1번째 · quiz: 실제 사람이 나오는 그림(person)은');
+});
+
 // ───────────── 보임과 공개 ─────────────
 test('보임 규칙: 차시와 곁자료가 모두 공개된 것만 공개 빌드에 나온다', () => {
   put(ONE, 'test');

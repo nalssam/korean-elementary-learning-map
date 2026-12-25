@@ -114,7 +114,7 @@ export function makeStress(dir: string, raw: Raw): number {
   raw.passages.push({ id: 'long-even', title: L(30, 2), text: even, source: L(60, 5), facts: ['f1'] });
   raw.passages.push({ id: 'long-uneven', title: L(30, 3), text: uneven, source: L(60, 6), facts: ['f1'] });
   raw.quiz.items.push(
-    { type: 'choice', q: L(80), choices: [L(30, 1), L(30, 2), L(30, 3), L(30, 4)], answer: 4, explain: L(120), facts: ['f1'] },
+    { type: 'choice', q: L(80), choices: [L(30, 1), L(30, 2), L(30, 3), L(30, 4)], answer: 4, explain: L(60), facts: ['f1'] },
     { type: 'choice', q: L(80, 2), choices: [L(30, 5), L(30, 6), L(30, 7)], answer: 2, explain: L(40), facts: ['f1'] },
     { type: 'ox', q: L(80, 3), answer: false, explain: L(40), facts: ['f1'] },
     { type: 'short', q: L(80, 4), answer: L(14), explain: L(40), facts: ['f1'] },

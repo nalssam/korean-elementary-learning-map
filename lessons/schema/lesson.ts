@@ -6,7 +6,7 @@
 // 차시 번호·쪽수·성취기준·단원명은 차시표(content/registry.yaml)에 있다. 여기에 다시 적지 않는다.
 //
 // 글의 독자가 셋이다 (lib/content.ts 의 childStrings · teacherStrings · recordStrings 가 이 구분으로 글을 뽑는다).
-//  - 아이가 읽는 글: 수업 화면의 글, 읽기 자료, 낱말 풀이, 학습지, 퀴즈, 카드·웹 활동·만들기 순서, 그림 설명
+//  - 아이가 읽는 글: 수업 화면의 글(흐름 단계의 이름 포함), 읽기 자료, 낱말 풀이, 학습지, 퀴즈, 카드·웹 활동·만들기 순서, 그림 설명
 //  - 교사가 읽는 글: tagline, objectives, flow, notes, guide, 인쇄 안내, misconceptions, teacher_notes, 사실 문장
 //  - 제작 기록: 만들지 않는 까닭(reason), 계획(idea), 검수·확인 기록. 사이트에 보여 주지 않는다.
 //
@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import {
   BundleId, DateStr, FactId, FactRefs, FactRefs1, LessonId, Licence, MediaRef,
-  PrintSpec, SchemaVersion, Seal, Slug, T, Text, Url, lessonsOf,
+  PrintSpec, SchemaVersion, Seal, Slug, T, Text, Url, dups, lessonsOf,
 } from './common.ts';
 import type { AddonKind } from './addon.ts';
 
@@ -165,7 +165,7 @@ export const FlowStep = so({
   /** 차시 안에서 도입 → 전개 → 정리 순서 */
   phase: z.enum(['도입', '전개', '정리']),
   minutes: z.number().int().min(1).max(PERIOD_MINUTES),
-  /** 이 단계에서 하는 일 한 줄 */
+  /** 이 단계에서 하는 일 한 줄. 수업 안내에서 교사가 읽고, 수업 화면의 머리말로 아이도 본다. 아이가 읽는 말로 쓴다. */
   title: T(40),
   /** 교사가 하는 일을 순서대로. 문장마다 한 가지 동작. */
   do: z.array(Text).min(1).max(6),
@@ -183,6 +183,10 @@ export type FlowStep = z.infer<typeof FlowStep>;
 // ───────────────────────────── 수업 화면 ─────────────────────────────
 // 화면 띄우기(웹)와 PPTX 가 같은 자료에서 나온다. 한 장에 한 가지만 담는다.
 // 글자 수 제한은 PPTX 가 넘침을 스스로 잡지 못해서 둔다.
+//
+// 그림은 두 갈래다 (mediaUses 의 'slide' 와 'picture').
+//  - 곁그림(title·question·points·closing 장의 media): 지어낸 그림도 된다.
+//  - 보고 읽어 내는 그림(picture·compare·steps·term·activity 장): 실물 사진이나 사실을 그린 도해만 된다.
 
 const slideBase = {
   /** 교사용 진행 메모. 화면에는 보이지 않는다. 비우면 이 장을 쓰는 흐름 단계의 title·do·ask 가 메모로 들어간다. */
@@ -191,8 +195,11 @@ const slideBase = {
 };
 
 export const Slide = z.discriminatedUnion('layout', [
-  /** 표지. 첫 장은 늘 표지다 (AI 사용 표시·초안 표시가 여기에 찍힌다). 두 차시 묶음은 둘째 차시 앞에 표지를 한 장 더 둘 수 있다. */
-  so({ layout: z.literal('title'), title: T(30), subtitle: T(40).optional(), ...slideBase }),
+  /**
+   * 표지. 첫 장은 늘 표지다 (AI 사용 표시·초안 표시가 여기에 찍힌다). 두 차시 묶음은 둘째 차시 앞에 표지를 한 장 더 둘 수 있다.
+   * media 는 적은 때만 실린다. 차시의 첫 사진을 저절로 넣지 않는다 (수업에서 곧 물어볼 것을 표지가 미리 보여 주게 된다).
+   */
+  so({ layout: z.literal('title'), title: T(30), subtitle: T(40).optional(), media: MediaRef.optional(), ...slideBase }),
   /** 큰 질문 하나 */
   so({ layout: z.literal('question'), kicker: T(12).optional(), title: T(40), hint: T(40).optional(), media: MediaRef.optional(), ...slideBase }),
   /** 그림 한 장을 크게 */
@@ -213,16 +220,19 @@ export const Slide = z.discriminatedUnion('layout', [
   }),
   /** 차례가 있는 단계 2~5개 */
   so({ layout: z.literal('steps'), title: T(30), steps: z.array(so({ label: T(6), text: T(40), media: MediaRef.optional() })).min(2).max(5), ...slideBase }),
-  /** 새 낱말 하나. 풀이는 terms.new 에서 가져온다 (여기에 다시 적지 않는다). */
-  so({ layout: z.literal('term'), term: T(14), example: T(60).optional(), ...slideBase }),
+  /** 새 낱말 하나. 풀이는 terms.new 에서 가져온다 (여기에 다시 적지 않는다). media 는 그 낱말이 가리키는 것이 보이는 그림 1~2장이다. */
+  so({ layout: z.literal('term'), term: T(14), example: T(60).optional(), media: z.array(MediaRef).min(1).max(2).optional(), ...slideBase }),
   /** 읽기 자료 한 편. 한 장에 들어가는 글은 PASSAGE_SLIDE 까지다 (문단 4개, 모두 300자). 더 긴 글은 학습지에만 싣거나 둘로 나눈다. */
   so({ layout: z.literal('passage'), passage: Slug, ...slideBase }),
-  /** 활동 안내 */
-  so({ layout: z.literal('activity'), title: T(30), instructions: z.array(T(40)).min(1).max(5), minutes: z.number().int().min(1).max(PERIOD_MINUTES).optional(), materials: z.array(T(12)).max(6).default([]), ...slideBase }),
+  /**
+   * 활동 안내. media 는 활동하는 동안 띄워 두고 볼 그림 1~2장이다.
+   * 적지 않으면 같은 흐름 단계의 앞 장 그림을 이어 싣고, 빈 목록([])이면 이어 싣지 않는다.
+   */
+  so({ layout: z.literal('activity'), title: T(30), instructions: z.array(T(40)).min(1).max(5), minutes: z.number().int().min(1).max(PERIOD_MINUTES).optional(), materials: z.array(T(12)).max(6).default([]), media: z.array(MediaRef).max(2).optional(), ...slideBase }),
   /** 퀴즈 문항 하나 (quiz.items 의 순서 번호, 1부터) */
   so({ layout: z.literal('quiz'), item: z.number().int().min(1), ...slideBase }),
-  /** 마무리 */
-  so({ layout: z.literal('closing'), title: T(30), points: z.array(T(40)).max(3).default([]), ...slideBase }),
+  /** 마무리. media 는 오늘 본 것을 되짚는 그림의 띠, 4장까지다. 적지 않으면 앞 장의 사진에서 고르고, 빈 목록([])이면 띠를 두지 않는다. */
+  so({ layout: z.literal('closing'), title: T(30), points: z.array(T(40)).max(3).default([]), media: z.array(MediaRef).max(4).optional(), ...slideBase }),
 ]);
 export type Slide = z.infer<typeof Slide>;
 
@@ -308,8 +318,10 @@ export type Worksheet = z.infer<typeof Worksheet>;
 
 const quizBase = {
   q: T(80),
-  /** 답을 고른 뒤 아이에게 보여 주는 풀이 */
-  explain: Text,
+  /** 보고 답하는 그림. "사진에서 찾아봅시다"처럼 물으면 그 사진을 여기에 적는다. 퀴즈 화면·퀴즈 장·PPTX·학습지의 퀴즈 칸이 문항과 함께 싣는다. 지어낸 그림은 쓰지 않는다. */
+  media: MediaRef.optional(),
+  /** 답을 고른 뒤 아이에게 보여 주는 풀이. 퀴즈 장의 보기 아래 한두 줄에 들어가는 길이다. */
+  explain: T(60),
   facts: FactRefs1,
   /** 두 차시 묶음에서 이 문항을 푸는 차시. 적지 않으면 마지막 차시 */
   lesson: z.number().int().min(1).optional(),
@@ -321,6 +333,8 @@ export const QuizItem = z.discriminatedUnion('type', [
     .superRefine((i, ctx) => {
       const n = i.choices.length;
       if (i.answer < 1 || i.answer > n) ctx.addIssue({ code: 'custom', path: ['answer'], message: `보기가 ${n}개이므로 1~${n} 가운데 하나를 적습니다 (지금: ${i.answer})` });
+      // 글이 같은 보기가 둘이면 하나는 맞고 하나는 틀렸다고 나온다. 아이는 둘을 가려낼 수 없다.
+      for (const d of dups(i.choices)) ctx.addIssue({ code: 'custom', path: ['choices'], message: `같은 보기가 두 번 있습니다: ${d}. 보기의 글을 서로 다르게 적습니다` });
     }),
   so({ type: z.literal('short'), answer: T(14), accept: z.array(T(14)).default([]), ...quizBase }),
 ]);
@@ -532,10 +546,12 @@ type LessonData = z.infer<typeof LessonShape>;
 // ───────────── 가리키는 곳 모으기 (이 파일의 검사와 lib/content.ts 의 묶음 사이 검사가 같이 쓴다) ─────────────
 
 type Path = (string | number)[];
-/** slide 는 곁그림(question·points 장), picture 는 보고 읽어 내는 그림(picture·compare·steps 장) */
-export type MediaUse = 'slide' | 'picture' | 'figure' | 'observe_infer' | `asset:${OptionalAssetKind | AddonKind}`;
+/** slide 는 곁그림(title·question·points·closing 장), picture 는 보고 읽어 내는 그림(picture·compare·steps·term·activity 장), quiz 는 퀴즈 문항의 그림 */
+export type MediaUse = 'slide' | 'picture' | 'figure' | 'observe_infer' | 'quiz' | `asset:${OptionalAssetKind | AddonKind}`;
 export type FactUse = 'terms' | 'media' | 'passages' | 'flow' | 'slides' | 'worksheet' | 'quiz' | `asset:${OptionalAssetKind | AddonKind}`;
 export interface RefAt<U> { path: Path; ref: string; use: U }
+/** 맞고 틀림을 가리거나 가지고 노는 자리인가 (퀴즈 문항, 선택 자료). 피해를 담은 사실도, 그런 사실을 그린 그림도 이 자리에 두지 않는다. */
+export const isPlayUse = (use: MediaUse | FactUse): boolean => use === 'quiz' || use.startsWith('asset:');
 
 /** 단을 풀어 낸 학습지 블록 전부 */
 export function leafBlocksOf(w: Worksheet): { path: Path; block: LeafBlock }[] {
@@ -555,7 +571,10 @@ export function mediaUses(l: LessonData): RefAt<MediaUse>[] {
   l.slides.forEach((s, i) => {
     const at: Path = ['slides', i];
     if (s.layout === 'picture') add([...at, 'media'], s.media, 'picture');
-    else if (s.layout === 'question' || s.layout === 'points') add([...at, 'media'], s.media, 'slide');
+    else if (s.layout === 'title' || s.layout === 'question' || s.layout === 'points') add([...at, 'media'], s.media, 'slide');
+    else if (s.layout === 'closing') s.media?.forEach((ref, n) => add([...at, 'media', n], ref, 'slide'));
+    // 낱말이 가리키는 것을 보여 주는 그림과 활동하면서 보는 그림은 아이가 보고 읽어 낸다
+    else if (s.layout === 'term' || s.layout === 'activity') s.media?.forEach((ref, n) => add([...at, 'media', n], ref, 'picture'));
     // 견주기와 단계의 그림은 아이가 보고 견주거나 차례를 읽어 내는 자료다. 곁그림이 아니므로 그림 한 장과 같이 다룬다.
     else if (s.layout === 'compare') {
       add([...at, 'media'], s.media, 'picture');
@@ -568,6 +587,7 @@ export function mediaUses(l: LessonData): RefAt<MediaUse>[] {
     if (block.type === 'figure') add([...path, 'media'], block.media, 'figure');
     else if (block.type === 'observe_infer') add([...path, 'media'], block.media, 'observe_infer');
   }
+  l.quiz.items.forEach((q, i) => add(['quiz', 'items', i, 'media'], q.media, 'quiz'));
   const a = l.assets;
   if (a.coloring.state === 'ready') add(['assets', 'coloring', 'media'], a.coloring.media, 'asset:coloring');
   if (a.cards.state === 'ready') a.cards.cards.forEach((c, i) => add(['assets', 'cards', 'cards', i, 'media'], c.media, 'asset:cards'));
@@ -582,7 +602,7 @@ export function mediaUses(l: LessonData): RefAt<MediaUse>[] {
 
 /** 이 그림을 이 자리에 쓸 수 없는 까닭. 쓸 수 있으면 undefined */
 export function mediaUseProblem(m: Media, use: MediaUse): string | undefined {
-  if (!m.factual && use !== 'slide') return `지어낸 그림(${m.id})은 수업 화면의 곁그림으로만 씁니다 (question·points 장). 그림 한 장(picture)·견주기(compare)·단계(steps)·학습지·카드·컬러링·웹 활동에는 실물 사진이나 사실을 그린 도해를 씁니다`;
+  if (!m.factual && use !== 'slide') return `지어낸 그림(${m.id})은 수업 화면의 곁그림으로만 씁니다 (title·question·points·closing 장). 그림 한 장(picture)·견주기(compare)·단계(steps)·낱말(term)·활동(activity) 장과 학습지·퀴즈·카드·컬러링·웹 활동에는 실물 사진이나 사실을 그린 도해를 씁니다`;
   if (m.person && use.startsWith('asset:')) return `실제 사람이 나오는 그림(${m.id})은 카드·컬러링·웹 활동에 쓰지 않습니다`;
   if (use === 'asset:coloring' && m.credit.licence !== 'original' && m.change !== 'traced') return `컬러링 도안은 직접 그렸거나(original) 본떠 그린(change: traced) 선 그림이어야 합니다 (${m.id})`;
   return undefined;
@@ -612,15 +632,15 @@ export function factUses(l: LessonData): RefAt<FactUse>[] {
 
 /** 피해를 담은 사실을 이 자리에서 가리킬 수 없는 까닭. 가리킬 수 있으면 undefined */
 export function painfulUseProblem(ref: string, use: FactUse): string | undefined {
-  if (use === 'quiz' || use.startsWith('asset:')) return `피해를 담은 사실(${ref})은 퀴즈·카드·놀이 자료가 가리킬 수 없습니다. 학습지의 읽기와 생각 쓰기에서 다룹니다`;
+  if (isPlayUse(use)) return `피해를 담은 사실(${ref})은 퀴즈·카드·놀이 자료가 가리킬 수 없습니다. 학습지의 읽기와 생각 쓰기에서 다룹니다`;
   return undefined;
 }
 
 /**
- * 피해를 담은 사실을 그린 그림을 놀이 자료(카드·컬러링·웹 활동)에 쓸 수 없는 까닭.
- * 카드나 활동이 다른 사실을 가리키고 있어도 그림은 그대로 찍힌다. 그림의 facts 가 그런 사실을 가리키는지로 본다.
+ * 피해를 담은 사실을 그린 그림을 퀴즈 문항과 놀이 자료(카드·컬러링·웹 활동)에 쓸 수 없는 까닭.
+ * 문항이나 카드가 다른 사실을 가리키고 있어도 그림은 그대로 찍힌다. 그림의 facts 가 그런 사실을 가리키는지로 본다.
  */
-export const drawsPainProblem = (ref: string) => `피해를 담은 사실을 그린 그림(${ref})은 카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다`;
+export const drawsPainProblem = (ref: string) => `피해를 담은 사실을 그린 그림(${ref})은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다`;
 
 // 적힌 차례가 시간 차례다. 날짜가 거꾸로 가면(손으로 끼워 넣었거나 가지를 합치다 뒤섞였으면) '마지막 기록'을 믿을 수 없다.
 // 차시 명세와 곁자료(schema/addon.ts)가 같이 쓴다.
@@ -663,7 +683,6 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
   if (l.slides.length > maxSlides) issue(['slides'], `수업 화면은 한 차시에 ${SLIDES_PER_LESSON}장까지입니다 (이 묶음은 ${lessons.length}차시라 ${maxSlides}장까지, 지금 ${l.slides.length}장). 장을 줄이거나 합칩니다`);
 
   // id 가 겹치지 않는가
-  const dups = (xs: string[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
   for (const d of dups(l.facts.map((f) => f.id))) issue(['facts'], `사실 id 가 겹칩니다: ${d}`);
   for (const d of dups(l.media.map((m) => m.id))) issue(['media'], `그림 id 가 겹칩니다: ${d}`);
   for (const d of dups(l.passages.map((p) => p.id))) issue(['passages'], `읽기 자료 id 가 겹칩니다: ${d}`);
@@ -680,7 +699,13 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
   l.slides.forEach((s, i) => { if (s.layout === 'passage' && !passages.has(s.passage)) issue(['slides', i, 'passage'], `없는 읽기 자료 id 입니다: ${s.passage}. passages 에 적은 id 를 씁니다`); });
   for (const { path, block } of leafBlocksOf(l.worksheet)) {
     if (block.type === 'passage' && !passages.has(block.passage)) issue([...path, 'passage'], `없는 읽기 자료 id 입니다: ${block.passage}. passages 에 적은 id 를 씁니다`);
+    // 왼쪽 글이 같은 짝이 둘이면 어느 쪽에 이어도 맞는지 알 수 없다. 오른쪽 글은 같아도 된다 (유물 둘이 한 시대에 이어지는 짝).
+    if (block.type === 'match') for (const d of dups(block.pairs.map((p) => p.left))) issue([...path, 'pairs'], `왼쪽 글이 같은 짝이 있습니다: ${d}. 왼쪽 글을 서로 다르게 적습니다`);
   }
+  // 한 장에 같은 그림을 두 번 싣지 않는다
+  l.slides.forEach((s, i) => {
+    if ('media' in s && Array.isArray(s.media)) for (const d of dups(s.media)) issue(['slides', i, 'media'], `같은 그림을 두 번 적었습니다: ${d}`);
+  });
 
   // 수업 화면 한 장(1920 × 1080, 본문 44px 이상)에 들어가는 읽기 자료의 길이. PPTX 는 넘침을 스스로 잡지 못한다.
   // 학습지에만 싣는 읽기 자료는 문단 6개 × 120자까지 그대로다.
@@ -751,9 +776,19 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
 
   // 선택 자료
   const a = l.assets;
-  if (a.web_activity.state === 'ready' && a.web_activity.activity.kind === 'sort') {
-    const bins = new Set(a.web_activity.activity.bins.map((b) => b.id));
-    a.web_activity.activity.items.forEach((it, i) => { if (!bins.has(it.bin)) issue(['assets', 'web_activity', 'activity', 'items', i, 'bin'], `없는 상자 id 입니다: ${it.bin}. bins 에 적은 id 를 씁니다`); });
+  if (a.web_activity.state === 'ready') {
+    // 맞게 놓아도 틀렸다고 나오는 짜임을 막는다. 짝의 오른쪽 글, 지도의 이름표, 차례의 줄은 글이 같아도 된다 (활동이 글로 견준다).
+    const act = a.web_activity.activity;
+    const at: Path = ['assets', 'web_activity', 'activity'];
+    if (act.kind === 'match') for (const d of dups(act.pairs.map((p) => p.left))) issue([...at, 'pairs'], `왼쪽 글이 같은 짝이 있습니다: ${d}. 왼쪽 글을 서로 다르게 적습니다`);
+    if (act.kind === 'sort') {
+      const bins = new Set(act.bins.map((b) => b.id));
+      act.items.forEach((it, i) => { if (!bins.has(it.bin)) issue([...at, 'items', i, 'bin'], `없는 상자 id 입니다: ${it.bin}. bins 에 적은 id 를 씁니다`); });
+      for (const d of dups(act.bins.map((b) => b.id))) issue([...at, 'bins'], `상자 id 가 겹칩니다: ${d}`);
+      for (const d of dups(act.bins.map((b) => b.label))) issue([...at, 'bins'], `이름이 같은 상자가 있습니다: ${d}`);
+      // 그림이 다르면 글이 같아도 가려낼 수 있다
+      for (const d of dups(act.items.map((it) => `${it.text}\n${it.media ?? ''}`))) issue([...at, 'items'], `글이 같은 카드가 있습니다: ${d.split('\n')[0]}. 아이가 두 카드를 가려낼 수 없습니다. 글이나 그림을 다르게 적습니다`);
+    }
   }
   if (a.making_kit.state === 'ready' && a.making_kit.when === 'in_class' && a.making_kit.minutes === undefined) issue(['assets', 'making_kit', 'minutes'], '수업 안에서 하는 만들기는 걸리는 시간(minutes)을 적습니다');
   if (a.coloring.state === 'ready' && a.coloring.print?.sides === 'duplex') issue(['assets', 'coloring', 'print', 'sides'], '컬러링 도안은 한 쪽입니다. sides 를 지웁니다');
@@ -794,7 +829,7 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
   // 그런 사실을 그린 그림도 같다 (앞 묶음의 그림과 앞 묶음의 사실은 lib/content.ts 가 본다)
   for (const u of mUses) {
     const m = media.get(u.ref);
-    if (m && u.use.startsWith('asset:') && m.facts.some((ref) => facts.get(ref)?.painful)) issue(u.path, drawsPainProblem(m.id));
+    if (m && isPlayUse(u.use) && m.facts.some((ref) => facts.get(ref)?.painful)) issue(u.path, drawsPainProblem(m.id));
   }
   if (a.cards.state === 'ready') a.cards.cards.forEach((card, i) => {
     const t = card.back ? undefined : terms.get(card.front);

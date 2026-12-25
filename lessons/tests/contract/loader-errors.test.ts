@@ -175,8 +175,19 @@ test('다른 묶음의 것을 가리켜도 쓸 수 없는 자리는 같다', () 
   t.edit(ONE, (l) => {
     l.media.push({ id: 'scene', kind: 'drawing', file: 'media/stone.svg', alt: '지어낸 장면', factual: false, credit: { holder: '시험용 그린이', licence: 'original' } });
   });
-  t.edit(REVIEW, (l) => { l.slides[1].media = '01/scene'; });
-  try { failsWith(() => c.loadLesson(REVIEW), '지어낸 그림(scene)은 수업 화면의 곁그림으로만 씁니다'); } finally { t.reset(); }
+  try {
+    const kept = structuredClone(t.read(REVIEW));
+    t.edit(REVIEW, (l) => { l.slides[1].media = '01/scene'; });
+    failsWith(() => c.loadLesson(REVIEW), 'slides · 2번째 · media', '지어낸 그림(scene)은 수업 화면의 곁그림으로만 씁니다');
+    // 퀴즈 문항에도 쓸 수 없다. 표지와 마무리 장의 곁그림으로는 된다.
+    t.edit(REVIEW, (l) => { l.slides[1].media = kept.slides[1].media; l.quiz.items[0].media = '01/scene'; });
+    failsWith(() => c.loadLesson(REVIEW), 'quiz · items · 1번째 · media', '지어낸 그림(scene)은 수업 화면의 곁그림으로만 씁니다');
+    t.edit(REVIEW, (l) => { delete l.quiz.items[0].media; l.slides[0].media = '01/scene'; l.slides[l.slides.length - 1].media = ['01/scene', '01/stone']; });
+    assert.deepEqual(c.shownMedia(c.loadLesson(REVIEW), 'slides').map((m) => m.id), ['scene', 'stone', 'map']);
+    // 앞 묶음에 없는 그림
+    t.edit(REVIEW, (l) => { l.quiz.items[0].media = '01/nothing'; });
+    failsWith(() => c.loadLesson(REVIEW), 'quiz · items · 1번째 · media', 'nothing');
+  } finally { t.reset(); }
 });
 
 test('피해를 담은 사실을 그린 그림은 다른 묶음에서도 놀이 자료에 쓸 수 없다', () => {
@@ -193,9 +204,12 @@ test('피해를 담은 사실을 그린 그림은 다른 묶음에서도 놀이 
   // (단원 정리 묶음의 시험용 명세에는 이 묶음의 카드가 없고 모은 카드만 있다)
   t.edit(REVIEW, (l) => { l.assets.cards.cards = [{ front: '시험용 그림', back: '시험용 뒷면', media: '04/harm', facts: ['01/f1'] }]; });
   try {
-    failsWith(() => c.loadLesson(REVIEW), 'assets · cards · cards · 1번째 · media: 피해를 담은 사실을 그린 그림(04/harm)은 카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다');
+    failsWith(() => c.loadLesson(REVIEW), 'assets · cards · cards · 1번째 · media: 피해를 담은 사실을 그린 그림(04/harm)은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다. 수업 화면과 학습지에서만 씁니다');
+    // 퀴즈 문항에 붙이는 것도 안 된다
+    t.edit(REVIEW, (l) => { delete l.assets.cards.cards; l.quiz.items[0].media = '04/harm'; });
+    failsWith(() => c.loadLesson(REVIEW), 'quiz · items · 1번째 · media: 피해를 담은 사실을 그린 그림(04/harm)은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다');
     // 같은 그림을 수업 화면에 싣는 것은 된다
-    t.edit(REVIEW, (l) => { delete l.assets.cards.cards; l.slides[1] = { layout: 'picture', title: '그림을 봅시다', media: '04/harm' }; });
+    t.edit(REVIEW, (l) => { delete l.quiz.items[0].media; l.slides[1] = { layout: 'picture', title: '그림을 봅시다', media: '04/harm' }; });
     assert.deepEqual(c.shownMedia(c.loadLesson(REVIEW), 'slides').map((m) => m.id), ['harm', 'map']);
   } finally { t.reset(); }
   // ② 이 묶음의 그림이 앞 묶음의 피해를 담은 사실을 그린 것 → 이 묶음의 카드에 쓸 수 없다
@@ -206,7 +220,7 @@ test('피해를 담은 사실을 그린 그림은 다른 묶음에서도 놀이 
     l.assets.cards.cards = [{ front: '시험용 그림', back: '시험용 뒷면', media: 'harm', facts: ['01/f1'] }];
   });
   try {
-    failsWith(() => c.loadLesson(REVIEW), 'assets · cards · cards · 1번째 · media: 피해를 담은 사실을 그린 그림(harm)은 카드·컬러링·웹 활동에 쓰지 않습니다');
+    failsWith(() => c.loadLesson(REVIEW), 'assets · cards · cards · 1번째 · media: 피해를 담은 사실을 그린 그림(harm)은 퀴즈·카드·컬러링·웹 활동에 쓰지 않습니다');
     // 같은 그림을 이 묶음의 학습지에 싣는 것은 된다
     t.edit(REVIEW, (l) => { delete l.assets.cards.cards; l.worksheet.pages[0].blocks.push({ type: 'figure', media: 'harm' }); });
     assert.ok(c.shownMedia(c.loadLesson(REVIEW)).some((m) => m.id === 'harm'));

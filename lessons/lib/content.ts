@@ -26,9 +26,9 @@ import type { Addon, AddonKind, MaterialKind, SheetPart } from '../schema/addon.
 import { lessonsOf } from '../schema/common.ts';
 import type { PrintSpec } from '../schema/common.ts';
 import {
-  BLANK, Lesson, OPTIONAL_ASSET_KINDS, REVIEW_KINDS, drawsPainProblem, factUses, leafBlocksOf, mediaUseProblem, mediaUses, painfulUseProblem,
+  BLANK, Lesson, OPTIONAL_ASSET_KINDS, REVIEW_KINDS, drawsPainProblem, factUses, isPlayUse, leafBlocksOf, mediaUseProblem, mediaUses, painfulUseProblem,
 } from '../schema/lesson.ts';
-import type { Fact, FlowStep, Media, OptionalAssetKind, QuizItem, Review, ReviewKind, Status } from '../schema/lesson.ts';
+import type { Fact, FlowStep, Media, MediaUse, OptionalAssetKind, QuizItem, Review, ReviewKind, Status } from '../schema/lesson.ts';
 import { Registry } from '../schema/registry.ts';
 import type { RegistryBundle, RegistrySemester, RegistryUnit } from '../schema/registry.ts';
 import { Updates } from '../schema/updates.ts';
@@ -481,12 +481,12 @@ function readEntry(id: string): Entry {
     const term = card.back ? undefined : lesson.terms.new.find((x) => x.term === card.front);
     if (term?.facts.some((r) => painfulRefs.has(r))) issues.push(`${at(['assets', 'cards', 'cards', i, 'front'])}: "${card.front}" 의 풀이는 피해를 담은 사실에 기대고 있어 카드로 만들지 않습니다`);
   });
-  // 피해를 담은 사실을 그린 그림은 놀이 자료(카드·컬러링·웹 활동)에 쓰지 않는다. 이 묶음의 그림이 이 묶음의 사실을 그린 것은 형식이 막는다.
+  // 피해를 담은 사실을 그린 그림은 퀴즈와 놀이 자료(카드·컬러링·웹 활동)에 쓰지 않는다. 이 묶음의 그림이 이 묶음의 사실을 그린 것은 형식이 막는다.
   // 여기에서는 묶음을 건너는 둘을 본다: 이 묶음의 그림이 앞 묶음의 그런 사실을 그린 것, 그리고 앞 묶음의 그림.
   for (const u of mediaUses(lesson)) {
     if (isLocal(u.ref)) {
       const own = lesson.media.find((x) => x.id === u.ref);
-      if (own && u.use.startsWith('asset:') && own.facts.some((r) => painfulRefs.has(r))) issues.push(`${at(u.path)}: ${drawsPainProblem(own.id)}`);
+      if (own && isPlayUse(u.use) && own.facts.some((r) => painfulRefs.has(r))) issues.push(`${at(u.path)}: ${drawsPainProblem(own.id)}`);
       continue;
     }
     const [bundleId, mediaId] = u.ref.split('/');
@@ -498,7 +498,7 @@ function readEntry(id: string): Entry {
     const p = mediaUseProblem(m, u.use);
     if (p) issues.push(`${at(u.path)}: ${p}`);
     // 그 그림이 가리키는 사실은 그 그림이 적힌 묶음에서 푼다 (그 묶음의 사실이거나 더 앞 묶음의 사실)
-    if (u.use.startsWith('asset:') && m.facts.some((r) => getFact(from.lesson, r).painful)) issues.push(`${at(u.path)}: ${drawsPainProblem(u.ref)}`);
+    if (isPlayUse(u.use) && m.facts.some((r) => getFact(from.lesson, r).painful)) issues.push(`${at(u.path)}: ${drawsPainProblem(u.ref)}`);
   }
   if (cards) {
     const fronts = new Map<string, string>(cards.cards.map((c) => [c.front, id]));
@@ -746,10 +746,23 @@ function readAddon(id: string, kind: AddonKind): Entry {
       const n = Number(hit.id.slice(1));
       const item = r.to === 'quiz' ? hit.from.lesson.quiz.items[n - 1] : hit.from.lesson.passages.find((p) => p.id === hit.id);
       if (!item) { issues.push(r.to === 'quiz' ? `${what}: 차시 퀴즈에 ${n}번 문항이 없습니다 (문항은 ${hit.from.lesson.quiz.items.length}개)` : `${what}: 없는 읽기 자료 id 입니다: ${r.ref}`); continue; }
-      borrowed.set(`${r.to} ${r.ref}`, [
+      const parts: unknown[] = [
         r.to === 'quiz' ? box.quiz?.items?.[n - 1] : box.passages?.find((p) => p?.id === hit.id),
         item.facts.map((f) => factSeal(getFact(hit.from.lesson, f))),
-      ]);
+      ];
+      // 문항에 그림이 붙어 있으면 그 그림도 따라온다. 그림이 바뀌면 이 곁자료의 검수 기록도 낡고, 이 종류에 쓸 수 없는 그림이면 문항째 막힌다.
+      // 그림은 그 문항이 적힌 묶음이 아니라 더 앞 묶음의 것("01/stone")일 수도 있다. 그림이 적힌 묶음까지 가서 넣는다.
+      if ('media' in item && item.media) {
+        const [home, mediaId] = isLocal(item.media) ? [hit.from.lesson.id.split('/')[2], item.media] : item.media.split('/');
+        const owner = home === hit.from.lesson.id.split('/')[2] ? hit.from : other(home, what);
+        const m = owner?.lesson.media.find((x) => x.id === mediaId);
+        if (owner && m) {
+          parts.push(mediaSeal(owner, m));
+          const p = mediaUseProblem(m, mediaUseOf(kind));
+          if (p) issues.push(`${what}: ${p}`);
+        }
+      }
+      borrowed.set(`${r.to} ${r.ref}`, parts);
       // 읽기 자료를 가리키면 그 글이 기댄 사실도 가리킨 것이다. 놀이 자료가 읽기 자료를 거쳐 피해를 담은 사실에 닿지 못하게 한다.
       if (r.to === 'passage') for (const f of item.facts) {
         if (!getFact(hit.from.lesson, f).painful) continue;
@@ -968,12 +981,16 @@ export function mediaFile(lesson: Lesson, ref: string): string {
  * 이 묶음의 화면·인쇄물에 실리는 그림 전부 (겹치지 않게, 처음 나오는 차례로):
  * 수업 화면·학습지·선택 자료가 가리키는 그림과 단원 덱에 모은 카드의 그림. 앞 묶음에서 빌려 온 그림도 들어 있다.
  * 차시 안내 페이지의 '출처'는 이 목록의 creditFull() 이다. where 에 'slides' 를 주면 수업 화면에 실리는 그림만 나온다 (PPTX 마지막 장의 출처 목록).
+ * 퀴즈 문항의 그림은 그 문항을 퀴즈 장으로 띄울 때만 수업 화면의 그림이다.
  * lesson.media 를 그대로 늘어놓지 않는다. 단원 정리 묶음은 lesson.media 가 비어 있다.
  */
 export function shownMedia(lesson: Lesson, where?: 'slides'): ResolvedMedia[] {
   const out = new Map<string, ResolvedMedia>();
   const add = (m: ResolvedMedia) => { const key = `${m.lessonId}#${m.id}`; if (!out.has(key)) out.set(key, m); };
-  for (const u of mediaUses(lesson)) if (!where || u.use === 'slide' || u.use === 'picture') add(getMedia(lesson, u.ref));
+  // mediaUses() 의 경로는 ['quiz', 'items', 번호(0부터), 'media'] 다
+  const asked = new Set(lesson.slides.flatMap((s) => (s.layout === 'quiz' ? [s.item - 1] : [])));
+  const onSlide = (u: { use: MediaUse; path: (string | number)[] }) => u.use === 'slide' || u.use === 'picture' || (u.use === 'quiz' && asked.has(Number(u.path[2])));
+  for (const u of mediaUses(lesson)) if (!where || onSlide(u)) add(getMedia(lesson, u.ref));
   if (!where) for (const card of deckCards(lesson)) if (card.media) add(getMedia(card.lesson, card.media));
   return [...out.values()];
 }
@@ -994,14 +1011,15 @@ export function getPassage(lesson: Lesson, ref: string): Lesson['passages'][numb
   return p;
 }
 
-/** 차시 확인 퀴즈의 문항 하나. ref 는 "q3" 이나 같은 단원 앞 묶음의 "05/q3". 문항의 facts 는 lesson 에서 그대로 getFact() 에 넘길 수 있게 "05/f3" 꼴로 바꿔 준다. */
+/** 차시 확인 퀴즈의 문항 하나. ref 는 "q3" 이나 같은 단원 앞 묶음의 "05/q3". 문항의 facts 와 media 는 lesson 에서 그대로 getFact()·getMedia() 에 넘길 수 있게 "05/f3", "05/stone" 꼴로 바꿔 준다. */
 export function getQuizItem(lesson: Lesson, ref: string): QuizItem & { lessonId: string; no: number } {
   const { owner, id } = resolveRef(lesson, ref);
   const no = Number(id.slice(1));
   const item = owner.quiz.items[no - 1];
   if (!item) throw new Error(`${lesson.id}: 없는 퀴즈 문항 ${ref}`);
   const home = isLocal(ref) ? '' : `${ref.split('/')[0]}/`;
-  return { ...item, facts: item.facts.map((f) => (isLocal(f) ? home + f : f)), lessonId: owner.id, no };
+  const full = (r: string) => (isLocal(r) ? home + r : r);
+  return { ...item, ...(item.media ? { media: full(item.media) } : {}), facts: item.facts.map(full), lessonId: owner.id, no };
 }
 
 /** 낱말의 아이 눈높이 풀이. 낱말 장(term)과 뒷면 없는 카드가 쓴다. */
@@ -1529,7 +1547,7 @@ function records(own: { reviews: Review[]; facts: Fact[]; media: Media[] }): Str
   return out;
 }
 
-/** 아이가 읽는 글 전부: 수업 화면, 읽기 자료, 낱말 풀이, 학습지(연표의 when 포함), 퀴즈(풀이 포함), 카드·웹 활동·만들기, 그림 설명 */
+/** 아이가 읽는 글 전부: 수업 화면(흐름 단계의 이름 포함), 읽기 자료, 낱말 풀이, 학습지(연표의 when 포함), 퀴즈(풀이 포함), 카드·웹 활동·만들기, 그림 설명 */
 export function childStrings(from: Lesson | LoadedAddon): Str[] {
   if (isAddon(from)) {
     const out: Str[] = [{ path: 'title', text: from.addon.title }, ...captions(from.addon.media)];
@@ -1542,6 +1560,8 @@ export function childStrings(from: Lesson | LoadedAddon): Str[] {
   collect(lesson.terms.new, 'terms.new', skip, out);
   out.push(...captions(lesson.media));
   collect(lesson.passages, 'passages', skip, out);
+  // 단계의 이름은 수업 안내에서 교사가 읽지만, 수업 화면이 그 단계의 머리말로도 쓴다. 흐름의 나머지(할 일, 발문, 도움말)는 교사만 읽는다.
+  lesson.flow.forEach((s, i) => out.push({ path: `flow[${i}].title`, text: s.title }));
   collect(lesson.slides, 'slides', skip, out);
   collect(lesson.worksheet, 'worksheet', skip, out);
   collect(lesson.quiz, 'quiz', skip, out);
