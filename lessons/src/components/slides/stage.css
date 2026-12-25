@@ -455,11 +455,12 @@ body[data-kind='stage'] { background: var(--bg); }
   background: var(--bg); border-radius: var(--radius); color: var(--navy);
 }
 .qr-heading { margin: 0; font-size: clamp(22px, 3.6vh, 44px); font-weight: 700; line-height: 1.3; text-align: center; }
-.qr-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(24px, 4vw, 80px); }
+/* --n: 학생 페이지의 수(둘보다 적으면 둘). 셋이나 넷이어도 굴리지 않고 한 줄에 들어가게 QR 과 주소의 폭을 나눈다 */
+.qr-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(16px, calc(8vw / var(--n)), 80px); }
 .qr-item { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.4vh, 16px); min-width: 0; }
 .qr-name { margin: 0; font-size: clamp(20px, 3.4vh, 40px); font-weight: 700; color: var(--teal); line-height: 1.2; }
-.qr-item .qr { display: block; width: min(40vh, 30vw); height: auto; aspect-ratio: 1; }
-.qr-addr { margin: 0; min-width: min-content; max-width: min(40vh + 120px, 40vw); font-size: clamp(14px, min(2vh, 2.6vw), 24px); line-height: 1.35; color: var(--navy); text-align: center; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.qr-item .qr { display: block; width: min(40vh, calc(60vw / var(--n))); height: auto; aspect-ratio: 1; }
+.qr-addr { margin: 0; min-width: min-content; max-width: min(40vh + 120px, calc(80vw / var(--n))); font-size: clamp(14px, min(2vh, 2.6vw), 24px); line-height: 1.35; color: var(--navy); text-align: center; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
 .qr-item .qrt { font-size: clamp(18px, 2.4vh, 28px); --tap: 56px; }
 .qr-close {
   position: absolute; top: 12px; right: 12px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm);

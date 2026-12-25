@@ -92,6 +92,16 @@ test('QR 창 (R25): Q 와 단추로 열고, 학생 페이지의 QR 과 주소만
       assert.equal(buttons.length, want.length * 2);
       assert.ok(buttons.every(([high, font]) => high >= 56 && font >= 18), JSON.stringify(buttons));
     }
+    // 학생 페이지의 종류가 하나 늘어도 (방탈출 등) 굴리지 않고 한 줄에 선다
+    const list = page.locator('.qr-list');
+    assert.equal(await list.evaluate((e) => getComputedStyle(e).getPropertyValue('--n').trim()), String(want.length));
+    await list.evaluate((e) => { e.append(e.lastElementChild!.cloneNode(true)); (e as HTMLElement).style.setProperty('--n', String(e.children.length)); });
+    for (const [width, height] of [[1024, 768], [1280, 600], [1366, 650], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      const got = await page.locator('.qr-panel').evaluate((e) => [e.scrollHeight - e.clientHeight, new Set([...e.querySelectorAll('.qr-item')].map((x) => Math.round(x.getBoundingClientRect().top))).size]);
+      assert.deepEqual(got, [0, 1], `${width}×${height}: 학생 페이지 셋`);
+    }
+    await list.evaluate((e, n) => { e.lastElementChild!.remove(); (e as HTMLElement).style.setProperty('--n', String(n)); }, want.length);
     // 휴대폰과 세운 태블릿에서도 머리 글이 닫기 단추 밑에 들어가지 않고, 주소가 창의 가운데에 온전히 보인다
     for (const [width, height] of [[390, 844], [820, 1180]]) {
       await page.setViewportSize({ width, height });

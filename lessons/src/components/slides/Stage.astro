@@ -99,7 +99,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       <div class="qr-layer" id="qr-layer" hidden role="dialog" aria-modal="true" aria-labelledby="qr-heading">
         <div class="qr-panel" data-panel>
           <p class="qr-heading" id="qr-heading">{QR_COPY.heading}</p>
-          <ul class="qr-list">
+          <ul class="qr-list" style={`--n: ${Math.max(pages.length, 2)}`}>
             {pages.map((p) => (
               <li class="qr-item" data-kind={p.kind} data-url={p.url}>
                 <p class="qr-name">{p.name}</p>
