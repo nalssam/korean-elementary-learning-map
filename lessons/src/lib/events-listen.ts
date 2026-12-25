@@ -36,8 +36,8 @@ export function listenCounts(): void {
   if (g[WIRED]) return;
   g[WIRED] = true;
   const press = (e: MouseEvent) => {
-    // 가운데 단추(1)는 새 탭으로 여는 것이라 함께 센다. 오른쪽 단추(2)는 차림표를 펼 뿐이다.
-    if (e.button > 1) return;
+    // 가운데 단추(1)는 새 탭으로 여는 것이라 함께 센다. 오른쪽 단추(2)는 차림표를 펼 뿐이다. 두 번 이어 누른 것(detail 2)은 한 번으로 센다.
+    if (e.button > 1 || e.detail > 1) return;
     const el = (e.target as Element).closest?.(COUNTED);
     if (!el) return;
     const data: Values = {};

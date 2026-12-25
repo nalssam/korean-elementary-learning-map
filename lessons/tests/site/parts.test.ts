@@ -523,6 +523,8 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
     track('room', { kind: 'quiz', lesson: '5-2/1/01' });
     // 함께하기의 문제 묶음 id(QuizSet.id)는 차시 id 뒤에 #번호가 붙는다
     track('room', { kind: 'quiz', lesson: '5-2/1/02-03#2' });
+    // 자료의 열쇠(MaterialKey)는 차시 id 뒤에 #종류가 붙는다
+    track('print', { kind: 'unit_test', lesson: '5-2/1/12#unit_test' });
     track('tool', { tool: 'timer' });
     track('tool', { tool: '3d-map' });
     assert.deepEqual(sent, [
@@ -531,6 +533,7 @@ test('누름 세기: 이름과 자료 종류, 차시 id 만 우리말로 간다.
       ['event', { name: '함께하기 방 만들기', data: { kind: '의견 모으기' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/01' } }],
       ['event', { name: '함께하기 방 만들기', data: { kind: '실시간 퀴즈', lesson: '5-2/1/02-03' } }],
+      ['event', { name: '인쇄 페이지 열기', data: { kind: '단원평가지', lesson: '5-2/1/12' } }],
       ['event', { name: '수업 도구 열기', data: { tool: 'timer' } }],
       ['event', { name: '수업 도구 열기', data: { tool: '3d-map' } }],
     ]);
@@ -571,7 +574,7 @@ test('누름 세기: 별명·물음·찾은 낱말·참여 코드는 형식 검�
   assert.deepEqual(countAttrs('download', { kind: 'slides', lesson: '5-2/1' }), { 'data-count': 'download', 'data-count-kind': '수업 화면', 'data-count-lesson': '5-2/1' });
 });
 
-test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어도, 다른 스크립트가 누름을 멈춰 세워도 센다', { skip }, async () => {
+test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어도, 두 번 이어 눌러도, 다른 스크립트가 누름을 멈춰 세워도 그렇다', { skip }, async () => {
   await visit(trusted, async (page) => {
     // va 가 없으면 눌러도 아무 일이 없다 (오류가 있으면 visit() 이 알린다)
     await page.evaluate(() => { const { parts } = window as unknown as Win; parts.listenCounts(); parts.listenCounts(); });
@@ -591,6 +594,8 @@ test('누름 듣개: 표시한 링크만 한 번씩 센다. 새 탭으로 열어
     assert.deepEqual(await counted(), [{ name: EVENTS.print, data: { kind: '학습지', lesson: '5-2/1/01' } }]);
     await page.click('a[href="#download"]', { button: 'middle' });
     assert.deepEqual(await counted(), [{ name: EVENTS.download, data: { kind: '수업 화면', lesson: '5-2/1/02-03' } }]);
+    await page.dblclick('a[href="#download"]');
+    assert.equal((await counted()).length, 1, '바탕 화면의 파일을 열듯 두 번 누르는 사람이 있습니다');
     await page.click('a[href="#download"]', { button: 'right' });
     await page.click('a[href="#other"]');
     await page.click('h1');
