@@ -171,6 +171,18 @@ abstract class Board extends HTMLElement {
     this.plain = this.$('[data-result]').textContent ?? '';
     for (const c of cards) c.querySelector('.chip-btn, .row-btn')!.setAttribute('aria-pressed', 'false');
     this.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.picked) { this.cancel(true); this.say('고르기를 취소했습니다.'); } });
+    // 휴대폰을 돌리면 한 줄에 놓인 카드가 달라진다. 안내 칸을 고른 카드 아래로 다시 옮긴다.
+    // (주소줄이 접혀 높이만 바뀐 것은 듣지 않는다. 밀고 있는 화면을 되돌리게 된다.)
+    let width = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (width === window.innerWidth) return;
+      width = window.innerWidth;
+      if (!this.picked) return;
+      const on = document.activeElement;
+      this.pickbar(null);
+      this.pickbar(this.picked);
+      if (on instanceof HTMLElement && this.contains(on)) on.focus({ preventScroll: true });
+    });
   }
 
   /** 다시 할 때의 카드. 판마다 새로 섞고, 붙었던 표를 뗀다. */

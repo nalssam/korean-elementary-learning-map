@@ -5,6 +5,10 @@
    노랑·파랑·보라·분홍을 깐다 (이름이나 뜻과 이어진 색이 아니다). 초록은 맞음, 주황은 틀림에만 쓴다.
    맞고 틀림은 색으로만 가리지 않고 '정답'·'고른 답'·'맞음'·'다시' 같은 글자를 함께 붙인다. */
 
+/* 화면을 아래로 당겨도 새로 고침이 되지 않게 한다. 푼 것을 기기에 남기지 않으므로(9절) 새로 고치면 처음부터다.
+   화면에 이 값을 넘기는 것이 html 인 브라우저와 body 인 브라우저가 있어 둘 다 적는다. */
+html, body { overscroll-behavior-y: contain; }
+
 /* hidden 속성은 display 를 준 단추에도 늘 이긴다 */
 body[data-kind='student'] [hidden] { display: none !important; }
 body[data-kind='student'] p, body[data-kind='student'] li { text-wrap: pretty; }
@@ -343,3 +347,63 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .is-complete .row-move { display: none; }
 .row.ghost { list-style: none; }
 .row.ghost .row-move { visibility: hidden; }
+
+/* ───────── 눕힌 휴대폰 (가로 화면이고 높이 480px 아래) ─────────
+   높이가 모자라다. 머리를 한 줄로 줄이고 보기를 두 칸으로 놓아 물음과 보기가 한 화면에 들어오게 한다.
+   물음과 보기의 글씨, 누르는 자리(--tap 이상)는 줄이지 않는다. 앞의 규칙들을 덮으므로 파일의 끝쪽에 둔다. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .student, body[data-kind='student'] .site-notice { max-width: 900px; }
+  .student { padding-top: var(--s2); }
+  .student-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin-bottom: var(--s2); }
+  .student-eyebrow { margin: 0; }
+  .student .student-title { font-size: var(--fs-md); }
+  .student-lead { flex: 1 0 100%; margin: 0; font-size: var(--fs-md); }
+
+  .q-progress { margin-bottom: var(--s2); }
+  .q-text { margin-bottom: var(--s3); }
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s3); height: 100%; min-height: calc(var(--tap) + var(--s3)); padding: var(--s1) var(--s3); }
+  .choice-btn .ans-tag { grid-column: 2; }
+  .ox { --ox: 64px; }
+  .ox-btn { min-height: 0; padding-bottom: var(--s1); }
+  .feedback { margin-top: var(--s3); padding: var(--s3) var(--s4); }
+  .feedback-explain { margin: var(--s2) 0 var(--s3); }
+
+  .result-box { gap: var(--s3); padding: var(--s3) var(--s4); }
+  .result-marks { --ox: 44px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 120px); }
+  .result-mark { padding: var(--s1) 0; }
+  .result-actions .btn { flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s3); }
+
+  .board-how { margin-bottom: var(--s2); }
+  .tray { padding: var(--s3); }
+  /* 그림과 번호가 한 화면에 다 보이게 (번호 판은 board.ts 의 layoutPicture 가 그림을 따라간다) */
+  .place-pic .media img { width: auto; max-height: 64vh; }
+}
+
+/* ───────── 종이로 뽑기 (Ctrl+P) ─────────
+   기기가 모자란 교실에서는 확인 퀴즈를 종이로 푼다. 문제를 모두 펴고, 풀이와 화면에서 누르는 것은 찍지 않는다.
+   풀던 화면에서 뽑아도 푼 흔적(고른 답, 쓴 글, 섞인 차례)은 종이에 나오지 않는다. 보기의 번호는 교사 안내와 같다 (--k 와 data-value).
+   반·이름 칸은 종이에만 있다. 화면에는 이름을 적는 칸을 두지 않는다 (9절). */
+@media print {
+  .student, body[data-kind='student'] .site-notice { max-width: none; padding: 0; }
+  .student[data-asset='quiz'] .student-head::before { content: '(      ) 학년   (      ) 반   (      ) 번     이름 (                                )'; display: block; margin-bottom: var(--s4); font-size: var(--fs-sm); text-align: end; white-space: pre; }
+
+  .quiz-pick, .quiz-end, .q [data-feedback], .q-steps, .q-count > :not(.q-lesson), .short-submit, .short-hint, .quiz .ans-tag { display: none !important; }
+  .js .quiz .q[data-screen] { display: block; margin: 0 0 var(--s5); padding: 0; border: 0; break-inside: avoid; }
+  .q-progress { margin: 0; }
+  .q-text { margin: 0 0 var(--s2); font-size: var(--fs-md); text-wrap: pretty; }
+  .q-text::before { content: attr(data-no) '. '; }
+
+  .quiz .ans { border: 0; background: none; color: var(--navy); }
+  .choices { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .choices > li { order: var(--k); }
+  .choice-btn { grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); min-height: 0; padding: var(--s1) var(--s4); font-size: var(--fs-md); font-weight: 500; }
+  .choice-no { display: none; }
+  .choice-btn::before { content: attr(data-value); display: grid; place-items: center; width: 1.5em; height: 1.5em; border: 1.5px solid var(--navy); border-radius: 50%; font-size: var(--fs-sm); }
+  .ox { --ox: 26px; display: flex; gap: var(--s6); padding: 0 var(--s4); }
+  .ox-btn { display: flex; align-items: center; gap: var(--s2); min-height: 0; padding: var(--s1) 0; }
+  .ox-say { font-weight: 500; }
+  .short-label { margin: 0; padding: 0 var(--s4); }
+  .short-row { padding: 0 var(--s4); }
+  .quiz .short-input { flex: 0 1 360px; height: 44px; border: 0; border-bottom: 1.5px solid var(--navy); border-radius: 0; background: none; font-size: 0; }
+}
