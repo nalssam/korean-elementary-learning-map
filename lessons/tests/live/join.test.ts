@@ -596,14 +596,27 @@ test('서버: 답을 보내는 데 1초가 넘으면 보내는 중이라고 알�
     w.letGo();
     await has(page, 'alert-ask', '1번 답은 늦어서 들어가지 않았습니다. 이 문제에 답해 봅시다.');
     assert.equal(await el(page, 'alert-ask').isVisible(), true);
-    await unlocked(page);
-    await page.locator('.lv-answer').first().click();
-    await page.waitForSelector(shown('sent'));
-    assert.deepEqual(await w.teacher.readMyAnswer('ABC234', 'r0'), null);
 
-    await w.teacher.writeState('ABC234', endState(QUIZ, 1));
-    await has(page, 'end-title', '2문제 가운데 1문제를 맞혔습니다');
-    assert.match(await el(page, 'review').innerText(), /^1번 문제\n[\s\S]*답이 늦어서 들어가지 않았습니다\.$/);
+    // 1초가 되기 전에 다음 문제가 열려도, 뒤늦게 그 말이 새 문제에 뜨지 않는다
+    await unlocked(page);
+    w.hold();
+    await page.locator('.lv-answer').first().click();
+    await w.teacher.writeState('ABC234', openState(QUIZ, 2));
+    await has(page, 'ask-text', QUESTIONS[2].text);
+    await page.waitForTimeout(1200);
+    assert.equal(await text(page, 'wait-ask'), '', '앞의 답을 보내는 중이라는 말이 새 문제에 떴습니다');
+    w.letGo();
+    await has(page, 'alert-ask', '2번 답은 늦어서 들어가지 않았습니다. 이 문제에 답해 봅시다.');
+    await unlocked(page);
+    await page.locator('.lv-answer').nth(QUESTIONS[2].answer).click();
+    await page.waitForSelector(shown('sent'));
+    // 서버에 남은 답은 때맞춰 낸 하나뿐이다
+    const kept = await Promise.all(['r0', 'r1', 'r2'].map(async (round) => Object.keys((await w.server.as('teacher').get(`rooms/ABC234/answers/${round}`) ?? {}) as object).length));
+    assert.deepEqual(kept, [0, 0, 1]);
+
+    await w.teacher.writeState('ABC234', endState(QUIZ, 2));
+    await has(page, 'end-title', '3문제 가운데 1문제를 맞혔습니다');
+    assert.match(await el(page, 'review').innerText(), /^1번 문제\n[\s\S]*답이 늦어서 들어가지 않았습니다\.\n+2번 문제\n[\s\S]*답이 늦어서 들어가지 않았습니다\.$/);
   });
 });
 
