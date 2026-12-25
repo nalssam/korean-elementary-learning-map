@@ -8,13 +8,13 @@ import { CARE, PICS, PIC_LICENCE, SCORED, opener, playSite, serve } from './site
 
 const skip = await noChromium();
 const CREDIT = '사진: 시험용 사진가 · CC BY-SA 4.0';
-/** 네 문제: OX(정사각형 도해), 고르기 셋(가로로 넓은 사진), 단답(키 큰 사진), 고르기 넷(3:2 사진. 이름표에 답이 적혀 있다) */
+/** 네 문제: OX(정사각형 도해), 고르기 셋(가로로 넓은 사진), 단답(키 큰 사진), 고르기 넷(두 줄 물음, 3:2 사진. 이름표에 답이 적혀 있다) */
 const site = playSite('play-picture', {
   [SCORED]: (raw) => {
     raw.media.push({ ...raw.media.find((m: { id: string }) => m.id === PICS[1].id), id: 'wide-view', file: 'media/wide-view.svg', caption: '자갈밭' });
     raw.quiz.items[1].media = PICS[1].id;
     raw.quiz.items[2].media = PICS[0].id;
-    raw.quiz.items.push({ type: 'choice', q: '사진에 보이는 곳은 어디인가요?', media: 'wide-view', choices: ['모래밭', '자갈밭', '갈대밭', '바위산'], answer: 2, explain: '사진에서 자갈을 가리킬 수 있습니다.', facts: ['f1'] });
+    raw.quiz.items.push({ type: 'choice', q: '사진에 보이는 곳은 무엇이 깔려 있는 곳인가요?', media: 'wide-view', choices: ['모래밭', '자갈밭', '갈대밭', '바위산'], answer: 2, explain: '사진에서 자갈을 가리킬 수 있습니다.', facts: ['f1'] });
   },
 }, { [`${SCORED}/media/wide-view.svg`]: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#97a"/></svg>' });
 let browser: Browser;
@@ -39,9 +39,10 @@ const look = (page: Page) => page.evaluate(() => {
   const img = q.querySelector<HTMLImageElement>('.q-pic img');
   return {
     text: box(q.querySelector('.q-text'))!, img: box(img), credit: box(q.querySelector('.q-pic .media-credit')), answers: all('.ans, .short-input')!,
+    small: Math.min(...[...q.querySelectorAll('.ans, .short-input')].map((e) => e.getBoundingClientRect().height)),
     ratio: img ? img.naturalWidth / img.naturalHeight : 0, over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
-}) as Promise<{ text: Box; img: Box | null; credit: Box | null; answers: Box; ratio: number; over: number }>;
+}) as Promise<{ text: Box; img: Box | null; credit: Box | null; answers: Box; small: number; ratio: number; over: number }>;
 
 /** 틀린 답을 내고 다음으로 */
 async function miss(page: Page) {
@@ -64,8 +65,9 @@ test('그림이 있는 문항에만 그림과 출처가 붙는다. 답이 적혀
   await one.done();
 });
 
-test('휴대폰에서는 물음, 그림, 보기의 차례로 놓이고 그림의 높이는 180~240px 이다. 보기가 셋이면 한 화면에 다 보인다', { skip }, async () => {
-  for (const [width, height] of [[360, 740], [390, 844], [320, 640], [820, 1180]] as const) {
+test('휴대폰에서는 물음, 그림, 보기의 차례로 놓이고 그림의 높이는 180~240px 이다. 주소 줄이 있는 휴대폰의 화면에도 물음부터 보기까지 다 보인다', { skip }, async () => {
+  // 390×664 와 360×648 은 주소 줄이 보일 때 아이폰과 갤럭시에 남는 크기다. 넷째 문항(두 줄 물음, 넓은 사진, 보기 넷)이 가장 길다.
+  for (const [width, height] of [[360, 740], [390, 844], [390, 664], [360, 648], [320, 640], [820, 1180]] as const) {
     const { page, done } = await open(`/${SCORED}/quiz/`, { touch: true, width, height });
     for (let i = 0; i < 4; i++) {
       const at = `${width}×${height} ${i + 1}번`;
@@ -79,7 +81,8 @@ test('휴대폰에서는 물음, 그림, 보기의 차례로 놓이고 그림의
       if (width < 600) assert.ok(v.img.height <= 240 && (full || v.img.height >= 180), `${at}: 그림의 높이 ${v.img.height}`);
       else assert.ok(v.img.height <= 420 && (full || v.img.height >= 240), `${at}: 그림의 높이 ${v.img.height}`);
       assert.equal(v.over, 0, `${at}: 가로 넘침`);
-      if (width >= 360 && i < 3) assert.ok(v.answers.bottom <= height, `${at}: 보기가 화면 밖에 있습니다 (${v.answers.bottom})`);
+      assert.ok(v.text.top >= 0 && v.answers.bottom <= height, `${at}: 물음(${v.text.top})이나 보기(${v.answers.bottom})가 화면 밖에 있습니다`);
+      if (width < 600) assert.ok(v.small >= 56, `${at}: 누르는 자리의 높이 ${v.small}`);
       await miss(page);
     }
     await done();
@@ -87,7 +90,8 @@ test('휴대폰에서는 물음, 그림, 보기의 차례로 놓이고 그림의
 });
 
 test('넓은 화면과 눕힌 휴대폰에서는 왼쪽에 그림, 오른쪽에 보기가 나란히 놓이고 한 화면에 다 보인다', { skip }, async () => {
-  for (const [width, height] of [[1024, 768], [1366, 650], [1920, 1080], [740, 360], [844, 390]] as const) {
+  // 750×342 와 640×300 은 주소 줄이 보일 때 눕힌 휴대폰에 남는 크기다
+  for (const [width, height] of [[1024, 768], [1366, 650], [1920, 1080], [740, 360], [844, 390], [750, 342], [640, 300]] as const) {
     const { page, done } = await open(`/${SCORED}/quiz/`, { touch: height < 480, width, height });
     for (let i = 0; i < 4; i++) {
       const at = `${width}×${height} ${i + 1}번`;
@@ -96,7 +100,8 @@ test('넓은 화면과 눕힌 휴대폰에서는 왼쪽에 그림, 오른쪽에 
       assert.ok(v.img.right < v.answers.left, `${at}: 그림이 보기의 왼쪽에 있지 않습니다`);
       assert.ok(v.img.top >= v.text.bottom, at);
       assert.ok(Math.abs(v.img.top - v.answers.top) < 48, `${at}: 그림과 보기의 위쪽이 맞지 않습니다`);
-      assert.ok(Math.max(v.img.bottom, v.answers.bottom) <= height, `${at}: 화면 밖으로 나갑니다 (그림 ${v.img.bottom}, 보기 ${v.answers.bottom})`);
+      assert.ok(v.text.top >= 0 && Math.round(Math.max(v.img.bottom, v.answers.bottom)) <= height, `${at}: 화면 밖으로 나갑니다 (그림 ${v.img.bottom}, 보기 ${v.answers.bottom})`);
+      assert.ok(v.small >= 44, `${at}: 누르는 자리의 높이 ${v.small}`);
       assert.equal(v.over, 0, `${at}: 가로 넘침`);
       await miss(page);
     }
