@@ -7,12 +7,11 @@
 //   - 760px 아래에서는 이름표와 찾기·메뉴 두 단추만 둔다. 메뉴는 폭 전체를 쓰는 판이고 같은 링크를 늘어놓는다.
 // 펼치는 판은 둘 다 <details> 라서 스크립트 없이도 열리고 닫힌다. 스크립트는 Esc·바깥 누르기로 닫고 초점을 단추로 돌려주는 일만 덧붙인다.
 // 넓은 화면의 길잡이와 휴대폰의 메뉴는 같은 링크를 두 번 그린다. 한쪽은 늘 display:none 이라 화면 읽기 프로그램에는 한 번만 읽힌다.
-import { catalog, loadRegistry, semesterLabel, semesterProgress, showDrafts } from '#lib/content.ts';
-import { KIND_ORDER, NAV, NAV_TOOLS, SITE, gradeTone } from '#lib/site.ts';
+import { loadRegistry, semesterLabel, semesterProgress, showDrafts } from '#lib/content.ts';
+import { NAV, NAV_TOOLS, SITE, gradeTone } from '#lib/site.ts';
 import type { NavKey } from '#lib/site.ts';
 import { href } from '#src/lib/url.ts';
-import { encodeKnown } from './collect.ts';
-import { textbookLabel } from './data.ts';
+import { knownKeys, textbookLabel } from './data.ts';
 
 interface Props {
   /** 지금 페이지의 길잡이 자리. aria-current 를 붙인다. */
@@ -38,7 +37,7 @@ const routeOf: Partial<Record<NavKey, string>> = { home: '/', my: NAV_TOOLS.my.r
 const aria = (key: NavKey): 'page' | undefined => (current === key || (!current && routeOf[key] !== undefined && here === href(routeOf[key])) ? 'page' : undefined);
 const textbookHere = current === 'textbook' || semesters.some((s) => s.at) ? 'true' : undefined;
 // 담은 수는 이번 빌드에 실린 자료만 센다 (내 자료함에 보이는 수와 같게). 실린 자료의 열쇠를 짧게 적어 싣는다 (collect.ts 의 encodeKnown).
-const known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER);
+const known = knownKeys();
 ---
 <header class="hd" data-collect-known={known}>
   <div class="wrap hd-bar">

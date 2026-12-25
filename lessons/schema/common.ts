@@ -80,6 +80,9 @@ export const LessonId = z.string()
   .regex(/^[3-6]-[12]\/[1-9]\d?\/\d{2}(?:-\d{2})?$/, '"5-2/1/01"처럼 학기/단원/묶음으로 씁니다. 파일이 놓인 폴더와 같습니다')
   .refine((s) => { const n = lessonsOf(s).length; return n >= 1 && n <= 3; }, { message: '한 묶음은 1~3차시입니다. "5-2/1/03-04"처럼 앞 번호가 작아야 합니다' });
 
+/** 차시 묶음이나 그 곁자료를 가리키는 말: "5-2/1/01" 이나 "5-2/1/01#test". 업데이트 소식의 lessons 가 쓴다. 종류가 있는 이름인지는 lib/content.ts 가 본다. */
+export const MaterialKey = z.string().regex(/^[3-6]-[12]\/[1-9]\d?\/\d{2}(?:-\d{2})?(?:#[a-z_]+)?$/, '"5-2/1/01"처럼 학기/단원/묶음으로 씁니다. 곁자료는 뒤에 종류를 붙입니다 ("5-2/1/01#test")');
+
 /** 2022 개정 사회과 성취기준 코드: "6사05-01" (대괄호 없이) */
 export const StandardCode = z.string().regex(/^[46]사\d{2}-\d{2}$/, '"6사05-01"처럼 대괄호 없이 씁니다');
 
@@ -96,6 +99,14 @@ export const FactRefs1 = z.array(FactRef, { error: '근거가 되는 사실 id �
 
 /** 그림을 가리키는 말. "dolmen-parts" 는 이 묶음의 그림, "05/rain-gauge" 는 같은 단원 05 묶음의 그림이다. */
 export const MediaRef = z.string().regex(/^(?:\d{2}(?:-\d{2})?\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/, 'media 에 적은 id 를 씁니다. 예: dolmen-parts (같은 단원의 앞 묶음 것은 "05/rain-gauge")');
+
+/** 차시의 확인 퀴즈 문항을 가리키는 말. "q3" 은 이 차시의 3번 문항, "05/q3" 은 같은 단원 05 묶음의 3번 문항이다. 곁자료의 quiz 칸에만 쓴다. */
+export const QuizRef = z.string().regex(/^(?:\d{2}(?:-\d{2})?\/)?q[1-9]\d?$/, '차시 퀴즈의 문항 번호를 "q3"처럼 씁니다 (같은 단원의 앞 묶음 것은 "05/q3")');
+/** 읽기 자료를 가리키는 말. 꼴은 MediaRef 와 같다. 곁자료의 passage 칸에만 쓴다 (차시 명세의 passage 칸은 Slug 다). */
+export const PassageRef = z.string().regex(/^(?:\d{2}(?:-\d{2})?\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/, 'passages 에 적은 id 를 씁니다. 예: dolmen-size (같은 단원의 앞 묶음 것은 "05/dolmen-size")');
+
+/** 곁자료가 스스로 데려온 사실의 id. f101 부터 쓴다. 차시가 뒤에 사실을 보태도 겹치지 않게 번호를 떼어 놓는다. */
+export const AddonFactId = z.string().regex(/^f[1-9]\d{2}$/, '곁자료의 사실은 f101 부터 번호를 붙입니다. 차시의 사실(f1 …)은 적지 않고 가리키기만 합니다');
 
 /** 검수한 내용의 지문. `npm run sign` 이 적는다. 손으로 적지 않는다. */
 export const Seal = z.string().regex(/^[0-9a-f]{12}$/, '지문은 손으로 적지 않습니다. npm run sign 이 적습니다');

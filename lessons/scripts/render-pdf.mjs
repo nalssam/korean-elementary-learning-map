@@ -21,16 +21,17 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { ROOT, cacheDir, distDir, isPublic, printJobs, visibleLessons } from '#lib/content.ts';
+import { ROOT, cacheDir, distDir, printJobs, visibleLessons } from '#lib/content.ts';
+import { PRINT_DEFAULT } from '#lib/site.ts';
 import { THUMB_KINDS, renderThumbs, thumbJobs } from './thumbs.mjs';
 
 const A4 = { portrait: [210, 297], landscape: [297, 210] };
 const ORIENTATION = { portrait: '세로', landscape: '가로' };
-const KINDS = ['worksheet', 'papercraft', 'coloring', 'cards'];
+const KINDS = Object.keys(PRINT_DEFAULT);
 /** 본문의 마지막 블록과 바닥글 글자 사이의 가장 작은 틈(mm). docs/CONTRACT.md 7절 (R29). src/components/print/layout.ts 의 FOOT_GAP_MM 과 같은 값이다. */
 const FOOT_GAP_MM = 6;
 // 바닥글 앞의 틈을 어기면 멈추는 인쇄물. 모든 인쇄물이 틈을 지킨다 (전개도는 net.ts 의 DRAW_BOTTOM, 만드는 법 쪽은 footReserve).
-const GAP_STOPS = new Set(['worksheet', 'cards', 'coloring', 'papercraft']);
+const GAP_STOPS = new Set(KINDS);
 
 // ───────────────────────────── 인자 ─────────────────────────────
 
@@ -149,7 +150,7 @@ const DRAFT_TITLE = '[검수 전 초안] ';
 /** 캐시 파일(<kind>.pdf.sha256)에 적는 글: 첫 줄은 전체의 sha256, 그 아래는 입력마다 한 줄 */
 function manifest(dist, job, inputs) {
   const lines = [
-    `# ${job.kind} · ${job.pages}쪽 · ${job.print.orientation}`,
+    `# ${job.kind} · ${job.part} · ${job.pages}쪽 · ${job.print.orientation}`,
     ...TOOL_FILES.map((f) => `${hashFile(path.join(ROOT, f))}  repo:${f}`),
     ...inputs.map((rel) => `${hashFile(path.join(dist, rel))}  ${rel}`),
   ];
@@ -297,7 +298,7 @@ async function pdfProblems(data, job) {
 // ───────────────────────────── 한 장 찍기 ─────────────────────────────
 
 /** 인쇄 페이지 하나를 열어 재고 찍는다. { pdf, problems, warnings, loaded } — problems 가 있으면 pdf 는 쓰지 않는다. warnings 는 알리기만 한다. */
-async function render(browser, site, dist, lesson, job) {
+async function render(browser, site, dist, job) {
   const page = await browser.newPage();
   const problems = [];
   const warnings = [];
@@ -327,7 +328,8 @@ async function render(browser, site, dist, lesson, job) {
     }
     if (problems.length) return { problems, warnings, loaded: [...loaded] };
     // PDF 의 제목(Title)은 페이지의 <title> 이다. 초안은 파일만 따로 돌아다녀도 초안인 줄 알게 제목 앞에 적는다.
-    if (!isPublic(lesson)) await page.evaluate((mark) => { if (!document.title.startsWith(mark)) document.title = mark + document.title; }, DRAFT_TITLE);
+    // 곁자료는 차시가 공개되어도 저마다 초안일 수 있어서 차시가 아니라 인쇄물에게 묻는다.
+    if (job.draft) await page.evaluate((mark) => { if (!document.title.startsWith(mark)) document.title = mark + document.title; }, DRAFT_TITLE);
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     problems.push(...await pdfProblems(pdf, job));
     return { pdf, problems, warnings, loaded: [...loaded] };
@@ -373,7 +375,8 @@ async function main() {
     for (const { lesson, job } of jobs) {
       const name = `${lesson.id} ${job.label}`;
       const target = path.join(dist, job.file);
-      const cached = path.join(cache, lesson.id, `${job.kind}.pdf`);
+      // 한 종류가 여러 벌(학생용·짧은 판·교사용)이면 파일도 여러 개다. 종류 이름만 쓰면 서로 덮어쓴다.
+      const cached = path.join(cache, lesson.id, path.basename(job.file));
       const record = `${cached}.sha256`;
       const fail = (problems) => {
         failures.push({ lesson, job, problems });
@@ -396,7 +399,7 @@ async function main() {
       }
       site ??= await serve(dist);
       browser ??= await launch();
-      const { pdf, problems, warnings, loaded } = await render(browser, site, dist, lesson, job);
+      const { pdf, problems, warnings, loaded } = await render(browser, site, dist, job);
       for (const w of warnings) console.log(`  ! ${name} ${w.page}쪽: ${w.text}`);
       if (problems.length || !pdf) { fail(problems); continue; }
       for (const f of [target, cached]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, pdf); }

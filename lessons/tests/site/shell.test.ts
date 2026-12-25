@@ -8,7 +8,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
-import { ASSET_LABEL, FOOT_LINKS, KIND_ORDER, LIVE_TOOLS, NAV, NAV_TOOLS, ROADMAP_KINDS, SITE, UPDATE_LABEL } from '#lib/site.ts';
+import { ASSET_LABEL, FOOT_LINKS, KIND_ORDER, LIVE_TOOLS, NAV, NAV_TOOLS, SITE, UPDATE_LABEL } from '#lib/site.ts';
 import { STORAGE_KEY } from '#src/components/site/collect.ts';
 import { FIXTURES, buildSite, noChromium } from '../contract/helpers.ts';
 
@@ -116,16 +116,15 @@ test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
   assert.equal(tiles.match(/비상교육|시험용 출판사\(시험용 저자\) 교과서/g)?.length, 8);
   // 자료 유형: KIND_ORDER 차례, 수는 catalog() 에서
   const items = withFixtures(() => c.catalog());
-  const kinds = [...home.matchAll(/class="kt( is-off)?"[^>]*data-kind="([a-z_0-9]+)">.*?<span class="kt-count">([^<]+)</gs)];
-  assert.deepEqual(kinds.map((m) => m[2]), [...KIND_ORDER]);
+  const count = (k: string) => items.filter((i) => i.kind === k).length;
+  const kinds = [...home.matchAll(/class="kt"[^>]*data-kind="([a-z_0-9]+)">.*?<span class="kt-count">([^<]+)</gs)];
+  // 실린 자료가 있는 종류만 타일이고, 나머지는 맨 아래 한 줄에 이름만
+  assert.deepEqual(kinds.map((m) => m[1]), KIND_ORDER.filter((k) => count(k) > 0));
   for (const m of kinds) {
-    const n = items.filter((i) => i.kind === m[2]).length;
-    assert.equal(m[3], n ? `${n}개` : '준비 중', ASSET_LABEL[m[2] as keyof typeof ASSET_LABEL]);
-    assert.equal(!m[1], n > 0, `${m[2]}: 실린 자료가 있을 때만 링크`);
-    if (n) assert.ok(home.includes(`href="/types/#${m[2]}"`));
+    assert.equal(m[2], `${count(m[1])}개`, ASSET_LABEL[m[1] as keyof typeof ASSET_LABEL]);
+    assert.ok(home.includes(`href="/types/#${m[1]}"`));
   }
-  // 앞으로 만들 자료 (R63): 명세에 아직 없는 종류라 링크 없이 이름과 한 줄 설명만
-  assert.deepEqual([...home.matchAll(/<li class="rk-item" data-roadmap="[a-z_]+"><span class="rk-name">([^<]+)</g)].map((m) => m[1]), ROADMAP_KINDS.map((k) => k.label));
+  assert.ok(home.includes(`준비 중: ${KIND_ORDER.filter((k) => count(k) === 0).map((k) => ASSET_LABEL[k]).join(', ')}`));
   // 함께하기 (R62): 색 상자 셋, 상자마다 방을 여는 단추 하나. 그 아래에 참여 코드로 들어가는 링크
   const live = home.slice(at('id="live-title"'), at('id="news-title"'));
   assert.deepEqual([...live.matchAll(/<a class="hm-live-go" href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), LIVE_TOOLS.map((t) => [`/live/host/?mode=${t.mode}`, `${t.label} 시작하기`]));
@@ -169,9 +168,10 @@ test('첫 화면: R43 의 차례와 세는 값 (미리 보기)', () => {
 test('첫 화면: 공개 빌드에서는 아무것도 실리지 않았다고 정직하게 보여 준다', () => {
   const home = read(pub, 'index.html');
   assert.ok(home.includes('0/6 차시 공개') && !home.includes('초안 5차시'));
-  // 자료 유형은 모두 '준비 중', 링크 없이
-  assert.equal(home.match(/<span class="kt-count">준비 중<\/span>/g)?.length, KIND_ORDER.length);
-  assert.ok(!home.includes('/types/#'));
+  // 자료 유형: 실린 자료가 없으면 타일도 수도 없이 한 줄로 이름만 적는다 (점선 상자로 그리지 않는다). 세어 보인다는 안내도 없다
+  assert.ok(!home.includes('class="kt"') && !home.includes('kt-count">') && !home.includes('/types/#'));
+  assert.ok(home.includes(`준비 중: ${KIND_ORDER.map((k) => ASSET_LABEL[k]).join(', ')}`));
+  assert.ok(!home.includes('종류마다 지금 실린 자료의 수입니다'));
   // 차시를 가리키는 소식은 그 차시가 실리지 않아 빠진다 (가리키지 않는 소식만 남는다)
   const ups = withFixtures(() => c.visibleUpdates(), false);
   assert.ok(ups.every((u) => !u.lessons));

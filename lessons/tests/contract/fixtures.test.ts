@@ -378,6 +378,6 @@ test('xmlText: 전개도 모듈이 명세의 글을 SVG 에 넣을 때 거친다
 
 test('선택 자료 7종의 이름은 형식에서 나온다', () => {
   assert.deepEqual(OPTIONAL_ASSET_KINDS, ['papercraft', 'coloring', 'making_kit', 'escape', 'virtual3d', 'web_activity', 'cards']);
-  assert.deepEqual(Object.keys(ASSET_ROUTE), ['slides', 'worksheet', 'quiz', 'papercraft', 'coloring', 'cards', 'web_activity']);
-  assert.equal(ASSET_ROUTE.web_activity, 'play');
+  assert.deepEqual(Object.keys(ASSET_ROUTE), ['slides', 'worksheet', 'quiz', 'papercraft', 'coloring', 'cards', 'web_activity', 'escape', 'world', 'test', 'performance', 'unit_test']);
+  assert.deepEqual([ASSET_ROUTE.web_activity, ASSET_ROUTE.unit_test], ['play', 'unit-test']);
 });

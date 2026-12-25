@@ -1,13 +1,14 @@
 // 사이트 화면이 같이 쓰는 셈. 차시표(allBundles)와 이번 빌드에 실리는 차시(visibleLessons)를 맞대어 준다.
 // 빌드할 때만 돈다 (lib/content.ts 는 파일을 읽으므로 브라우저에서 돌지 않는다).
 import {
-  allBundles, deckCards, lessonRoute, lessonsLabel, loadRegistry, pagesLabel, printJobs, semesterLabel, visibleLessons,
+  allBundles, catalog, deckCards, lessonRoute, lessonsLabel, loadRegistry, pagesLabel, printJobs, semesterLabel, visibleLessons,
 } from '#lib/content.ts';
 import type { BundleRef, PrintJob } from '#lib/content.ts';
-import { ASSET_LABEL, DUPLEX_FLIP, PER_LABEL, printLine } from '#lib/site.ts';
+import { ASSET_LABEL, DUPLEX_FLIP, KIND_GROUP, KIND_ORDER, PER_LABEL, printLine } from '#lib/site.ts';
 import type { AssetKind, Lesson } from '#schema/lesson.ts';
 import { factUses } from '#schema/lesson.ts';
 import { href } from '#src/lib/url.ts';
+import { encodeKnown } from './collect.ts';
 import type { FinderSemester } from './finder.ts';
 
 /** 차시표의 묶음 하나와, 이번 빌드에 실리면 그 명세 */
@@ -46,6 +47,13 @@ export function finderData(semester?: string): FinderSemester[] {
       })),
     }));
 }
+
+let known: string | undefined;
+/**
+ * 이번 빌드에 실린 자료의 열쇠를 짧게 적은 것 (collect.ts 의 encodeKnown). 머리의 '담은 수'가 이번 빌드에 있는 자료만 세는 데 쓴다.
+ * 모든 페이지의 머리에 들어가므로 빌드에서는 한 번만 셈한다. astro dev 에서는 명세를 고치면 바로 바뀌게 늘 다시 셈한다.
+ */
+export const knownKeys = (): string => (import.meta.env?.PROD && known) || (known = encodeKnown(catalog().map((i) => i.key), KIND_ORDER));
 
 // ───────────── 차시 자료실 ─────────────
 
@@ -93,14 +101,10 @@ export function prepareNote(item: { item: string; qty?: string }, row: Pick<Prin
 export function printRows(lesson: Lesson): { prepare: PrintRow[]; more: PrintRow[]; extra: Lesson['prepare'] } {
   const used = usedInFlow(lesson);
   const a = lesson.assets;
-  const row = (job: PrintJob): PrintRow => {
-    if (job.kind === 'cards' && a.cards.state === 'ready') return { job, title: a.cards.title, cards: deckCards(lesson).length, games: a.cards.games, notes: [] };
-    if (job.kind === 'papercraft' && a.papercraft.state === 'ready') return { job, title: a.papercraft.title, games: [], notes: [] };
-    if (job.kind === 'coloring' && a.coloring.state === 'ready') return { job, title: a.coloring.title, games: [], notes: [] };
-    return { job, title: lesson.worksheet.title, games: [], notes: [] };
-  };
-  const rows = printJobs(lesson).map(row);
-  const inPrepare = (r: PrintRow) => r.job.kind === 'worksheet' || used.has(r.job.kind);
+  // 평가지와 방탈출의 종이판은 자료 카드와 '평가' 갈래에서 연다. 여기에는 인쇄 갈래만 둔다.
+  const row = (job: PrintJob): PrintRow => ({ job, title: job.title, ...(job.kind === 'cards' && a.cards.state === 'ready' ? { cards: deckCards(lesson).length, games: a.cards.games } : { games: [] }), notes: [] });
+  const rows = printJobs(lesson).filter((j) => KIND_GROUP[j.kind] === 'print').map(row);
+  const inPrepare = (r: PrintRow) => r.job.kind === 'worksheet' || (used as ReadonlySet<string>).has(r.job.kind);
   const prepare = rows.filter(inPrepare);
   const extra = lesson.prepare.filter((p) => {
     for (const r of prepare) {

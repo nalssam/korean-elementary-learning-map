@@ -1,7 +1,8 @@
 // 사이트 전체에서 쓰는 고정 문구와 이름표. 화면·인쇄물·PPTX 가 모두 여기에서 가져다 쓴다.
 // 같은 것을 여러 담당이 저마다 다른 말로 부르지 않게 하려고 한 파일에 모았다.
+import type { MaterialKind, SheetPart } from '../schema/addon.ts';
 import type { Licence, PrintSpec } from '../schema/common.ts';
-import type { AssetKind, Media, OptionalAssetKind, ReviewKind, WebActivity } from '../schema/lesson.ts';
+import type { Media, ReviewKind, WebActivity } from '../schema/lesson.ts';
 import type { UpdateKind } from '../schema/updates.ts';
 
 const author = '몽당분필 날쌤';
@@ -54,11 +55,16 @@ export const ASSET_LABEL = {
   virtual3d: '3D·가상 체험',
   web_activity: '웹 활동',
   cards: '카드',
-} as const satisfies Record<AssetKind, string>;
+  world: '탐험 게임',
+  test: '평가지',
+  performance: '수행평가지',
+  unit_test: '단원평가지',
+} as const satisfies Record<MaterialKind, string>;
 
 /**
  * 자료 페이지의 주소 조각. 페이지 주소는 lessonRoute(id, ASSET_ROUTE[kind]) 로 만든다.
- * 여기 없는 종류는 페이지가 없다: making_kit 은 안내 페이지 안에 나오고, escape·virtual3d 는 아직 만들지 않는다.
+ * 여기 없는 종류는 페이지가 없다: making_kit 은 안내 페이지 안에 나오고, virtual3d 는 아직 만들지 않는다.
+ * 새 종류를 더하고 여기에 적는 것을 잊으면 lib/content.ts 의 materialsOf() 가 멈춘다.
  */
 export const ASSET_ROUTE = {
   slides: 'slides',
@@ -68,36 +74,41 @@ export const ASSET_ROUTE = {
   coloring: 'coloring',
   cards: 'cards',
   web_activity: 'play',
-} as const satisfies Partial<Record<AssetKind, string>>;
-/** 페이지가 따로 있는 선택 자료 */
-export type PagedAssetKind = Extract<keyof typeof ASSET_ROUTE, OptionalAssetKind>;
+  escape: 'escape',
+  world: 'world',
+  test: 'test',
+  performance: 'performance',
+  unit_test: 'unit-test',
+} as const satisfies Partial<Record<MaterialKind, string>>;
 /** 페이지가 따로 있는 자료 전부 (수업 화면·학습지·확인 퀴즈 포함). 이 자료들에 미리보기 그림(썸네일)이 있다 (R52). */
 export type RoutedKind = keyof typeof ASSET_ROUTE;
 
 /**
  * 자료 종류를 늘어놓는 차례 (R43). 첫 화면의 자료 유형 타일, /types/ 의 묶음, 차시 자료실의 카드, catalog() 가 모두 이 차례를 따른다.
- * 수업에 띄우는 것, 인쇄하는 것, 아이가 여는 것, 만들어 보는 것, 아직 생성기가 없는 것 순서다.
+ * 수업에 띄우는 것, 학습지, 아이가 여는 것, 오리고 색칠하고 만드는 것, 평가, 아직 생성기가 없는 것 순서다.
  */
 export const KIND_ORDER = [
-  'slides', 'worksheet', 'quiz', 'web_activity', 'papercraft', 'cards', 'coloring', 'making_kit', 'escape', 'virtual3d',
-] as const satisfies readonly AssetKind[];
+  'slides', 'worksheet', 'quiz', 'web_activity', 'escape', 'world', 'papercraft', 'cards', 'coloring', 'making_kit', 'test', 'performance', 'unit_test', 'virtual3d',
+] as const satisfies readonly MaterialKind[];
 
-/** 차시 자료실의 거르기 탭이 자료를 나누는 갈래 (R46). 탭은 '전체'와 이 셋이다. */
-export type KindGroup = 'class' | 'print' | 'student';
+/** 차시 자료실의 거르기 탭이 자료를 나누는 갈래 (R46). 탭은 '전체'와, 이 가운데 그 차시에 자료가 있는 것이다. */
+export type KindGroup = 'class' | 'print' | 'student' | 'assess';
 export const KIND_GROUP = {
   slides: 'class',
   worksheet: 'print', cards: 'print', coloring: 'print', papercraft: 'print', making_kit: 'print',
-  quiz: 'student', web_activity: 'student', escape: 'student', virtual3d: 'student',
-} as const satisfies Record<AssetKind, KindGroup>;
-export const GROUP_ORDER = ['class', 'print', 'student'] as const satisfies readonly KindGroup[];
-export const GROUP_LABEL = { class: '수업', print: '인쇄', student: '학생 활동' } as const satisfies Record<KindGroup, string>;
+  quiz: 'student', web_activity: 'student', escape: 'student', world: 'student', virtual3d: 'student',
+  test: 'assess', performance: 'assess', unit_test: 'assess',
+} as const satisfies Record<MaterialKind, KindGroup>;
+export const GROUP_ORDER = ['class', 'print', 'student', 'assess'] as const satisfies readonly KindGroup[];
+export const GROUP_LABEL = { class: '수업', print: '인쇄', student: '학생 활동', assess: '평가' } as const satisfies Record<KindGroup, string>;
 
 /** 자료 카드(ResourceCard)의 큰 단추에 쓰는 말 (R47). 수업 화면은 띄우고, 인쇄물은 인쇄 페이지를 열고, 나머지는 연다. */
 export const OPEN_LABEL = {
   slides: '띄우기',
   worksheet: '인쇄 페이지', cards: '인쇄 페이지', coloring: '인쇄 페이지', papercraft: '인쇄 페이지',
-  quiz: '열기', web_activity: '열기', making_kit: '열기', escape: '열기', virtual3d: '열기',
-} as const satisfies Record<AssetKind, string>;
+  test: '인쇄 페이지', performance: '인쇄 페이지', unit_test: '인쇄 페이지',
+  quiz: '열기', web_activity: '열기', making_kit: '열기', escape: '열기', world: '열기', virtual3d: '열기',
+} as const satisfies Record<MaterialKind, string>;
 
 /** 웹 활동 네 가지의 이름. 자료 카드의 한 줄 설명(formatLine)에 쓴다. 활동 페이지의 주석과 같은 말이다. */
 export const ACTIVITY_LABEL = {
@@ -144,7 +155,7 @@ export const GRADE_TONE = { 3: 'yellow', 4: 'green', 5: 'blue', 6: 'purple' } as
 /** 학기 id("5-2")의 학년 색. 차시표에 없는 학년이면 undefined */
 export const gradeTone = (semester: string): BoxTone | undefined => GRADE_TONE[Number(semester.split('-')[0]) as keyof typeof GRADE_TONE];
 /** 자료 갈래의 색 (R60). 자료 종류 타일의 그림 자리와 자료 카드의 이름표가 쓴다. */
-export const GROUP_TONE = { class: 'blue', print: 'orange', student: 'green' } as const satisfies Record<KindGroup, BoxTone>;
+export const GROUP_TONE = { class: 'blue', print: 'orange', student: 'green', assess: 'purple' } as const satisfies Record<KindGroup, BoxTone>;
 
 /**
  * 함께하기(/live/)의 세 가지 (R62). 교사가 방을 열고 아이들이 QR 로 들어온다. 첫 화면과 /live/ 가 같은 이름·설명·색을 쓴다.
@@ -152,24 +163,11 @@ export const GROUP_TONE = { class: 'blue', print: 'orange', student: 'green' } a
  * 방을 여는 주소는 `/live/host/?mode=<mode>`, 들어오는 주소는 `/live/join/?code=<참여 코드>` 다.
  */
 export const LIVE_TOOLS = [
-  { mode: 'quiz', label: '실시간 퀴즈', blurb: '문제를 TV에 띄우면 학생이 휴대폰의 큰 단추로 답합니다. 정답을 공개하면 결과가 막대로 나옵니다.', tone: 'yellow' },
+  { mode: 'quiz', label: '실시간 퀴즈', blurb: '문제를 TV에 띄우면 학생이 화면의 큰 단추로 답합니다. 정답을 공개하면 결과가 막대로 나옵니다.', tone: 'yellow' },
   { mode: 'poll', label: '바로 투표', blurb: '찬성과 반대, 점수처럼 생각이 갈리는 것을 묻습니다. 고르는 대로 막대가 움직입니다.', tone: 'green' },
   { mode: 'board', label: '의견 모으기', blurb: '한 줄 의견을 모아 TV에 큰 카드로 붙입니다. 여러 의견에 나온 낱말도 세어 줍니다.', tone: 'blue' },
 ] as const satisfies readonly { mode: string; label: string; blurb: string; tone: BoxTone }[];
 export const LIVE_ROUTE = { home: '/live/', host: '/live/host/', join: '/live/join/' } as const;
-
-/**
- * 앞으로 만들 자료 종류 (R63). 명세(schema/lesson.ts 의 AssetKind)에는 아직 없고 화면에 '준비 중'으로만 보여 준다.
- * 생성기와 검사가 생기면 AssetKind·ASSET_LABEL·KIND_ORDER 로 옮기고 여기에서 지운다.
- */
-export const ROADMAP_KINDS = [
-  { key: 'test', label: '평가지', blurb: '차시마다 배운 것을 확인하는 문제' },
-  { key: 'teacher_test', label: '교사별 평가지', blurb: '선생님이 문항을 골라 엮는 평가지' },
-  { key: 'performance', label: '수행평가지', blurb: '과제와 채점 기준표' },
-  { key: 'unit_test', label: '단원평가지', blurb: '단원을 마치며 푸는 평가' },
-  { key: 'world', label: '메타버스 게임', blurb: '차시의 배경 속을 돌아다니며 푸는 임무' },
-  { key: 'tool', label: '디지털 도구', blurb: '연표, 지도, 분류판 같은 수업 도구' },
-] as const satisfies readonly { key: string; label: string; blurb: string }[];
 
 /** 이용 조건의 우리말 이름. CC 는 판(4.0 등)이 licence_url 에서 붙는다 (lib/content.ts 의 licenceName). */
 export const LICENCE_LABEL: Record<Licence, string> = {
@@ -248,8 +246,11 @@ export interface PrintInfo {
   note?: string;
 }
 
+/** 인쇄물의 벌에 붙는 말. 예: "평가지 교사용" */
+export const PART_LABEL: Record<SheetPart, string> = { main: '', short: '짧은 판', teacher: '교사용' };
+
 /** 인쇄물 종류 */
-export type PrintKind = 'worksheet' | 'papercraft' | 'coloring' | 'cards';
+export type PrintKind = 'worksheet' | 'papercraft' | 'coloring' | 'cards' | 'test' | 'performance' | 'unit_test' | 'escape';
 
 /** 명세에 적지 않은 인쇄 안내의 기본값. 카드는 늘 A4 세로 양면이다. */
 export const PRINT_DEFAULT: Record<PrintKind, PrintInfo> = {
@@ -257,7 +258,20 @@ export const PRINT_DEFAULT: Record<PrintKind, PrintInfo> = {
   papercraft: { per: 'group', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: [] },
   coloring: { per: 'student', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: [] },
   cards: { per: 'group', sides: 'duplex', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: ['가위'] },
+  test: { per: 'student', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: [] },
+  performance: { per: 'student', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: [] },
+  unit_test: { per: 'student', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: [] },
+  escape: { per: 'group', sides: 'single', orientation: 'portrait', bw_ok: true, paper: 'A4 보통 용지', materials: ['가위'] },
 };
+
+// 종류마다의 성질은 따로 표를 두지 않고 위의 표에서 얻는다. 종류의 이름을 줄줄이 적은 조건문을 다른 파일에 만들지 않는다:
+// 종류를 하나 더할 때 고칠 곳이 이 파일의 표뿐이어야 한다 (빠진 줄은 형식 검사가 알린다).
+/** 아이가 QR 로 여는 화면이 있는 종류인가 (확인 퀴즈, 웹 활동, 방탈출, 탐험 게임): 학생 활동 갈래이면서 페이지가 있는 것 */
+export const hasQr = (kind: MaterialKind): boolean => KIND_GROUP[kind] === 'student' && kind in ASSET_ROUTE;
+/** 인쇄물(PDF)이 있는 종류인가 */
+export const isPrinted = (kind: MaterialKind): kind is PrintKind => kind in PRINT_DEFAULT;
+/** 여는 페이지가 종이(.sheet)인 종류인가. 방탈출은 종이판 PDF 도 있지만 여는 곳은 아이의 화면이다. */
+export const opensPaper = (kind: MaterialKind): boolean => isPrinted(kind) && !hasQr(kind);
 
 /** 카드는 A4 세로 한 면에 8장 (2열 × 4행). 앞면 쪽 다음에 뒷면 쪽이 온다. */
 export const CARDS_PER_SIDE = 8;

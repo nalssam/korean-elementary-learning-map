@@ -1,80 +1,18 @@
-// 확인 퀴즈와 웹 활동 페이지를 시험용 명세로 빌드해 본다.
-// tests/play/fixtures/site 는 저장소의 quiz.astro·play.astro 와 같은 두 페이지만 가진 작은 사이트다 (다른 담당의 페이지와 떼어 빌드한다).
-// 시험용 명세를 .cache/tests/play-<pid>/ 에 복사하고, 04 묶음의 웹 활동을 짝 맞추기로 바꿔 네 가지 활동(sort·place·match·order)을 모두 싣는다.
-// 01 묶음의 분류하기 카드 둘에는 남의 그림(키 큰 것, 넓은 것)을 붙이고, 퀴즈와 까닭에 ‘따옴표’ 뒤 조사를 넣는다 (prepare()).
+// 확인 퀴즈와 웹 활동 페이지를 시험용 명세로 빌드해 본다. 시험용 명세와 작은 사이트는 tests/play/site.ts 가 만든다.
 // 앞쪽은 만들어진 HTML 을 읽고, 뒤쪽은 Chromium 으로 아이처럼 눌러 본다 (Chromium 이 없으면 건너뛴다. 16절).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
 import { MARK, MARK_LABEL, keepParticle } from '#lib/site.ts';
-import { buildSite, noChromium, tempContent } from '../contract/helpers.ts';
+import { buildSite, noChromium } from '../contract/helpers.ts';
+import { CARE, LONG_LABEL, MATCH, NOPLAY, ORDER, PICS, PIC_LICENCE, QUOTED_WHY, SCORED, SITE_DIR, opener, playSite, serve } from './site.ts';
 
 const skip = await noChromium();
-const SITE_DIR = path.join(c.ROOT, 'tests', 'play', 'fixtures', 'site');
-const tmp = tempContent('play');
-const OUT = path.join(path.dirname(tmp.dir), 'site');
+const { tmp, out: OUT, prepare, build } = playSite('play');
 after(() => tmp.cleanup());
-
-const SCORED = '5-2/1/01', CARE = '5-2/1/02-03', NOPLAY = '5-2/1/04', ORDER = '5-2/1/05';
-const MATCH = [
-  { left: '규칙 하나', right: '첫째로 지킬 것' },
-  { left: '규칙 둘', right: '둘째로 지킬 것' },
-  { left: '규칙 셋', right: '셋째로 지킬 것' },
-];
-
-// 같은 출처(만든 이·조건이 같은 것)의 남의 그림 두 장. 키 큰 것과 넓은 것으로 카드 그림의 짧은 변을 잰다.
-const PICS = [
-  { id: 'tall-rock', file: 'media/tall-rock.svg', w: 300, h: 600, item: '바위' },
-  { id: 'wide-gravel', file: 'media/wide-gravel.svg', w: 900, h: 300, item: '자갈' },
-];
-const PIC_LICENCE = 'https://creativecommons.org/licenses/by-sa/4.0/';
-const QUOTED_Q = '돌탑을 보고 한 말 가운데 ‘눈으로 본 것’은 무엇인가요? ‘돌’과 ‘물’ 가운데 알맞은 것을 골라 봅시다.';
-const QUOTED_WHY = '‘작은 돌’은 자갈이라고 부릅니다.';
-const LONG_LABEL = '산기슭에 커다랗게 드러난 바위';
-// 가운데점으로 이은 낱말: 점이 줄 끝이나 줄 첫머리에 홀로 남지 않아야 한다 (keepParticle, 15절)
-const DOT_EXPLAIN = '그릇·도구 같은 물건은 유물, 무덤·집터처럼 자리에 남은 자취는 유적입니다. 1392년에 조선이 섰습니다.';
-
-/** 시험용 명세 복사본을 이 시험에 맞게 고친다. tmp.reset() 뒤에도 다시 부른다. */
-function prepare() {
-  tmp.edit(NOPLAY, (raw) => {
-    raw.assets.web_activity = { state: 'ready', title: '규칙과 차례를 짝지어 봅시다', instructions: '규칙에 알맞은 카드를 빈칸에 놓아 봅시다.', activity: { kind: 'match', pairs: MATCH, facts: ['f1'] } };
-  });
-  for (const p of PICS) {
-    fs.writeFileSync(path.join(tmp.dir, ...SCORED.split('/'), p.file), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}"><rect width="${p.w}" height="${p.h}" fill="#8a7"/></svg>`);
-  }
-  tmp.edit(SCORED, (raw) => {
-    raw.media.push(...PICS.map((p, i) => ({
-      id: p.id, kind: 'photo', file: p.file, alt: `시험용 돌 사진 ${i + 1}`,
-      credit: { holder: '시험용 사진가', title: `시험용 돌 ${i + 1}`, source_url: `https://example.org/stone/${i + 1}`, licence: 'CC-BY-SA', licence_url: PIC_LICENCE, checked: '2026-11-18' },
-    })));
-    const items = raw.assets.web_activity.activity.items;
-    for (const p of PICS) items.find((it: { text: string }) => it.text === p.item).media = p.id;
-    items.find((it: { text: string }) => it.text === '자갈').why = QUOTED_WHY;
-    // 그림 카드의 이름을 길게: 좁은 휴대폰에서 낱말 가운데가 갈리지 않는지 본다 (T3-play-01)
-    items.find((it: { text: string }) => it.text === '바위').text = LONG_LABEL;
-    raw.quiz.items[2].explain = DOT_EXPLAIN;
-    raw.quiz.items[1].q = QUOTED_Q;
-    raw.quiz.items[1].explain = '‘눈으로 본 것’은 손가락으로 가리킬 수 있습니다.';
-  });
-}
-
-before(() => {
-  prepare();
-  buildSite(OUT, { CONTENT_DIR: tmp.dir, SHOW_DRAFTS: '1' }, { root: SITE_DIR });
-  // 그림: 빌드 2단계(scripts/sync-media.mjs)가 하는 일을 여기에서 줄여서 한다 (명세에 적힌 파일만 /media/<id>/ 로)
-  for (const id of c.lessonIds()) {
-    const lesson = c.loadLesson(id);
-    for (const m of lesson.media) {
-      const to = path.join(OUT, 'media', ...id.split('/'), path.basename(m.file));
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.copyFileSync(path.join(c.lessonDir(id), m.file), to);
-    }
-  }
-});
+before(build);
 
 /** 태그 하나의 속성 (Astro 는 사용자 정의 요소의 속성 차례를 바꿔 찍기도 한다) */
 const attrs = (page: string, tag: string): Record<string, string> => {
@@ -206,59 +144,12 @@ test('학생 화면 문구: 띄어 쓰지 않는 말, 다시 풀 수 없는 퀴�
 
 // ─────────────── Chromium 으로 눌러 보기 ───────────────
 
-async function serve(dir: string): Promise<{ origin: string; close: () => void }> {
-  const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2' };
-  const server = http.createServer((req, res) => {
-    let file = path.join(dir, decodeURIComponent((req.url ?? '/').split('?')[0]));
-    if (file.endsWith(path.sep) || file.endsWith('/')) file = path.join(file, 'index.html');
-    if (!file.startsWith(dir) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; res.end(); return; }
-    res.setHeader('Content-Type', TYPES[path.extname(file).slice(1)] ?? 'application/octet-stream');
-    fs.createReadStream(file).pipe(res);
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
-}
-
-/** 저장소·쿠키·보내기를 건드리면 기록한다. 학생 페이지는 아무것도 남기지 않아야 한다 (9절). */
-function watchPrivacy() {
-  const w = window as unknown as { __touched: string[] };
-  w.__touched = [];
-  const note = (what: string) => w.__touched.push(what);
-  for (const k of ['getItem', 'setItem', 'removeItem', 'clear', 'key'] as const) {
-    const orig = Storage.prototype[k] as (...a: unknown[]) => unknown;
-    (Storage.prototype as unknown as Record<string, unknown>)[k] = function (this: Storage, ...a: unknown[]) { note(`Storage.${k}`); return orig.apply(this, a); };
-  }
-  const cookie = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
-  Object.defineProperty(document, 'cookie', { get() { note('cookie'); return cookie.get!.call(document); }, set(v) { note('cookie'); cookie.set!.call(document, v); } });
-  const open = indexedDB.open.bind(indexedDB);
-  indexedDB.open = (...a: Parameters<IDBFactory['open']>) => { note('indexedDB'); return open(...a); };
-  const beacon = navigator.sendBeacon.bind(navigator);
-  navigator.sendBeacon = (...a: Parameters<Navigator['sendBeacon']>) => { note('sendBeacon'); return beacon(...a); };
-}
-
 test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우스 끌기, 키보드만)', { skip }, async (t) => {
   const { chromium } = await import('playwright');
   const server = await serve(OUT);
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   try {
-    const open = async (url: string, opts: { touch?: boolean; width?: number } = {}) => {
-      const ctx = await browser.newContext({ viewport: { width: opts.width ?? 390, height: 844 }, hasTouch: !!opts.touch, reducedMotion: 'reduce' });
-      const page = await ctx.newPage();
-      await page.addInitScript(watchPrivacy);
-      const outside: string[] = [];
-      const errors: string[] = [];
-      page.on('request', (r) => { if (!r.url().startsWith(server.origin)) outside.push(r.url()); });
-      page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(server.origin + url);
-      const done = async () => {
-        assert.deepEqual(await page.evaluate(() => (window as unknown as { __touched: string[] }).__touched), [], `${url}: 저장소·쿠키·보내기를 건드렸습니다`);
-        assert.deepEqual(outside, [], `${url}: 사이트 밖 요청`);
-        assert.deepEqual(errors, [], `${url}: 스크립트 오류`);
-        assert.equal(await page.evaluate(() => document.getAnimations().length), 0, '움직임 줄이기에서 움직이는 것이 있습니다');
-        await ctx.close();
-      };
-      return { page, done };
-    };
+    const open = opener(browser, server.origin);
     const current = '.q.is-current';
 
     await t.test('점수를 보여 주는 차시의 퀴즈: 틀린 답, 맞은 답, 단답(빈칸 섞임), 끝 화면의 점수 한 줄', async () => {

@@ -33,6 +33,37 @@ function publishedFails(id: string, change: (l: Raw) => void, ...fragments: stri
   try { failsWith(() => c.loadLesson(id), 'status: 공개(published)할 수 없습니다', ...fragments); } finally { t.reset(); }
 }
 
+// 지금의 지문을 박아 둔다. 코드를 고치다가 지문을 내는 법이 달라지면 이미 받은 검수가 모두 낡은 것이 되고, 공개된 차시는 읽히지 않는다.
+// 명세의 글이나 그림을 고친 PR 은 여기의 그 값도 고친다. 명세를 고치지 않았는데 값이 다르면 코드가 지문을 바꾼 것이다: 값을 고치지 말고 코드를 되돌린다.
+const PINNED = {
+  /** 실제 차시: 고인돌 (사실 스물넷) */
+  dolmen: {
+    lesson: 'fa9635d59bc4',
+    facts: {
+      f1: '53550e9a3306', f2: '0bdccd0b9287', f3: '56af727e7bfa', f4: 'a6477d1d222a', f5: '491288d22efa', f6: '703044d8dfb7',
+      f7: '825cb7d46084', f8: 'cd6cd963df44', f9: 'cc283a761eb4', f10: '215275828d74', f11: 'd6c3d87710ce', f12: '017602bba85d',
+      f13: '7dd97afe204a', f14: '0d2749467aae', f15: '8c33520d60d8', f16: '913d27e55a74', f17: 'f4fa1fbe69b4', f18: '67fc0008b687',
+      f19: 'd18ad8ea5eb5', f20: '6d8604f58a1c', f21: '448ebec36e5e', f22: 'f4b59ed62243', f23: 'e46b09f3ff15', f24: '6a86e4d323d5',
+    },
+  },
+  /** 시험용 명세 넷: 빌려 온 사실·그림, 단원 덱, 전개도 모듈까지 지문에 드는 길을 모두 지난다 */
+  fixtures: {
+    [ONE]: { lesson: '7e9b4180b637', facts: { f1: '54bbcbf6b442', f2: '68322b746eb6' } },
+    [TWO]: { lesson: 'c7618430b364', facts: { f1: '510c6b0185aa', f2: 'a4137ecb5a9e' } },
+    '5-2/1/04': { lesson: '2725fad227fe', facts: { f1: 'cca6a49ce4b9', f2: '11340770b120' } },
+    [REVIEW]: { lesson: '3316ba4bec87', facts: {} },
+  },
+};
+
+test('지문을 내는 법이 바뀌지 않았다 (박아 둔 값과 같다)', () => {
+  for (const [id, want] of Object.entries(PINNED.fixtures)) assert.deepEqual(c.sealsOf(id), want, `시험용 명세 ${id} 의 지문이 달라졌습니다. 시험용 명세를 고쳤으면 PINNED 의 값을 고치고, 고치지 않았으면 지문을 바꾼 코드를 찾습니다`);
+  const temp = process.env.CONTENT_DIR;
+  delete process.env.CONTENT_DIR;
+  try {
+    assert.deepEqual(c.sealsOf('5-2/1/01'), PINNED.dolmen, 'content/5-2/1/01 의 지문이 달라졌습니다. 그 명세나 그림을 고쳤으면 PINNED 의 값을 고치고, 고치지 않았으면 지문을 바꾼 코드를 찾습니다');
+  } finally { process.env.CONTENT_DIR = temp; }
+});
+
 test('지문: 검수 기록을 적는 일은 지문을 바꾸지 않는다', () => {
   const before = c.sealsOf(ONE);
   sign(ONE, { publish: false });

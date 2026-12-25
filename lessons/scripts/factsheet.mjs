@@ -36,14 +36,25 @@ function placeName(lesson, where) {
 const READER = { child: '아이', teacher: '교사' };
 const one = (s) => s.replace(/\s*\n\s*/g, ' ');
 
-function sheet(id) {
-  const lesson = c.loadLesson(id);
-  const boxes = factBoxes(lesson);
-  const answers = new Map(lesson.quiz.items.map((q, i) => [`quiz.items[${i}]`, c.answerText(q)]));
+// 곁자료의 몸에서 문항 꼴(QuizItem)을 찾아 정답을 곁에 적는다
+function itemsIn(node, at = 'body', out = []) {
+  if (node && typeof node === 'object') {
+    if ('answer' in node && 'explain' in node) out.push([at, c.answerText(node)]);
+    for (const [k, v] of Object.entries(node)) itemsIn(v, Array.isArray(node) ? `${at}[${k}]` : `${at}.${k}`, out);
+  }
+  return out;
+}
+
+function sheet(key) {
+  const { id, kind } = c.splitKey(key);
+  const a = kind && c.loadAddon(id, kind);
+  const lesson = a ? a.view : c.loadLesson(id);
+  const boxes = factBoxes(a || lesson);
+  const answers = new Map(a ? itemsIn(a.addon.body) : lesson.quiz.items.map((q, i) => [`quiz.items[${i}]`, c.answerText(q)]));
   const out = [];
   const ref = c.bundleOf(lesson);
-  out.push(`# 사실 대조표 · ${id} 「${lesson.title}」`, '');
-  out.push(`${c.semesterLabel(ref.semester.id)} ${ref.unit.no}단원 ${c.lessonsLabel(ref.lessons)} · ${c.isPublic(lesson) ? '공개' : '초안'} · 지문 ${c.sealsOf(id).lesson}`, '');
+  out.push(`# 사실 대조표 · ${key} 「${a ? a.addon.title : lesson.title}」`, '');
+  out.push(`${c.semesterLabel(ref.semester.id)} ${ref.unit.no}단원 ${c.lessonsLabel(ref.lessons)} · ${c.isPublic(lesson) ? '공개' : '초안'} · 지문 ${c.sealsOf(key).lesson}`, '');
   out.push('사실의 문장마다 그것을 가리킨 글을 나란히 놓았습니다. 글이 사실의 문장과 어긋나지 않는지 하나씩 봅니다.');
   out.push("끝의 '가리킨 사실 없음'까지 읽습니다. 거기에 사실을 말하는 문장이 있으면 fact 검수를 fix 로 적고, 그 문장이 가리킬 사실을 facts 에 더합니다.", '');
 
@@ -55,7 +66,7 @@ function sheet(id) {
   };
 
   // 이 묶음의 사실, 그다음 앞 묶음에서 빌려 온 사실 (가리킨 차례로)
-  const refs = [...lesson.facts.map((f) => f.id)];
+  const refs = (a ? a.addon : lesson).facts.map((f) => f.id);
   for (const b of boxes) for (const r of b.refs) if (!refs.includes(r)) refs.push(r);
   out.push(`## 사실 ${refs.length}개`, '');
   for (const r of refs) {
