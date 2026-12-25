@@ -10,6 +10,7 @@
 //   발표자 창: P (교사만 보는 창을 따로 연다. 지금 장, 다음 장, 메모, 지난 시간. presenter.ts)
 //   항목·단계·견주기 장: 첫 항목만 보이고, 다음 글쇠를 누를 때마다 하나씩 드러난 뒤에 다음 장으로 간다. 이전 장으로 돌아가면 모두 보인다.
 //   한꺼번에: A (모두 보인다. 켜 두면 화면을 닫을 때까지 다음 장에서도 그렇다. 한 번 더 누르면 다시 하나씩)
+//   활동 장의 시간: 상자나 T 를 누르면 거꾸로 세고 다시 누르면 멈춘다. 장을 넘겨도 오른쪽 위에서 이어진다 (timer.ts)
 //   퀴즈 장: 다음 글쇠를 처음 누르면 정답이 드러나고, 한 번 더 누르면 다음 장으로 간다. 교사 메모도 그때 보인다.
 //   조작 단추는 마우스를 4px 넘게 움직이거나, 손가락·펜으로 화면을 누르거나, 키보드로 단추에 초점을 옮길 때만 보인다.
 //   손가락·펜으로 화면 아래쪽 12% 를 누르면 조작 단추만 보이고 장은 넘어가지 않는다.
@@ -22,10 +23,11 @@ import type { Lesson } from '#schema/lesson.ts';
 import { href } from '#src/lib/url.ts';
 import Slide from './Slide.astro';
 import Qr from '#src/components/Qr.astro';
-import { CREDITS_ANCHOR, DESK_COPY, NOTE_COPY, QR_COPY, STAGE_COPY, STAGE_PICTURE } from './copy.ts';
+import { CREDITS_ANCHOR, DESK_COPY, NOTE_COPY, QR_COPY, STAGE_COPY, STAGE_PICTURE, TIMER_COPY } from './copy.ts';
 import { slideCounter } from './counter.ts';
-import { type PlanStep, clock } from './presenter.ts';
+import type { PlanStep } from './presenter.ts';
 import { studentPages } from './qr.ts';
+import { clock } from './timer.ts';
 import './stage.css';
 
 interface Props { lesson: Lesson }
@@ -34,7 +36,10 @@ const total = lesson.slides.length;
 const k = STAGE_COPY.keys;
 const firstCount = slideCounter(lesson, 1).text;
 const pages = studentPages(lesson);
-// 발표자 창의 '이 단계 남은 시간': 흐름의 분을 묶음의 처음부터 센다. 시간을 재지 않는 차시에는 넣지 않는다 (docs/CONTRACT.md 5절).
+/** 시간을 재어도 되는 차시인가 (docs/CONTRACT.md 5절). 아니면 시계도 남은 시간도 두지 않는다 */
+const timed = scored(lesson);
+const hasTimer = timed && lesson.slides.some((s) => s.layout === 'activity' && s.minutes !== undefined);
+// 발표자 창의 '이 단계 남은 시간': 흐름의 분을 묶음의 처음부터 센다.
 let end = 0;
 const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flatMap(({ minutes, slides }) => {
   const start = end;
@@ -47,6 +52,8 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   <main class="stage" data-exit={href(lessonRoute(lesson.id))} data-total={total} aria-label={STAGE_COPY.region}>
     <div class="screen" data-short-side={STAGE_PICTURE.shortSide}>
       {lesson.slides.map((slide, i) => <Slide lesson={lesson} slide={slide} no={i + 1} total={total} />)}
+      {/* 활동 장에서 켠 시계. 다른 장에 가 있는 동안 오른쪽 위에 보인다 (timer.ts) */}
+      {hasTimer && <button type="button" class="stage-clock" hidden><span class="stage-clock-label"></span> <strong class="stage-clock-left"></strong></button>}
       <p class="desk-label is-now" hidden>{DESK_COPY.now}</p>
       <p class="desk-label is-next" hidden>{DESK_COPY.next}</p>
     </div>
@@ -55,6 +62,14 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       <p class="hud-note" role="status" hidden></p>
       <div class="hud-row hud-now" hidden>
         <button type="button" data-act="all" aria-pressed="false" hidden><span>{STAGE_COPY.all}</span><kbd>{k.all}</kbd></button>
+        {hasTimer && (
+          <span class="hud-clock" hidden>
+            <button type="button" data-clock="toggle"><span>{TIMER_COPY.act.ready}</span><kbd>{k.timer}</kbd></button>
+            <button type="button" data-clock="more">{TIMER_COPY.more}</button>
+            <button type="button" data-clock="reset">{TIMER_COPY.reset}</button>
+            <button type="button" data-clock="sound" aria-pressed="true">{TIMER_COPY.sound}</button>
+          </span>
+        )}
       </div>
       <div class="hud-row">
         <button type="button" data-act="prev"><span>{STAGE_COPY.prev}</span><kbd>{k.prev}</kbd></button>
@@ -69,6 +84,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
         <a href={href(lessonRoute(lesson.id))} data-act="exit"><span>{STAGE_COPY.exit}</span><kbd>{k.exit}</kbd></a>
       </div>
     </nav>
+    <p class="visually-hidden stage-say" role="status"></p>
     <div class="stage-blank" hidden role="status" aria-label={STAGE_COPY.blank}></div>
     {pages.length > 0 && (
       <div class="qr-layer" id="qr-layer" hidden role="dialog" aria-modal="true" aria-labelledby="qr-heading">
@@ -94,11 +110,11 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       <p class="notes-hint" hidden>{STAGE_COPY.revealHint}</p>
     </aside>
     {/* 발표자 창으로 열렸을 때만 보인다 (presenter.ts) */}
-    <div class="desk" hidden data-title={DESK_COPY.title(lesson.title)} data-plan={scored(lesson) ? JSON.stringify(plan) : undefined}>
+    <div class="desk" hidden data-title={DESK_COPY.title(lesson.title)} data-plan={timed ? JSON.stringify(plan) : undefined}>
       <div class="desk-head">
         <p class="desk-count">{firstCount}</p>
         <p class="desk-time"><span>{DESK_COPY.elapsed}</span> <strong class="desk-elapsed" role="timer">{clock(0)}</strong></p>
-        {scored(lesson) && <p class="desk-time"><span class="desk-phase"></span> <span class="desk-left-label">{DESK_COPY.left}</span> <strong class="desk-left" role="timer"></strong></p>}
+        {timed && <p class="desk-time"><span class="desk-phase"></span> <span class="desk-left-label">{DESK_COPY.left}</span> <strong class="desk-left" role="timer"></strong></p>}
         <button type="button">{DESK_COPY.restart}</button>
         <span class="desk-turn">
           <button type="button" data-key="ArrowLeft">{STAGE_COPY.prev}</button>
@@ -113,6 +129,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
 <script>
   import { DESK_COPY } from './copy.ts';
   import { type StageState, canPresent, hostPresenter, presenterRoom, runPresenter } from './presenter.ts';
+  import { type Timer, createTimer } from './timer.ts';
 
   const stage = document.querySelector<HTMLElement>('.stage')!;
   const screen = stage.querySelector<HTMLElement>('.screen')!;
@@ -131,8 +148,12 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   const qrLayer = stage.querySelector<HTMLElement>('.qr-layer');
   const qrBtn = stage.querySelector<HTMLButtonElement>('[data-act="qr"]');
   const hudNote = stage.querySelector<HTMLElement>('.hud-note')!;
+  const clockBar = nowRow.querySelector<HTMLElement>('.hud-clock');
   const desk = stage.querySelector<HTMLElement>('.desk')!;
   let cur = 0;
+  let timer: Timer | undefined;
+  /** 화면 읽기 프로그램에 알린다 */
+  const tell = (text: string) => { stage.querySelector('.stage-say')!.textContent = text; };
 
   const fromHash = () => {
     const n = Number.parseInt(location.hash.slice(1), 10);
@@ -299,7 +320,12 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     s.dataset.fitted = 'true';
   }
   // 글꼴이 늦게 실리거나 화면 크기가 바뀌면 다시 잰다
-  const refit = () => { for (const s of slides) delete s.dataset.fitted; for (const s of slides) if (!s.hidden) fitSlide(s); };
+  const refit = () => {
+    timer?.small();
+    for (const s of slides) delete s.dataset.fitted;
+    for (const s of slides) if (!s.hidden) fitSlide(s);
+    timer?.fit();
+  };
   document.fonts?.ready.then(refit);
   document.fonts?.addEventListener('loadingdone', refit);
   addEventListener('resize', refit);
@@ -331,6 +357,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   function renderNow() {
     allBtn.hidden = !all && itemsOf(slides[cur]).length < 2;
     allBtn.setAttribute('aria-pressed', String(all));
+    if (clockBar) clockBar.hidden = !timer?.here();
     nowRow.hidden = [...nowRow.children].every((b) => (b as HTMLElement).hidden);
   }
 
@@ -342,7 +369,10 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     if (s.dataset.quiz) s.dataset.revealed = String(done);
     const n = itemsOf(s).length;
     setStep(done || all ? n : Math.min(n, 1));
+    timer?.small();
     fitSlide(s);
+    timer?.turned();
+    timer?.fit();
     count.textContent = s.dataset.count!;
     renderNow();
     const want = `#${cur + 1}`;
@@ -411,6 +441,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     { keys: 'aㅁ', act: toggleAll },
     { keys: 'nㅜ', act: () => toggleNotes(), here: true },
     { keys: 'pㅔ', act: openPresenter, here: true },
+    { keys: 'tㅅ', act: () => timer?.toggle() },
     { keys: 'qㅂ', act: () => toggleQr(true) },
     { keys: 'fㄹ', act: toggleFullscreen, here: true },
     { keys: 'bㅠ.', act: () => setBlank(blank.hidden === true) },
@@ -459,6 +490,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   function runStage() {
     if (canPresent()) presenter = hostPresenter({ state: () => ({ no: cur + 1, step, open: slides[cur].dataset.revealed === 'true' }), key: (k, shift) => onKey(k, shift, true) });
     else for (const el of stage.querySelectorAll<HTMLElement>('[data-act="desk"], .notes-desk')) el.hidden = true;
+    timer = createTimer(stage, { slide: () => slides[cur], fits, tell, changed: renderNow });
 
     document.addEventListener('keydown', (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;

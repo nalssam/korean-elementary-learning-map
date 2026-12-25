@@ -6,6 +6,7 @@
 // 장을 넘기는 일은 언제나 수업 화면이 한다. 발표자 창은 따라 그리기만 한다.
 // 열쇠는 창의 이름(window.name)에 둔다: 수업 화면을 새로 고치거나 나갔다 돌아와도 열어 둔 발표자 창과 다시 이어지고, 창을 닫으면 없어진다.
 import { DESK_COPY } from './copy.ts';
+import { clock } from './timer.ts';
 
 /** 두 창이 맞추는 것의 전부 */
 export interface StageState {
@@ -67,9 +68,6 @@ export function hostPresenter(on: { state(): StageState; key(key: string, shift:
 
 /** 흐름 단계 하나: 첫 장, 이름, 시작하고 끝나는 때 (묶음의 처음부터 센 분) */
 export interface PlanStep { from: number; name: string; start: number; end: number }
-
-/** 초 → "4:05" */
-export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** 발표자 창 쪽. draw 는 받은 대로 지금 장과 다음 장을 그리고, isKey 는 수업 화면이 듣는 글쇠인지 답한다. */
 export function runPresenter(room: string, desk: HTMLElement, on: { draw(state: StageState): void; isKey(key: string): boolean }): void {

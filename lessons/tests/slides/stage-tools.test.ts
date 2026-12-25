@@ -1,7 +1,7 @@
 // 수업 화면의 장 위에 뜨는 도구를 Chromium 으로 열어 눌러 본다. 넘기기와 조작은 stage.test.ts 가 본다.
 //  - QR 창 (R25)
 //  - 발표자 창: 교사만 보는 창을 따로 연다
-//  - 활동 장의 시간 단추
+//  - 활동 장의 시계 (T)
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,8 +9,9 @@ import path from 'node:path';
 import type { Browser, Page } from 'playwright';
 import { ROOT, answerText, loadLesson, scored, slideNotes } from '#lib/content.ts';
 import { FIXTURES, noChromium } from '../contract/helpers.ts';
+import { slideProblems } from './helpers.ts';
 import { SCORED_ID, type StageSite, addTimedSlide, current, jamo, load, stageSite } from './stage-site.ts';
-import { DESK_COPY, QR_COPY, STAGE_COPY } from '#src/components/slides/copy.ts';
+import { DESK_COPY, QR_COPY, STAGE_COPY, TIMER_COPY } from '#src/components/slides/copy.ts';
 import { studentPages } from '#src/components/slides/qr.ts';
 import QRCode from 'qrcode';
 
@@ -105,16 +106,138 @@ test('QR 창 (R25): Q 와 단추로 열고, 학생 페이지의 QR 과 주소만
   } finally { await page.close(); }
 });
 
-test('활동 장의 시간 단추는 시계가 켜기 전에는 누르기를 받지 않는다: 누르면 곁의 글처럼 다음 장으로 간다', { skip }, async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+/** 활동 장의 시계를 보는 페이지: 시간은 clock 으로 넘기고, 낸 소리와 화면 읽기 프로그램에 알린 글을 센다 */
+async function timerPage(url: string) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const seen = { rings: 0, told: [] as string[] };
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    const make = AudioContext.prototype.createOscillator;
+    let last = -1;
+    // 한 번 울리는 소리는 음 여럿으로 되어 있다. 같은 때에 만든 것은 한 번으로 센다
+    AudioContext.prototype.createOscillator = function () { if (last !== Date.now()) { last = Date.now(); seen.rings++; } return make.call(this); };
+    document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => seen.told.push(document.querySelector('.stage-say')!.textContent!)).observe(document.querySelector('.stage-say')!, { childList: true, characterData: true, subtree: true }));
+  });
+  await load(page, url);
+  const box = page.locator(`#s${ACTIVITY} .sl-aside`);
+  return {
+    page, box, button: box.locator('button[data-timer]'), chip: page.locator('.stage-clock'),
+    act: (name: string) => page.locator(`[data-clock="${name}"]`),
+    /** 조작 단추를 띄운다 (2.5초 뒤에 숨으므로 시간을 넘긴 뒤에는 다시 부른다) */
+    wake: async () => { await page.mouse.move(400, 400); await page.mouse.move(500, 500); },
+    text: async () => (await box.locator('[data-timer]').innerText()).split(/\s*\n\s*/),
+    seen: () => page.evaluate(() => (window as unknown as { seen: { rings: number; told: string[] } }).seen),
+  };
+}
+
+test('활동 장의 시계 (T·ㅅ): 상자를 누르면 거꾸로 세고, 다시 누르면 멈추고, 장을 넘겨도 오른쪽 위에서 이어진다', { skip }, async () => {
+  const { page, box, button, chip, act, wake, text } = await timerPage(`${s.url}/${SCORED_ID}/slides/#${ACTIVITY}`);
   try {
-    await load(page, `${s.url}/${SCORED_ID}/slides/#${ACTIVITY}`);
-    const button = page.locator(`#s${ACTIVITY} button[data-timer]`);
-    assert.equal(await button.getAttribute('data-seconds'), '240');
-    assert.equal(await button.isDisabled(), true);
-    const box = (await button.boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    assert.equal(new URL(page.url()).hash, `#${ACTIVITY + 1}`);
+    // 켜기 전: 명세에 적힌 분만 보인다. 상자의 어디를 눌러도 시계가 켜지고 장은 넘어가지 않는다
+    assert.deepEqual(await text(), ['시간', '4분']);
+    assert.equal(await button.getAttribute('aria-label'), TIMER_COPY.name.ready('4분'));
+    const r = (await box.boundingBox())!;
+    await page.mouse.click(r.x + 6, r.y + 6);
+    assert.equal(await current(page), ACTIVITY);
+    await page.clock.fastForward(61_000);
+    assert.deepEqual(await text(), [TIMER_COPY.label.run, '2:59']);
+    // 교실 뒤에서도 읽히게 크다 (1920 × 1080 에서 140px 넘게). 상자와 장을 넘치지 않는다
+    assert.ok(await box.locator('.sl-aside-big').evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize)) >= 140);
+    assert.deepEqual(await page.evaluate(slideProblems), []);
+    // 마우스로 누른 뒤의 Space 는 시계가 아니라 다음 장이다. 다른 장에서는 오른쪽 위에 이어진다
+    assert.equal(await chip.isVisible(), false);
+    await page.keyboard.press(' ');
+    assert.equal(await current(page), ACTIVITY + 1);
+    await page.clock.fastForward(59_000);
+    assert.equal((await chip.innerText()).replace(/\s+/g, ' '), `${TIMER_COPY.label.run} 2:00`);
+    const at = (await chip.boundingBox())!;
+    const title = (await page.locator('.slide:not([hidden]) h2').first().boundingBox())!;
+    assert.ok(at.x > 1920 / 2 && at.y >= 0 && at.y + at.height <= title.y, JSON.stringify({ at, title }));
+    // 작은 시계를 누르거나 T 를 누르면 멈추고, 장은 그대로다
+    await chip.click();
+    await page.clock.fastForward(30_000);
+    assert.equal(await page.locator('.stage-clock-left').textContent(), '2:00');
+    assert.equal(await current(page), ACTIVITY + 1);
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await chip.isVisible(), false);
+    assert.deepEqual(await text(), [TIMER_COPY.label.stop, '2:00']);
+    await page.keyboard.press('t');
+    await page.clock.fastForward(10_000);
+    await jamo(page, 'ㅅ');
+    await page.clock.fastForward(10_000);
+    assert.deepEqual(await text(), [TIMER_COPY.label.stop, '1:50']);
+    // 조작 단추: 1분 더, 처음부터
+    await wake();
+    await act('more').click();
+    assert.deepEqual(await text(), [TIMER_COPY.label.stop, '2:50']);
+    await act('reset').click();
+    assert.deepEqual(await text(), ['시간', '4분']);
+    await act('more').click();
+    assert.deepEqual(await text(), ['시간', '5분']);
+    await act('toggle').click();
+    await page.clock.fastForward(60_000);
+    assert.deepEqual(await text(), [TIMER_COPY.label.run, '4:00']);
+    // 시계가 없는 장에서는 T 도 단추도 아무 일을 하지 않는다
+    await wake();
+    await act('reset').click();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('t');
+    assert.equal(await chip.isVisible(), false);
+    assert.equal(await act('toggle').isVisible(), false);
+  } finally { await page.close(); }
+});
+
+test('시계가 끝나면 상자가 노래지고 소리를 한 번 내며, 1분마다와 끝에만 화면 읽기 프로그램에 알린다. 소리는 끌 수 있다', { skip }, async () => {
+  const { page, box, chip, act, wake, text, seen } = await timerPage(`${s.url}/${SCORED_ID}/slides/#${ACTIVITY}`);
+  const colour = (l: typeof box) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+  try {
+    const asked: string[] = [];
+    page.on('request', (r) => asked.push(r.url()));
+    const calm = await colour(box);
+    await page.keyboard.press('t');
+    for (const ms of [60_000, 60_000, 60_000, 59_000]) await page.clock.fastForward(ms);
+    assert.equal((await seen()).rings, 0);
+    await page.clock.fastForward(1_200);
+    assert.deepEqual(await text(), [TIMER_COPY.label.done, '0:00']);
+    assert.notEqual(await colour(box), calm);
+    await page.clock.fastForward(60_000);
+    assert.deepEqual(await seen(), { rings: 1, told: [...[3, 2, 1].map(TIMER_COPY.minutes), TIMER_COPY.over] });
+    assert.deepEqual(await page.evaluate(slideProblems), []);
+    // 끝난 시계는 다음 장으로 따라가지 않고, 돌아오면 처음의 분이다
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await chip.isVisible(), false);
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual(await text(), ['시간', '4분']);
+    // 소리를 끄면 화면으로만 알린다. 다른 장에 가 있을 때 끝나면 그 자리에서 노래진다
+    await wake();
+    await act('sound').click();
+    assert.equal(await act('sound').getAttribute('aria-pressed'), 'false');
+    await page.keyboard.press('t');
+    await page.keyboard.press('ArrowRight');
+    const quiet = await colour(chip);
+    await page.clock.fastForward(241_000);
+    assert.equal(await page.locator('.stage-clock-left').textContent(), '0:00');
+    assert.notEqual(await colour(chip), quiet);
+    assert.equal((await seen()).rings, 1);
+    assert.deepEqual(asked, [], '소리를 밖에서 받지 않는다');
+  } finally { await page.close(); }
+});
+
+test('시간을 재지 않는 차시(scored 가 false)의 활동 장에는 분만 적혀 있고 시계도 T 도 없다', { skip }, async () => {
+  const id = '5-2/1/02-03';
+  const lesson = loadLesson(id);
+  const no = lesson.slides.findIndex((x) => x.layout === 'activity' && !!x.minutes) + 1;
+  assert.ok(!scored(lesson) && no > 0);
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  try {
+    await load(page, `${s.url}/${id}/slides/#${no}`);
+    const before = await page.locator(`#s${no}`).innerText();
+    assert.match(before, /15분/);
+    await page.keyboard.press('t');
+    await jamo(page, 'ㅅ');
+    assert.equal(await page.locator(`#s${no}`).innerText(), before);
+    assert.equal(await page.locator('[data-timer], [data-clock], .stage-clock').count(), 0);
   } finally { await page.close(); }
 });
 

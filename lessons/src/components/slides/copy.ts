@@ -64,7 +64,7 @@ export const STAGE_COPY = {
   /** 항목을 하나씩 드러내지 않고 모두 보이는 단추. 켜 두면 화면을 닫을 때까지 이어진다 */
   all: '한꺼번에',
   /** 단추 옆 글쇠 안내 */
-  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', desk: 'P', qr: 'Q', exit: 'Esc', all: 'A' },
+  keys: { prev: '←', next: '→', fullscreen: 'F', notes: 'N', desk: 'P', qr: 'Q', exit: 'Esc', all: 'A', timer: 'T' },
   /** 메모 창의 첫 줄. 뒤의 한 문장은 발표자 창을 열 수 있는 기기에서만 보인다 */
   notesSeen: '아이들이 보는 화면에도 나옵니다. 혼자 볼 때는 PPTX를 내려받아 메모란에서 봅니다.',
   notesDesk: '화면이 둘이면 발표자 창(P)에서 혼자 볼 수 있습니다.',
@@ -77,6 +77,27 @@ export const STAGE_COPY = {
   /** 화면 읽기 프로그램용 */
   slideLabel: (no: number, total: number) => `${total}장 가운데 ${no}번 장`,
   region: '수업 화면',
+} as const;
+
+/** 활동 장의 시계 (T, timer.ts). 상태는 켜지 않음(ready), 도는 중(run), 멈춤(stop), 끝(done) */
+export const TIMER_COPY = {
+  /** 숫자 위의 한마디. 켜기 전에는 PPTX 와 같은 '시간'이다 */
+  label: { ready: SLIDE_COPY.minutes, run: '남은 시간', stop: '멈춤', done: '시간이 다 되었습니다' },
+  /** 조작 단추 줄의 시작·멈춤 단추 */
+  act: { ready: '시간 재기', run: '시간 멈추기', stop: '이어서 재기', done: '다시 재기' },
+  more: '+1분',
+  reset: '처음부터',
+  sound: '끝나면 소리',
+  /** 화면 읽기 프로그램이 읽는 상자의 이름. 도는 동안에는 분으로만 읽는다 */
+  name: {
+    ready: (t: string) => `시간 ${t}, 누르면 재기 시작`,
+    run: (t: string) => `남은 시간 ${t}, 누르면 멈춤`,
+    stop: (t: string) => `멈춤 ${t}, 누르면 이어서 재기`,
+    done: () => '시간이 다 되었습니다, 누르면 다시 재기',
+  },
+  /** 화면 읽기 프로그램에 1분마다, 그리고 끝났을 때 알리는 글 */
+  minutes: (n: number) => `${n}분 남았습니다.`,
+  over: '시간이 다 되었습니다.',
 } as const;
 
 /** 발표자 창 (P, presenter.ts). 교사만 읽는다 */

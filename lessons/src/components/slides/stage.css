@@ -242,6 +242,27 @@ body[data-kind='stage'] { background: var(--bg); }
    시계가 켜기 전(disabled)에는 누르기를 받지 않아, 곁의 글을 누를 때처럼 장이 넘어간다. */
 :where(button).sl-aside-block { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; opacity: 1; }
 :where(button).sl-aside-block:disabled { pointer-events: none; }
+/* 시계가 켜진 단추 (timer.ts). 상자 전체를 누를 수 있게 단추의 누르는 자리를 상자의 여백까지 넓힌다 (여백 32·40, 칸 사이 32의 절반) */
+.sl-aside-block[data-timer]:enabled { position: relative; cursor: pointer; }
+.sl-aside-block[data-timer]:enabled::before { content: ''; position: absolute; inset: calc(-32 * var(--u)) calc(-40 * var(--u)); }
+.sl-aside-block[data-timer]:not(:last-child)::before { bottom: calc(-16 * var(--u)); }
+/* 켜기 전에는 '4분' 곁에 세모(재기 시작)를 그려 누를 수 있음을 보인다. 자리를 차지하지 않는다 */
+.sl-aside[data-time='ready'] > [data-timer]::after {
+  content: ''; position: absolute; right: 0; bottom: calc(6 * var(--u)); width: calc(60 * var(--u)); height: calc(70 * var(--u));
+  background: var(--teal); clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.sl-aside-block[data-timer] > .sl-aside-big { font-size: calc(var(--clock, 72) * var(--u)); white-space: nowrap; }
+.sl-aside[data-time='done'], .stage-clock[data-time='done'] { background: var(--box-yellow); }
+.sl-aside[data-time='done'] .sl-aside-label { color: var(--navy); }
+/* 다른 장에 가 있는 동안 오른쪽 위에 이어지는 시계. 장의 위 여백(80) 안에 들어가 제목을 가리지 않는다 */
+.stage-clock {
+  --u: calc(var(--slide-w) / 1920);
+  position: absolute; z-index: 1; top: calc(8 * var(--u)); right: calc(48 * var(--u)); height: calc(64 * var(--u)); padding: 0 calc(28 * var(--u));
+  display: flex; align-items: center; gap: calc(16 * var(--u)); border: 1px solid var(--line); border-radius: calc(32 * var(--u));
+  background: var(--paper); color: var(--navy); font: inherit; font-size: calc(30 * var(--u)); line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.stage-clock[hidden] { display: none; }
+.stage-clock-left { font-size: calc(44 * var(--u)); font-variant-numeric: tabular-nums; }
 .sl-materials { display: flex; flex-direction: column; gap: calc(8 * var(--u)); line-height: 1.3; }
 /* 상자 안의 목록은 점을 머리표로 쓴다 (R27. 견주기 상자의 .sl-bullets 와 같은 점) */
 .sl-materials > li { position: relative; padding-left: calc(36 * var(--u)); }
@@ -310,7 +331,8 @@ body[data-kind='stage'] { background: var(--bg); }
 .stage.is-awake .screen { cursor: pointer; }
 .hud-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .hud-now { align-self: stretch; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.hud-row[hidden] { display: none; }
+.hud-clock { display: contents; }
+.hud-row[hidden], .hud-clock[hidden] { display: none; }
 .hud button, .hud a {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: var(--navy); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
