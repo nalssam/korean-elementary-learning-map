@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { MARK } from '#lib/site.ts';
 import { CODE_ALPHABET, CODE_LENGTH, codeProblem, isCode, makeCode, normalizeCode } from '#lib/live/code.ts';
 import { boardCsv, csvCell, csvName, pollCsv, quizCsv, toCsv } from '#lib/live/csv.ts';
-import { LIMIT, ROOM_TTL_MS, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
+import { LIMIT, LIVE_COPY, ROOM_TTL_MS, freeSlot, isFresh, isMode, lobbyState, openState, postKey, roundKey, shownOf } from '#lib/live/model.ts';
 import type { Answer, Player, Post, Question, RoomConfig } from '#lib/live/model.ts';
 import { readAnswers, readMap, readMeta, readPlayer, readPost, readState } from '#lib/live/read.ts';
 import { readQuizSets, toQuestions, toQuizSet } from '#lib/live/sets.ts';
 import type { SourceItem } from '#lib/live/sets.ts';
-import { accuracy, answeredCount, countChoices, displayNames, joinOrder, percent, standings, wall, wordCounts } from '#lib/live/tally.ts';
-import { OX_CHOICES, POLL_PRESETS, checkNickname, checkPoll, checkPost, checkPrompt, checkQuestion, checkQuiz, cleanText, textLength } from '#lib/live/validate.ts';
+import { accuracy, answeredCount, countChoices, displayNames, joinOrder, percent, ranks, roundTally, standings, wall, wordCounts } from '#lib/live/tally.ts';
+import { OX_CHOICES, POLL_PRESETS, checkNickname, checkPoll, checkPost, checkPrompt, checkQuestion, checkQuiz, cleanText, flagText, textLength } from '#lib/live/validate.ts';
 
 // ───────────────────────── 참여 코드 ─────────────────────────
 
@@ -68,6 +68,30 @@ test('별명: 1~10자. 넘으면 지금 몇 자인지 말한다', () => {
   assert.deepEqual(checkNickname('가'.repeat(10)), { ok: true, value: '가'.repeat(10) });
   assert.deepEqual(checkNickname('가'.repeat(11)), { ok: false, message: '별명은 10자까지 씁니다. 지금 11자입니다.' });
   assert.equal(LIMIT.nickname, 10);
+});
+
+test('거친 말과 전화번호: 바른 글은 지나가고, 걸리면 까닭을 말한다', () => {
+  // 사회 시간에 나오는 말, 같은 글자가 든 바른 말, 해와 큰 수
+  for (const good of [
+    '바보 온달', '온달은 바보라고 불렸어요', '바보온달과 평강 공주', '한강이 시발점이다', '시발 자동차는 첫 자동차', '다시 발견했어요', '다시발견', '오전 9시발표',
+    '새끼줄로 묶어 끌었어요', '새끼 호랑이', '환경에 미친 영향', '영향을 미친 년도', '엄마를 졸라 갔어요', '불이 꺼져 있었다', '똥', '가야동 고분', '병인양요',
+    '1910-1945', '1592~1598', '2026-12-25', '기원전 2333년', '인구 5,010,500명', '0.010 123', '010', '01월 10일', '서울 02', '100-200-300', '3번', '해모둠 2',
+  ]) assert.deepEqual(flagText(good), { ok: true }, good);
+  for (const bad of ['시발', '아 시발', '아시발', '시발점 시발', '씨발', 'ㅅㅂ뭐야', '병신', 'ㅄ', '미친놈', '미친 새끼', '개새끼', '선생님 바보', '바보 멍청이 똥개', '온달 멍청이', 'FUCK', '야동']) {
+    assert.deepEqual(flagText(bad), { ok: false, reason: 'word' }, bad);
+  }
+  for (const bad of ['010-0000-0000', '01000000000', '010 0000 0000', '０１０-００００-００００', '번호는 010-0000-0000이야', '전화:010.0000.0000', '010-000', '02-000-0000', '(031) 000-0000', '070-0000-0000']) {
+    assert.deepEqual(flagText(bad), { ok: false, reason: 'phone' }, bad);
+  }
+  // 보이지 않는 글자를 끼워 넣어도 같은 글로 본다
+  assert.deepEqual(flagText('010\u200b-0000-\u200b0000'), { ok: false, reason: 'phone' });
+});
+
+test('별명은 거친 말과 전화번호를 받지 않고, 의견은 받는다 (교사 화면이 표시한다)', () => {
+  assert.deepEqual(checkNickname('바보 멍청이'), { ok: false, message: '다른 별명을 써 봅시다.' });
+  assert.deepEqual(checkNickname('0100000000'), { ok: false, message: '전화번호는 쓰지 않습니다. 다른 별명을 써 봅시다.' });
+  assert.deepEqual(checkNickname('바보 온달'), { ok: true, value: '바보 온달' });
+  assert.deepEqual(checkPost('선생님 바보'), { ok: true, value: '선생님 바보' });
 });
 
 test('의견과 주제: 의견은 60자, 주제는 80자까지', () => {
@@ -150,6 +174,23 @@ test('방의 상태: 학생에게 가는 물음에는 정답과 풀이가 없다
   assert.equal(QUIZ[1].choices.length, 3);
 });
 
+test('방의 상태: 이어서 낼 때는 앞에서 쓴 회차의 다음부터 센다', () => {
+  const next = QUIZ.length;
+  // 3문제 퀴즈(r0~r2) 뒤의 투표는 r3. 물음의 차례(index)는 0부터다.
+  assert.deepEqual([openState(pollConfig, 0, next).index, openState(pollConfig, 0, next).round], [0, 'r3']);
+  assert.deepEqual(QUIZ.map((_, i) => openState(quizConfig, i, 4)).map((s) => [s.index, s.round, s.q?.text]), QUIZ.map((q, i) => [i, `r${4 + i}`, q.text]));
+  // 회차 말고는 같다
+  assert.deepEqual({ ...openState(quizConfig, 1, 4), round: 'r1' }, openState(quizConfig, 1));
+});
+
+test('의견의 칸: 비어 있는 첫 칸에 낸다. 교사가 지운 칸은 다시 쓴다', () => {
+  assert.equal(freeSlot([]), 0);
+  assert.equal(freeSlot([{ slot: 0 }, { slot: 1 }]), 2);
+  assert.equal(freeSlot([{ slot: 1 }, { slot: 2 }]), 0, '앞의 하나를 지웠을 때 편수(2)를 칸으로 쓰면 이미 쓴 칸이다');
+  assert.equal(freeSlot([4, 0, 3, 1].map((slot) => ({ slot }))), 2);
+  assert.equal(freeSlot(Array.from({ length: LIMIT.postsEach }, (_, slot) => ({ slot }))), -1);
+});
+
 test('방의 상태: 회차와 의견의 열쇠, 갈래, 12시간', () => {
   assert.equal(roundKey(0), 'r0');
   assert.equal(roundKey(19), 'r19');
@@ -204,6 +245,41 @@ test('순위: 맞힌 수로만 가린다. 같으면 같은 순위이고 다음 �
     { answered: 2, correct: 2, rate: 100 },
   ]);
   assert.deepEqual(accuracy(QUIZ.slice(0, 1), PLAYERS, {}), [{ answered: 0, correct: 0, rate: 0 }]);
+});
+
+test('이어서 낸 퀴즈: 시작 회차를 주면 그 회차부터의 답만 센다', () => {
+  // r0·r1 은 앞에서 한 투표와 퀴즈의 답이다
+  const answers = { r0: { u1: pick(0), u2: pick(0) }, r1: { u2: pick(0) }, r2: { u1: pick(1), u2: pick(0) }, r3: { u1: pick(0) } };
+  const two = QUIZ.slice(0, 2);
+  const players = { u1: PLAYERS.u1, u2: PLAYERS.u2 };
+  assert.deepEqual(standings(two, players, answers, 2).map((s) => [s.name, s.correct, s.answered, s.rank]), [['3번', 1, 2, 1], ['해모둠', 1, 1, 1]]);
+  assert.deepEqual(accuracy(two, players, answers, 2), [{ answered: 2, correct: 1, rate: 50 }, { answered: 1, correct: 1, rate: 100 }]);
+});
+
+test('손든 수: 화면으로 낸 답에 더해 막대와 정답률이 된다. 순위에는 넣지 않는다', () => {
+  const answers = { r4: { u1: pick(0), u2: pick(1), gone: pick(1) } };
+  const hands = { r4: [3, 0, 5], r5: [1, 2] };
+  assert.deepEqual(roundTally('r4', 3, PLAYERS, answers, hands), { counts: [4, 1, 5], total: 10, answered: 2, raised: 8 });
+  assert.deepEqual(roundTally('r5', 2, PLAYERS, answers, hands), { counts: [1, 2], total: 3, answered: 0, raised: 3 }, '손만 든 회차');
+  assert.deepEqual(roundTally('r4', 3, PLAYERS, answers), { counts: [1, 1, 0], total: 2, answered: 2, raised: 0 }, '손든 수가 없을 때');
+  assert.deepEqual(countChoices(answers.r4, 3, PLAYERS, [3, 0, 5]), [4, 1, 5]);
+  // 빈칸(NaN), 음수, 소수, 보기보다 많은 칸은 세지 않는다
+  assert.deepEqual(countChoices(undefined, 2, PLAYERS, [NaN, -1, 9]), [0, 0]);
+  assert.deepEqual(countChoices(undefined, 2, PLAYERS, [1.5, 2]), [0, 2]);
+
+  // QUIZ[1] 의 정답은 0번 보기다
+  assert.deepEqual(accuracy([QUIZ[1]], PLAYERS, answers, 4, hands), [{ answered: 10, correct: 4, rate: 40 }]);
+  assert.deepEqual(standings([QUIZ[1]], PLAYERS, answers, 4).map((s) => s.correct), [1, 0, 0, 0]);
+});
+
+test('같은 점수 묶기: 같은 순위는 한 줄에 두고, 3위까지만 추린다', () => {
+  const row = (uid: string, correct: number, rank: number) => ({ uid, name: uid, correct, answered: 3, rank });
+  const rows = [row('a', 3, 1), row('b', 2, 2), row('c', 2, 2), row('d', 1, 4), row('e', 0, 5)];
+  assert.deepEqual(ranks(rows).map((g) => [g.rank, g.correct, g.people.map((p) => p.name)]), [[1, 3, ['a']], [2, 2, ['b', 'c']], [4, 1, ['d']], [5, 0, ['e']]]);
+  assert.deepEqual(ranks(rows, 3).map((g) => g.rank), [1, 2], '4위는 빠진다 (2위가 둘이라 3위는 없다)');
+  // 한꺼번에 묶인 사람은 자르지 않는다
+  assert.deepEqual(ranks([row('a', 1, 1), row('b', 1, 1), row('c', 1, 1), row('d', 1, 1)], 3).map((g) => g.people.length), [4]);
+  assert.deepEqual(ranks([]), []);
 });
 
 const post = (uid: string, text: string, at: number, hidden = false): Post => ({ uid, text, at, hidden });
@@ -354,4 +430,19 @@ test('받은 값 읽기: 서버가 묶음으로 돌려준 배열을 펴고, 빈 
   assert.deepEqual(readMap({ a: { nickname: '가' }, b: 3, c: null }, readPlayer), { a: { nickname: '가', joinedAt: 0 } });
   assert.deepEqual(readAnswers({ r0: { u1: { choice: 1, at: 2 }, u2: { choice: -1 } }, r1: 'x' }), { r0: { u1: { choice: 1, at: 2 } }, r1: {} });
   assert.deepEqual(readAnswers(null), {});
+});
+
+// ───────────────────────── 안내 글 ─────────────────────────
+
+test('안내 글: 연습 모드라는 사실을 화면마다 말하고, 회사의 서비스 이름과 영어를 쓰지 않는다', () => {
+  for (const key of ['practice', 'practiceJoin', 'practiceNotFound', 'practiceSite'] as const) assert.match(LIVE_COPY[key], /연습 모드/, key);
+  const flat = (o: object): string[] => Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : flat(v as object)));
+  const all = flat(LIVE_COPY);
+  assert.ok(all.length >= 11, `안내 글이 ${all.length}개뿐입니다`);
+  for (const text of all) {
+    assert.match(text, /[다요시]\.$/, text);
+    // QR 말고는 영어를 쓰지 않는다. 아이도 읽는 화면이다.
+    assert.ok(!/[A-Za-z]/.test(text.replace('QR', '')), text);
+    assert.ok(!/파이어베이스|구글|!/.test(text), text);
+  }
 });

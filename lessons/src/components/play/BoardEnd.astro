@@ -9,12 +9,12 @@ interface Props {
 }
 const { scored, text, quiz } = Astro.props;
 ---
-<section class:list={['board-end', { 'is-plain': !scored }]} data-end hidden>
-  <p class="board-end-text">
-    {scored && <svg class="board-end-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5 10.5 15.5 16.5 9" /></svg>}
+<section class:list={['result-box', 'board-end', scored ? 'is-all' : 'is-plain']} data-end hidden>
+  <p class="result-text">
+    {scored && <svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5 10.5 15.5 16.5 9" /></svg>}
     <span>{text}</span>
   </p>
-  <div class="board-end-actions">
+  <div class="result-actions">
     {quiz && <a class="btn btn-primary" href={quiz}>확인 퀴즈 풀러 가기</a>}
     <button type="button" class:list={['btn', quiz ? 'btn-quiet' : 'btn-primary']} data-again>다시 해 보기</button>
   </div>
