@@ -6,7 +6,7 @@
 import { LOCAL_CHANNEL, LOCAL_PREFIX, LocalTransport } from '#lib/live/local.ts';
 import type { KeyStore, Signal } from '#lib/live/local.ts';
 import { ConnectError } from '#lib/live/transport.ts';
-import type { Transport } from '#lib/live/transport.ts';
+import type { Transport, Unsubscribe } from '#lib/live/transport.ts';
 import { SERVER } from './env.ts';
 
 export type Role = 'host' | 'join';
@@ -73,8 +73,19 @@ function localSignal(store: KeyStore): Signal {
   return signal;
 }
 
-// 빌드할 때 다섯 값이 모두 있었는지. Vite 가 값을 글자로 바꿔 넣으므로, 하나라도 없으면 이 식은 빌드할 때 거짓으로 접힌다.
-// 그러면 아래의 import() 가 통째로 사라져서, 연습 모드로 빌드한 사이트에는 SDK 덩어리가 아예 들어가지 않는다.
+/** 이 탭을 닫거나 다른 페이지로 갈 때, 그리고 '뒤로'로 되살아날 때 알린다 (연습 모드에서 '지금 이어져 있는지'를 적는 데 쓴다) */
+function tabPresence(cb: (here: boolean) => void): Unsubscribe {
+  const leave = () => cb(false), back = () => cb(true);
+  addEventListener('pagehide', leave);
+  addEventListener('pageshow', back);
+  return () => {
+    removeEventListener('pagehide', leave);
+    removeEventListener('pageshow', back);
+  };
+}
+
+// 빌드할 때 다섯 값이 모두 있었는지. Vite 가 값을 글자로 바꿔 넣으므로, 하나라도 없으면 이 식은 빌드할 때 거짓으로 접히고 아래의 import() 는 돌지 않는다.
+// 연습 모드로 빌드한 사이트의 dist 에 SDK 파일이 남기는 하지만, 어떤 화면도 그것을 내려받지 않는다.
 // (값이 맞는 꼴인지는 env.ts 의 SERVER 가 한 번 더 본다.)
 const BUILT_WITH_SERVER = Boolean(
   import.meta.env.PUBLIC_FIREBASE_API_KEY && import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN && import.meta.env.PUBLIC_FIREBASE_DATABASE_URL
@@ -93,5 +104,5 @@ export async function connect(role: Role): Promise<Transport> {
     }
   }
   const store = usable(() => localStorage) ?? memoryStore();
-  return new LocalTransport({ store, signal: localSignal(store), uid: localUid(role) });
+  return new LocalTransport({ store, signal: localSignal(store), uid: localUid(role), presence: tabPresence });
 }

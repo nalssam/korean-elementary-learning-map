@@ -26,9 +26,11 @@ export interface Transport {
   watchState(code: string, cb: (state: RoomState | null) => void): Unsubscribe;
   /** 서버와 이어져 있는지가 바뀔 때마다 부른다. 연습 모드는 늘 true. */
   watchConnection(cb: (online: boolean) => void): Unsubscribe;
+  /** 서버와의 연결을 놓는다. 무료 요금제는 한꺼번에 이어 둘 수 있는 화면의 수가 정해져 있어서, 방이 닫힌 화면은 자리를 내준다. 다시 쓰려면 화면을 새로 연다. */
+  release(): void;
 
   // ───── 교사 ─────
-  // 방을 연 화면이 아니거나 방을 연 지 12시간이 지났으면 던진다 (방 닫기는 12시간이 지나도 된다).
+  // 방을 연 화면이 아니거나 방을 연 지 12시간이 지났으면 던진다. 방 닫기는 다르다: 12시간이 지나도 되고, 그때는 다른 교사도 할 수 있다.
   /** 방을 연다. 그 코드를 이미 다른 방이 쓰고 있으면 false (새 코드로 다시 부른다). */
   createRoom(code: string, mode: Mode, state: RoomState): Promise<boolean>;
   writeState(code: string, state: RoomState): Promise<void>;
@@ -61,14 +63,19 @@ export interface Transport {
   join(code: string, nickname: string): Promise<boolean>;
   /** 내가 방에 있는지 (처음 한 번은 지금 값으로). 들어가지 않았거나 교사가 내보냈으면 null. */
   watchMe(code: string, cb: (me: Player | null) => void): Unsubscribe;
+  /**
+   * 내가 지금 이어져 있는지를 방에 적어 둔다 (Player.online). 들어간 뒤에 부른다.
+   * 화면을 닫거나 인터넷이 끊기면 false 가 되고, 다시 이어지면 true 로 되쓴다. 교사 화면의 '지금 몇 명'이 이것을 센다.
+   */
+  stayOnline(code: string): Unsubscribe;
   /** 답을 낸다. 회차마다 한 번이다. 이미 냈거나 받기를 마쳤으면 false. */
   answer(code: string, round: string, choice: number): Promise<boolean>;
   /** 그 회차에 내가 낸 답. 화면을 다시 열었을 때 이어 가려고 읽는다. */
   readMyAnswer(code: string, round: string): Promise<Answer | null>;
   /** 의견을 낸다. slot 은 비어 있는 칸이다 (freeSlot). 받기를 마쳤거나 그 칸을 이미 썼으면 false. */
   post(code: string, slot: number, text: string): Promise<boolean>;
-  /** 내가 낸 의견 (칸 번호 차례). 교사가 지운 칸은 빠지고, 남은 것은 저마다 낸 칸의 번호를 지닌다. */
-  readMyPosts(code: string): Promise<MyPost[]>;
+  /** 내가 낸 의견 (칸 번호 차례, 처음 한 번은 지금 값으로). 교사가 지운 칸은 빠지고 가린 것은 hidden 이다. 남은 것은 저마다 낸 칸의 번호를 지닌다. */
+  watchMyPosts(code: string, cb: (posts: MyPost[]) => void): Unsubscribe;
 }
 
 /**
@@ -77,6 +84,7 @@ export interface Transport {
  *   denied       서버가 이 사이트를 받아 주지 않았다 (열쇠, 허락한 주소, 익명 로그인의 설정이 틀렸다)
  *   quota        한 인터넷 주소에서 한 시간에 새로 로그인할 수 있는 수를 넘겼다
  *   slow         로그인은 됐는데 데이터베이스가 정한 시간 안에 이어지지 않았다 (데이터베이스만 막혔거나, 이어진 화면이 한도를 넘었거나, 느리다)
+ *   crowded      이어지기는 했는데 정한 시간 안에 방을 읽지 못했다 (학생 화면이 던진다)
  */
 export type ConnectReason = keyof typeof LIVE_COPY.connect;
 

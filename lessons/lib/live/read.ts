@@ -2,7 +2,7 @@
 // 실시간 서버는 빈 배열과 빈 묶음을 두지 않고(없는 값이 된다), 숫자 열쇠가 듬성듬성한 배열은 묶음으로 돌려준다.
 // 그래서 받은 값을 그대로 믿지 않고 여기에서 한 번 맞춘다. 꼴이 어긋난 값은 버린다 (화면이 멈추지 않게).
 import { isMode, roundKey } from './model.ts';
-import type { Answer, Player, Post, RoomMeta, RoomState, Shown } from './model.ts';
+import type { Answer, Player, Post, Reviewed, RoomMeta, RoomState, Shown } from './model.ts';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -39,12 +39,21 @@ export function readState(v: unknown): RoomState | null {
   }
   if (count(v.answer)) out.answer = v.answer;
   if (v.counts !== undefined && v.counts !== null) out.counts = list(v.counts).map((n) => (count(n) ? n : 0));
+  // 한 칸이라도 어긋나면 통째로 버린다. 차례가 곧 회차라서, 빼고 당기면 남의 문제로 채점한다.
+  const answers = list(v.answers).map(readReviewed);
+  if (answers.length && answers.every((a) => a !== null)) out.answers = answers;
+  if (typeof v.scored === 'boolean') out.scored = v.scored;
   return out;
+}
+
+function readReviewed(v: unknown): Reviewed | null {
+  if (!isObject(v) || typeof v.text !== 'string' || !count(v.answer) || typeof v.label !== 'string') return null;
+  return { text: v.text, answer: v.answer, label: v.label };
 }
 
 export function readPlayer(v: unknown): Player | null {
   if (!isObject(v) || typeof v.nickname !== 'string' || !v.nickname) return null;
-  return { nickname: v.nickname, joinedAt: typeof v.joinedAt === 'number' ? v.joinedAt : 0 };
+  return { nickname: v.nickname, joinedAt: typeof v.joinedAt === 'number' ? v.joinedAt : 0, ...(v.online === false ? { online: false } : {}) };
 }
 
 export function readAnswer(v: unknown): Answer | null {

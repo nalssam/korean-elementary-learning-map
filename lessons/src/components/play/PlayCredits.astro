@@ -1,0 +1,29 @@
+---
+// '그림 출처': 학생 페이지에 실린 그림의 만든 이와 이용 조건을 한 번 모아 적는다 (웹 활동의 아래, 확인 퀴즈의 끝 화면. 9절).
+// 확인 퀴즈는 문항의 그림 아래에도 creditShort() 를 찍는다 (QuizPicture.astro).
+import { creditList, getMedia } from '#lib/content.ts';
+import type { Lesson } from '#schema/lesson.ts';
+
+interface Props { lesson: Lesson; ids: readonly string[] }
+const { lesson, ids } = Astro.props;
+// 아이 화면에는 원본 주소를 걸지 않으므로(제목처럼 아직 알려 주지 않은 이름이 나올 수 있다) 글과 이용 조건 주소가 같은 줄은 하나로 묶는다.
+// 예: 국립중앙박물관의 사진 두 장 → "사진 2장: 국립중앙박물관, 공공누리 제1유형, 일부를 잘라 씀"
+const credits = [...creditList([...new Set(ids)].map((id) => getMedia(lesson, id)))
+  .reduce((acc, l) => {
+    const text = l.text.replace(/^(\S+?)(?: \d+장)?: /, '$1: ');
+    const key = JSON.stringify([text, l.licenceUrl ?? '']);
+    acc.set(key, { text, licenceUrl: l.licenceUrl, count: (acc.get(key)?.count ?? 0) + l.count });
+    return acc;
+  }, new Map<string, { text: string; licenceUrl?: string; count: number }>())
+  .values()].map((l) => ({ ...l, text: l.count > 1 ? l.text.replace(/^(\S+?): /, `$1 ${l.count}장: `) : l.text }));
+---
+{credits.length > 0 && (
+  <section class="credits" aria-labelledby="credits-title">
+    <h2 class="credits-title" id="credits-title">그림 출처</h2>
+    <ul class="credits-list">
+      {credits.map((l) => (
+        <li>{l.text}{l.licenceUrl && <> <a href={l.licenceUrl} target="_blank" rel="noopener noreferrer">이용 조건<span class="visually-hidden"> (새 창)</span></a></>}</li>
+      ))}
+    </ul>
+  </section>
+)}
