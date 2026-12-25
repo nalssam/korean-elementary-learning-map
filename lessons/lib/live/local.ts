@@ -11,7 +11,7 @@
 // 서버 규칙이 막는 것을 여기에서도 똑같이 막는다 (transport.ts 의 약속). 연습해 본 것과 실제 수업이 다르게 굴지 않게 하려는 것이다.
 // 저장소와 알림 통로는 밖에서 받는다. 브라우저에서는 localStorage 와 BroadcastChannel 을, 시험에서는 가짜를 넣는다.
 import { LIMIT, isFresh, isMode, postKey } from './model.ts';
-import type { Answer, Mode, Player, Post, RoomMeta, RoomState } from './model.ts';
+import type { Answer, Mode, MyPost, Player, Post, RoomMeta, RoomState } from './model.ts';
 import { readState } from './read.ts';
 import type { Transport, Unsubscribe } from './transport.ts';
 import { checkNickname, checkPost } from './validate.ts';
@@ -110,9 +110,11 @@ export class LocalTransport implements Transport {
     const m = this.meta(code);
     return m && isFresh(m.createdAt, this.now()) ? m : null;
   }
-  /** 방을 연 교사만 하는 일 앞에서 부른다 */
-  private asHost(code: string): void {
-    if (this.open(code)?.host !== this.uid) throw new Error('이 방을 연 화면에서만 할 수 있습니다.');
+  /** 방을 연 교사만 하는 일 앞에서 부른다. 그 방의 meta 를 준다. */
+  private asHost(code: string): RoomMeta {
+    const m = this.open(code);
+    if (m?.host !== this.uid) throw new Error('이 방을 연 화면에서만 할 수 있습니다.');
+    return m;
   }
   private removeRoom(code: string): void {
     // meta 부터: 지우는 도중의 모습을 읽은 다른 탭이 '사람만 사라졌다'가 아니라 '방이 없다'로 읽게 한다
@@ -183,10 +185,24 @@ export class LocalTransport implements Transport {
     this.write(this.key(code, 'state'), state);
     this.changed(code);
   }
+  async writeMode(code: string, mode: Mode): Promise<void> {
+    this.write(this.key(code, 'meta'), { ...this.asHost(code), mode } satisfies RoomMeta);
+    this.changed(code);
+  }
   async removePlayer(code: string, uid: string): Promise<void> {
     this.asHost(code);
     this.store.removeItem(this.key(code, 'p', uid));
     this.changed(code);
+  }
+  async renamePlayer(code: string, uid: string, nickname: string): Promise<boolean> {
+    this.asHost(code);
+    const name = checkNickname(nickname);
+    const key = this.key(code, 'p', uid);
+    const player = this.read<Player>(key);
+    if (!name.ok || !player) return false;
+    this.write(key, { ...player, nickname: name.value } satisfies Player);
+    this.changed(code);
+    return true;
   }
   async hidePost(code: string, id: string, hidden: boolean): Promise<void> {
     this.asHost(code);
@@ -194,6 +210,16 @@ export class LocalTransport implements Transport {
     const post = this.read<Post>(key);
     if (!post) return;
     this.write(key, { ...post, hidden });
+    this.changed(code);
+  }
+  async removePost(code: string, id: string): Promise<void> {
+    this.asHost(code);
+    this.store.removeItem(this.key(code, 'post', id));
+    this.changed(code);
+  }
+  async clearPosts(code: string): Promise<void> {
+    this.asHost(code);
+    for (const k of this.keys(this.key(code, 'post', ''))) this.store.removeItem(k);
     this.changed(code);
   }
   async closeRoom(code: string): Promise<void> {
@@ -260,11 +286,11 @@ export class LocalTransport implements Transport {
     this.changed(code);
     return true;
   }
-  async readMyPosts(code: string): Promise<Post[]> {
-    const out: Post[] = [];
+  async readMyPosts(code: string): Promise<MyPost[]> {
+    const out: MyPost[] = [];
     for (let slot = 0; slot < LIMIT.postsEach; slot++) {
       const post = this.read<Post>(this.key(code, 'post', postKey(this.uid, slot)));
-      if (post) out.push(post);
+      if (post) out.push({ ...post, slot });
     }
     return out;
   }

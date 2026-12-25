@@ -5,11 +5,12 @@
 //   for (const [name, value] of Object.entries(countAttrs('slides', { kind: 'slides', lesson }))) a.setAttribute(name, value);   브라우저에서 만든 링크
 //   countAttrs('tool', { tool: 'timer' })   수업 도구로 가는 링크
 // 링크가 아닌 일은 일이 된 자리에서 부른다:
-//   track('room', { kind: 'poll' });        차시의 문제 묶음으로 연 방이면 lesson 도 넘긴다
+//   track('room', { kind: 'quiz', lesson: set.id });   차시의 문제 묶음으로 연 방. 직접 쓴 문제와 투표, 의견은 kind 만 넘긴다
 // 인쇄 페이지에는 스크립트를 싣지 않으므로, 인쇄 페이지는 그리로 가는 링크에서 센다.
 //
-// 보내는 것은 자료 종류와 차시 id(수업 도구는 도구 이름)뿐이다. 별명, 물음, 찾은 낱말, 참여 코드는 보내지 않는다.
+// 여기서 적어 보내는 것은 자료 종류와 차시 id(수업 도구는 도구 이름)뿐이다. 별명, 물음, 찾은 낱말, 참여 코드는 보내지 않는다.
 // 그런 칸은 형식(Counted)에 없어 tsc 가 막고, 표에 없는 종류와 꼴이 다른 값은 pick() 이 버린다. 그래서 data-count-… 를 손으로 적지 않는다.
+// 세는 도구는 방문을 셀 때처럼 지금 페이지의 주소와 들어온 곳을 스스로 붙인다. 그래서 주소에 참여 코드가 남는 학생 화면(/live/join/)에서는 누름을 세지 않는다.
 import { MODE_LABEL } from '#lib/live/model.ts';
 import type { Mode } from '#lib/live/model.ts';
 import { ASSET_LABEL } from '#lib/site.ts';
@@ -31,7 +32,8 @@ export interface Counted { print: OfMaterial; download: OfMaterial; slides: OfMa
 /** countAttrs() 가 돌려주는 속성. 적힌 값이 그대로 간다 */
 export type CountAttrs = { 'data-count': EventKey } & { [Name in keyof Values as `data-count-${Name}`]: string };
 
-const LESSON = /^[3-6]-[12]\/[1-9]\d?(?:\/\d{2}(?:-\d{2})?)?$/;
+// 함께하기의 문제 묶음 id("5-2/1/01#1")를 넘겨도 된다. # 뒤는 떼고 차시 id 만 보낸다.
+const LESSON = /^([3-6]-[12]\/[1-9]\d?(?:\/\d{2}(?:-\d{2})?)?)(?:#\d+)?$/;
 // 영문 글자가 하나는 있어야 한다. 숫자뿐인 것은 도구의 id 가 아니다.
 const TOOL = /^(?=.*[a-z])[a-z0-9-]{1,30}$/;
 
@@ -45,7 +47,8 @@ function pick(event: EventKey, { kind = '', lesson = '', tool = '' }: Values): V
     const label = labels[kind];
     if (typeof label === 'string') out.kind = label;
   }
-  if (LESSON.test(lesson)) out.lesson = lesson;
+  const id = LESSON.exec(lesson)?.[1];
+  if (id) out.lesson = id;
   return out;
 }
 

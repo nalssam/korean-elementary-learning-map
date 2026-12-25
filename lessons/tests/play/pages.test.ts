@@ -300,7 +300,7 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
         const s = await page.locator(sel).first().evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopStyle, c.borderTopColor]; });
         assert.deepEqual(s, ['dashed', gray], `${sel} 의 점선`);
       }
-      await page.locator('[data-check]').tap();
+      await page.locator('[data-check]').first().tap();
       const status = await page.locator('[data-status]').textContent() ?? '';
       assert.ok(!/가운데/.test(status), `점수를 보여 주지 않는 차시에 점수가 있습니다: ${status}`);
       assert.equal(await page.locator('.tray .chip.is-again').count(), 2);
@@ -309,7 +309,7 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
       await page.locator('.marker[data-target="0"]').tap();
       await page.locator('.chip', { hasText: '끝나는 곳' }).locator('.chip-btn').tap();
       await page.locator('.slot-empty[data-target="1"]').tap();
-      await page.locator('[data-check]').tap();
+      await page.locator('[data-check]').first().tap();
       assert.equal(await page.locator('[data-status]').textContent(), '모두 알맞게 놓았습니다.');
       assert.ok(await page.locator('.chip', { hasText: '시작하는 곳' }).locator('[data-why]').isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), '360px 에서 가로 스크롤');
@@ -338,7 +338,7 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
       assert.equal(await page.locator('.tray .chip', { hasText: '둘째로 지킬 것' }).count(), 1, '밀려난 카드는 처음 자리로 돌아간다');
       await drag('둘째로 지킬 것', '.slot[data-target="1"]');
       await drag('셋째로 지킬 것', '.slot[data-target="2"]');
-      await page.locator('[data-check]').click();
+      await page.locator('[data-check]').first().click();
       assert.equal(await page.locator('[data-status]').textContent(), '모두 알맞게 놓았습니다.');
       assert.equal(await page.locator('.chip.is-ok').count(), 3);
       await done();
@@ -346,7 +346,7 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
 
     await t.test('차례 맞추기를 키보드의 화살표 단추로만: 맞는 차례로 옮기고 확인', async () => {
       const { page, done } = await open(`/${ORDER}/play/`, { width: 820 });
-      await page.locator('[data-check]').click();
+      await page.locator('[data-check]').first().click();
       assert.match(await page.locator('[data-status]').textContent() ?? '', /^(12개 가운데 [1-9]\d*개가 맞았습니다\.|아직 알맞은 자리에 있는 카드가 없습니다\.)/);
       for (let want = 0; want < 12; want++) {
         const index = () => page.evaluate((k) => [...document.querySelectorAll('.order-list .row')].findIndex((r) => (r as HTMLElement).dataset.item === String(k)), want);
@@ -587,7 +587,7 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
           await page.locator(`[data-pickbar] .pick-to[data-target="${bin}"]`).tap();
         }
         assert.deepEqual(await broken(page), [], `${width}px 놓은 뒤`);
-        await page.locator('[data-check]').tap();
+        await page.locator('[data-check]').first().tap();
         assert.deepEqual(await broken(page), [], `${width}px 확인한 뒤 (돌아온 카드)`);
         const g = await geometry(page);
         for (const d of g) {

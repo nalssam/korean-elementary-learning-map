@@ -5,6 +5,7 @@
 // 그림 상자가 너무 작아지는 아주 긴 글은 한 줄(4칸)로 놓는다.
 // 한 줄로 놓았는데 그림이 칸의 폭에 걸려 틀보다 낮게 그려지면, 스크립트가 그림 줄을 그림 높이로 줄이고 단계 전체를 위아래 가운데에 둔다.
 // 모든 단계 그림의 출처 표시가 같으면 그림마다 찍지 않고 목록 아래에 한 번만 찍는다.
+// 단계마다 data-step 에 1부터 차례를 적는다 (하나씩 드러낼 차례. 단계 표·그림·글이 함께 한 차례다). 여기서는 모두 보인다.
 import { keepParticle } from '#lib/site.ts';
 import { creditShort, getMedia } from '#lib/content.ts';
 import Media from '#src/components/Media.astro';
@@ -27,8 +28,8 @@ const chipEm = Math.max(...slide.steps.map((s) => [...s.label].length));
   <h2 class="sl-title">{keepParticle(slide.title)}</h2>
   <ol class:list={['sl-steps-list', across ? 'is-across' : 'is-down']} style={`--n: ${slide.steps.length}; --chip-em: ${chipEm}`}
     data-arrange={grid ? 'grid' : undefined} data-grid-fit={grid ? STAGE_STEPS.gridFit.join(' ') : undefined} data-max-lines={grid ? STAGE_STEPS.maxLines : undefined}>
-    {slide.steps.map((s) => (
-      <li class="sl-step">
+    {slide.steps.map((s, i) => (
+      <li class="sl-step" data-step={i + 1}>
         <span class="sl-chip">{keepParticle(s.label)}</span>
         {across && (s.media ? <Media lesson={lesson} id={s.media} caption={false} class="sl-media" /> : <span class="sl-media-gap" />)}
         <span class:list={['sl-step-text', across && 'sl-fit']}>{keepParticle(s.text)}</span>

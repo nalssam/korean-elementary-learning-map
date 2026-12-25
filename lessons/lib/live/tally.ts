@@ -2,6 +2,10 @@
 // 파일도 브라우저도 쓰지 않는다. 시험(tests/live/)이 바로 부른다.
 //
 // 세는 것은 지금 방에 있는 사람의 것뿐이다. 교사가 내보낸 사람의 답과 의견은 셈에서 빠진다.
+//
+// 두 가지를 더 받는다. 둘 다 주지 않으면 0번 회차부터, 화면으로 낸 답만 센다.
+//   start  첫 문제의 회차. 한 방에서 이어 낸 것은 앞의 것 다음 회차부터 쓴다 (model.ts 의 openState 와 같은 수).
+//   hands  교사가 세어 적은 손든 수. 휴대폰 없이 손을 들게 할 때 쓴다. 누가 들었는지는 모르므로 수와 정답률에만 더하고 순위에는 넣지 않는다.
 import { roundKey } from './model.ts';
 import type { Answer, Player, Post, Question } from './model.ts';
 
@@ -9,6 +13,8 @@ export type Players = Readonly<Record<string, Player>>;
 /** 회차마다, 사람마다의 답 */
 export type Answers = Readonly<Record<string, Readonly<Record<string, Answer>> | undefined>>;
 export type Posts = Readonly<Record<string, Post>>;
+/** 회차마다, 보기의 차례로 적은 손든 수 */
+export type Hands = Readonly<Record<string, readonly number[] | undefined>>;
 
 /** 그 회차에 지금 있는 사람이 낸 답 (보기의 범위를 벗어난 값은 뺀다) */
 function validAnswers(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): [string, number][] {
@@ -17,16 +23,35 @@ function validAnswers(round: Readonly<Record<string, Answer>> | undefined, n: nu
     .map(([uid, a]) => [uid, a.choice]);
 }
 
-/** 보기마다 고른 사람 수. n 은 보기의 수. */
-export function countChoices(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): number[] {
-  const counts = Array.from({ length: n }, () => 0);
+/** 보기마다 고른 사람 수. n 은 보기의 수, hands 는 그 회차의 손든 수 (0보다 큰 온전한 수만 더한다). */
+export function countChoices(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players, hands: readonly number[] = []): number[] {
+  const counts = Array.from({ length: n }, (_, i) => (Number.isInteger(hands[i]) && hands[i] > 0 ? hands[i] : 0));
   for (const [, choice] of validAnswers(round, n, players)) counts[choice]++;
   return counts;
 }
 
-/** 그 회차에 답한 사람 수 */
+/** 그 회차에 화면으로 답한 사람 수 */
 export function answeredCount(round: Readonly<Record<string, Answer>> | undefined, n: number, players: Players): number {
   return validAnswers(round, n, players).length;
+}
+
+export interface RoundTally {
+  /** 보기마다: 화면으로 낸 답 + 손든 수. 막대와 학생 화면에 보내는 counts 가 이 수다. */
+  counts: number[];
+  /** counts 를 모두 더한 수. 백분율의 바탕이다. */
+  total: number;
+  /** 그 가운데 화면으로 낸 답 */
+  answered: number;
+  /** 그 가운데 손든 수 */
+  raised: number;
+}
+
+/** 한 회차의 '답 + 손든 수'. round 는 회차의 이름(state.round)이고, n 은 보기의 수다. 셈이 필요한 자리마다 이 함수 하나를 쓴다. */
+export function roundTally(round: string, n: number, players: Players, answers: Answers, hands: Hands = {}): RoundTally {
+  const counts = countChoices(answers[round], n, players, hands[round]);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const answered = answeredCount(answers[round], n, players);
+  return { counts, total, answered, raised: total - answered };
 }
 
 /** 백분율 (반올림한 정수). 아무도 없으면 0. */
@@ -68,14 +93,14 @@ export interface Standing {
 
 /**
  * 순위. 맞힌 문제 수만으로 가린다. 빨리 답했는지는 보지 않는다 (서두르게 하지 않으려는 것이다).
- * 맞힌 수가 같으면 같은 순위이고, 그 안에서는 들어온 차례로 늘어놓는다.
+ * 맞힌 수가 같으면 같은 순위이고, 그 안에서는 들어온 차례로 늘어놓는다. start 는 첫 문제의 회차다.
  */
-export function standings(questions: readonly Question[], players: Players, answers: Answers): Standing[] {
+export function standings(questions: readonly Question[], players: Players, answers: Answers, start = 0): Standing[] {
   const names = displayNames(players);
   const rows = joinOrder(players).map((uid) => {
     let correct = 0, answered = 0;
     questions.forEach((q, i) => {
-      const a = answers[roundKey(i)]?.[uid];
+      const a = answers[roundKey(start + i)]?.[uid];
       if (!a || !Number.isInteger(a.choice) || a.choice < 0 || a.choice >= q.choices.length) return;
       answered++;
       if (a.choice === q.answer) correct++;
@@ -88,8 +113,28 @@ export function standings(questions: readonly Question[], players: Players, answ
   return rows;
 }
 
+export interface RankGroup {
+  rank: number;
+  /** 맞힌 문제 수 */
+  correct: number;
+  /** 같은 순위인 사람들 (standings 의 차례 그대로) */
+  people: Standing[];
+}
+
+/** standings() 의 줄들을 같은 순위끼리 한 줄로 묶는다. top 을 주면 그 순위까지만 준다 (교실 TV 에는 3위까지). */
+export function ranks(rows: readonly Standing[], top = Infinity): RankGroup[] {
+  const groups: RankGroup[] = [];
+  for (const row of rows) {
+    if (row.rank > top) break;
+    const last = groups[groups.length - 1];
+    if (last?.rank === row.rank) last.people.push(row);
+    else groups.push({ rank: row.rank, correct: row.correct, people: [row] });
+  }
+  return groups;
+}
+
 export interface Accuracy {
-  /** 답한 사람 수 */
+  /** 답한 사람 수 (손든 수를 주었으면 더한 수) */
   answered: number;
   /** 맞힌 사람 수 */
   correct: number;
@@ -97,12 +142,12 @@ export interface Accuracy {
   rate: number;
 }
 
-/** 문제마다의 정답률 */
-export function accuracy(questions: readonly Question[], players: Players, answers: Answers): Accuracy[] {
+/** 문제마다의 정답률. start 는 첫 문제의 회차, hands 는 손든 수다. */
+export function accuracy(questions: readonly Question[], players: Players, answers: Answers, start = 0, hands: Hands = {}): Accuracy[] {
   return questions.map((q, i) => {
-    const got = validAnswers(answers[roundKey(i)], q.choices.length, players);
-    const correct = got.filter(([, choice]) => choice === q.answer).length;
-    return { answered: got.length, correct, rate: percent(correct, got.length) };
+    const { counts, total } = roundTally(roundKey(start + i), q.choices.length, players, answers, hands);
+    const correct = counts[q.answer] ?? 0;
+    return { answered: total, correct, rate: percent(correct, total) };
   });
 }
 

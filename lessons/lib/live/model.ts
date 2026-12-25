@@ -66,7 +66,7 @@ export interface RoomState {
   index: number;
   /** 물음의 수 */
   total: number;
-  /** 답을 모으는 회차의 이름 ("r0"). answers/<회차> 의 열쇠다. */
+  /** 답을 모으는 회차의 이름 ("r0"). answers/<회차> 의 열쇠다. 한 방에서 물음을 이어 내면 회차도 이어서 센다 (openState). */
   round: string;
   /** 정답(퀴즈)이나 결과(투표)를 학생에게 공개했는가 */
   revealed: boolean;
@@ -98,6 +98,12 @@ export interface Post {
   at: number;
   /** 교사가 가렸는가 */
   hidden: boolean;
+}
+
+/** 내가 낸 의견. 몇 번째 칸에 냈는지를 함께 지닌다 (교사가 지운 칸이 있으면 칸 번호가 띄엄띄엄이다). */
+export interface MyPost extends Post {
+  /** 0부터 LIMIT.postsEach - 1 */
+  slot: number;
 }
 
 /** 퀴즈 문제 하나. 교사의 기기에만 있다. */
@@ -135,10 +141,19 @@ export type RoomConfig =
   | { mode: 'poll'; question: string; options: string[] }
   | { mode: 'board'; prompt: string };
 
-/** 회차의 이름. 퀴즈는 문제마다 하나, 투표는 하나다. */
+/** 회차의 이름. 퀴즈는 문제마다 하나, 투표와 의견 모으기는 하나씩 쓴다. */
 export const roundKey = (index: number): string => `r${index}`;
 /** 의견의 열쇠: 쓴 사람의 id 와 칸 번호(0부터 LIMIT.postsEach - 1). 서버 규칙이 이 꼴로 한 사람의 의견 수를 묶는다. */
 export const postKey = (uid: string, slot: number): string => `${uid}_${slot}`;
+/**
+ * 다음 의견을 낼 칸: 비어 있는 첫 칸. 다섯 칸을 모두 썼으면 -1.
+ * 낸 편수를 그대로 칸 번호로 쓰면, 교사가 앞의 하나를 지운 뒤에는 이미 쓴 칸을 가리켜 다시는 내지 못한다.
+ */
+export function freeSlot(mine: readonly { slot: number }[]): number {
+  const used = new Set(mine.map((p) => p.slot));
+  for (let slot = 0; slot < LIMIT.postsEach; slot++) if (!used.has(slot)) return slot;
+  return -1;
+}
 
 /** 방을 열 때의 첫 상태 (대기) */
 export function lobbyState(config: RoomConfig): RoomState {
@@ -153,17 +168,35 @@ export function shownOf(config: RoomConfig, index: number): Shown {
   return { kind: q.kind, text: q.text, choices: [...q.choices] };
 }
 
-/** 물음을 여는 상태. 답을 받기 시작한다. */
-export function openState(config: RoomConfig, index: number): RoomState {
-  return { phase: 'live', index, total: config.mode === 'quiz' ? config.questions.length : 1, round: roundKey(index), revealed: false, closed: false, q: shownOf(config, index) };
+/**
+ * 물음을 여는 상태. 답을 받기 시작한다.
+ * start 는 이 물음(퀴즈라면 첫 문제)의 회차다. 한 방에서 다른 것을 이어 할 때 앞에서 쓴 회차의 다음 수를 준다:
+ * 4문제 퀴즈(r0~r3) 뒤의 투표는 start 4, 회차 r4. 같은 회차를 다시 쓰면 앞에서 답한 사람이 '이미 냈다'고 막힌다.
+ */
+export function openState(config: RoomConfig, index: number, start = 0): RoomState {
+  return { phase: 'live', index, total: config.mode === 'quiz' ? config.questions.length : 1, round: roundKey(start + index), revealed: false, closed: false, q: shownOf(config, index) };
 }
 
 /** 방이 아직 쓸 수 있는 때인가 */
 export const isFresh = (createdAt: number, now: number): boolean => now - createdAt < ROOM_TTL_MS;
 
-/** 화면에 띄우는 안내 글. 교사 화면과 학생 화면이 같은 말을 쓴다. */
+/** 화면에 띄우는 안내 글. 교사 화면과 학생 화면이 같은 말을 쓴다. practice 로 시작하는 것은 서버 설정이 없는 빌드(연습 모드)에서만 쓰고, 화면마다 말이 다르다. */
 export const LIVE_COPY = {
-  practice: '연습 모드입니다. 이 기기의 다른 탭하고만 이어집니다.',
+  /** 교사 화면과 /live/ 의 띠 */
+  practice: '연습 모드입니다. 학생 휴대폰은 아직 들어올 수 없습니다. 이 기기의 다른 탭하고만 이어집니다.',
+  /** 학생 화면의 띠 */
+  practiceJoin: '아직 연습 모드입니다. 휴대폰으로는 들어올 수 없습니다. 선생님께 알려 주세요.',
+  /** 학생 화면: 코드로 방을 찾지 못했을 때 */
+  practiceNotFound: '이 기기에는 그 코드로 열린 방이 없습니다. 지금은 연습 모드라 선생님 컴퓨터의 새 탭에서만 들어갈 수 있습니다.',
+  /** 함께하기로 가는 길이 있는 다른 페이지 (차시 자료실, 단원 페이지) */
+  practiceSite: '지금은 연습 모드입니다. 이 컴퓨터 안에서만 이어집니다.',
+  /** 실시간 서버에 이어지지 못한 까닭마다의 글. 무엇이 어느 까닭인지는 transport.ts 의 ConnectReason 에 적었다. */
+  connect: {
+    unreachable: '실시간 서버에 닿지 못했습니다. 인터넷이 끊겼거나 학교 인터넷이 막았을 수 있습니다.',
+    denied: '실시간 서버가 이 사이트의 연결을 받지 않았습니다. 다시 해 봐도 같으면 오류 제보로 알려 주세요.',
+    quota: '이 학교 인터넷에서 한 시간에 새로 들어올 수 있는 수를 넘겼습니다. 들어온 적이 있는 기기는 들어올 수 있습니다.',
+    slow: '실시간 서버에 이어지지 않았습니다. 학교 인터넷이 막았거나 지금 이어진 화면이 너무 많을 수 있습니다.',
+  },
   offline: '연결이 끊겼습니다. 다시 잇고 있습니다.',
   trouble: '방금 누른 것이 닿지 않았습니다. 방을 연 지 12시간이 지났으면 방을 새로 만들어야 합니다.',
   noName: '실제 이름 전체를 쓰지 않습니다. 번호나 모둠 이름을 써 봅시다.',

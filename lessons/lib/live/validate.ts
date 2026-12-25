@@ -20,15 +20,52 @@ export function cleanText(raw: string): string {
   return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** 별명. 1~10자. 실제 이름인지는 알아낼 수 없으므로 화면이 번호나 모둠 이름을 쓰라고 알려 준다 (LIVE_COPY.noName). */
+// 살펴볼 낱말. 이 목록은 화면 묶음에 글자 그대로 실린다. 그래서 교실에서 흔한 것만 짧게 두고, 나머지는 교사의 '가리기'와 '내보내기'가 맡는다.
+// 바른 말 속에 같은 글자가 들어 있으면 그 꼴을 뺀다. 두 가지 뜻으로 쓰는 말(새끼줄, 불이 꺼져, 엄마를 졸라, 미친 영향)은 넣지 않는다.
+// 뒤돌아보는 식 (?<=…) 은 쓰지 않는다. 옛 아이패드(iPadOS 16.3 까지)는 그것을 읽지 못해 화면의 스크립트가 통째로 멈춘다.
+const WORDS: readonly RegExp[] = [
+  /씨발|씨팔|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|ㅄ|지랄|ㅈㄹ|존나|좆|썅|개새끼|느금마|니애미/,
+  // '시발점', '시발 자동차'(우리나라의 첫 자동차), '다시발견', '9시발표' 는 바른 말이다
+  /(?:^|[^가-힣0-9]|[아야])시발(?!점|역|\s?자동차|\s?택시)/,
+  // '영향을 미친 년도' 는 바른 말이다
+  /미친\s?(?:놈|년(?!도)|새끼)/,
+  /섹스|(?:^|[^가-힣])야동|fuck|\bsex\b/i,
+  /멍청이|찐따|똥개|쪽발이|짱깨|깜둥이/,
+  // '바보 온달' 이야기는 그대로 둔다
+  /^(?!.*온달).*바보/,
+];
+// 전화번호의 꼴. 휴대폰은 앞자리(010)와 이어진 세 자리부터, 집 전화는 지역 번호까지 다 쓴 것만 본다.
+// '1910-1945' 같은 해와 '5,010,500명' 같은 큰 수는 걸리지 않는다.
+const PHONES: readonly RegExp[] = [
+  /(?:^|[^\d.,])01[016789][^\d가-힣a-z,]{0,3}\d{3}/i,
+  /(?:^|[^\d.,])0\d{1,2}[^\d가-힣a-z,]{1,3}\d{3,4}[^\d가-힣a-z,]{1,3}\d{4}(?!\d)/i,
+];
+
+/** 살펴본 결과. 걸렸으면 까닭: 거친 말(word) 또는 전화번호의 꼴(phone) */
+export type Flag = { ok: true; reason?: undefined } | { ok: false; reason: 'word' | 'phone' };
+
+/**
+ * 거친 말이나 전화번호의 꼴이 있는지 본다. 별명은 걸리면 받지 않고(checkNickname), 의견은 받되 교사가 먼저 확인할 것으로 표시한다.
+ * 다 걸러 내지 못하고 바른 글을 잘못 걸기도 한다. 그래서 의견을 이것만으로 지우거나 막지 않는다.
+ */
+export function flagText(raw: string): Flag {
+  const text = cleanText(raw);
+  if (PHONES.some((re) => re.test(text.normalize('NFKC')))) return { ok: false, reason: 'phone' };
+  if (WORDS.some((re) => re.test(text))) return { ok: false, reason: 'word' };
+  return { ok: true };
+}
+
+/** 별명. 1~10자이고 거친 말과 전화번호가 없는 것. 실제 이름인지는 알아낼 수 없으므로 화면이 번호나 모둠 이름을 쓰라고 알려 준다 (LIVE_COPY.noName). */
 export function checkNickname(raw: string): Checked<string> {
   const name = cleanText(raw);
   if (!name) return no('별명을 써 봅시다.');
   if (textLength(name) > LIMIT.nickname) return no(`별명은 ${LIMIT.nickname}자까지 씁니다. 지금 ${textLength(name)}자입니다.`);
+  const flag = flagText(name);
+  if (!flag.ok) return no(flag.reason === 'phone' ? '전화번호는 쓰지 않습니다. 다른 별명을 써 봅시다.' : '다른 별명을 써 봅시다.');
   return ok(name);
 }
 
-/** 의견 한 편. 1~60자. */
+/** 의견 한 편. 1~60자. 거친 말이 있어도 받는다 (교사 화면이 flagText 로 표시한다). */
 export function checkPost(raw: string): Checked<string> {
   const text = cleanText(raw);
   if (!text) return no('의견을 써 봅시다.');
