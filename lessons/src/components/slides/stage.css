@@ -31,7 +31,10 @@ body[data-kind='stage'] { background: var(--bg); }
   width: var(--slide-w);
   height: min(var(--room-h), calc(100vw * 9 / 16));
   cursor: default;
+  /* 가로로 미는 것은 장을 넘기는 손짓이다. 두 손가락으로 벌려 키우는 것은 막지 않고, 키운 동안에는 어느 쪽으로나 밀어 볼 수 있다 */
+  touch-action: pan-y pinch-zoom;
 }
+.stage-js .screen.is-pinched { touch-action: auto; }
 .stage-js .slide { position: absolute; inset: 0; width: auto; margin: 0; border: 0; }
 .stage-js .slide[hidden] { display: none; }
 .slide-notes { display: none; }
@@ -50,7 +53,7 @@ body[data-kind='stage'] { background: var(--bg); }
 @supports (width: 1cqw) { .slide-in { --u: calc(100cqw / 1920); } }
 .slide-in > :first-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* 브라우저 기본 여백을 지운다. :where 로 감싸 아래의 장별 규칙이 언제나 이기게 한다. */
-:where(.slide-in) :where(p, h2, h3, ol, ul, li, dl) { margin: 0; padding: 0; }
+:where(.slide-in) :where(p, h1, h2, h3, ol, ul, li, dl) { margin: 0; padding: 0; }
 :where(.slide-in) :where(ol, ul) { list-style: none; }
 
 /* 장의 둘레 (R55): 왼쪽 아래 바닥글 줄(stageFooter)과 오른쪽 아래 장 번호. 같은 크기(STAGE_TYPE.footer·counter = 24)로 한 줄에 선다.
@@ -242,6 +245,27 @@ body[data-kind='stage'] { background: var(--bg); }
    시계가 켜기 전(disabled)에는 누르기를 받지 않아, 곁의 글을 누를 때처럼 장이 넘어간다. */
 :where(button).sl-aside-block { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; opacity: 1; }
 :where(button).sl-aside-block:disabled { pointer-events: none; }
+/* 시계가 켜진 단추 (timer.ts). 상자 전체를 누를 수 있게 단추의 누르는 자리를 상자의 여백까지 넓힌다 (여백 32·40, 칸 사이 32의 절반) */
+.sl-aside-block[data-timer]:enabled { position: relative; cursor: pointer; }
+.sl-aside-block[data-timer]:enabled::before { content: ''; position: absolute; inset: calc(-32 * var(--u)) calc(-40 * var(--u)); }
+.sl-aside-block[data-timer]:not(:last-child)::before { bottom: calc(-16 * var(--u)); }
+/* 켜기 전에는 '4분' 곁에 세모(재기 시작)를 그려 누를 수 있음을 보인다. 자리를 차지하지 않는다 */
+.sl-aside[data-time='ready'] > [data-timer]::after {
+  content: ''; position: absolute; right: 0; bottom: calc(6 * var(--u)); width: calc(60 * var(--u)); height: calc(70 * var(--u));
+  background: var(--teal); clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.sl-aside-block[data-timer] > .sl-aside-big { font-size: calc(var(--clock, 72) * var(--u)); white-space: nowrap; }
+.sl-aside[data-time='done'], .stage-clock[data-time='done'] { background: var(--box-yellow); }
+.sl-aside[data-time='done'] .sl-aside-label { color: var(--navy); }
+/* 다른 장에 가 있는 동안 오른쪽 위에 이어지는 시계. 장의 위 여백(80) 안에 들어가 제목을 가리지 않는다 */
+.stage-clock {
+  --u: calc(var(--slide-w) / 1920);
+  position: absolute; z-index: 1; top: calc(8 * var(--u)); right: calc(48 * var(--u)); height: calc(64 * var(--u)); padding: 0 calc(28 * var(--u));
+  display: flex; align-items: center; gap: calc(16 * var(--u)); border: 1px solid var(--line); border-radius: calc(32 * var(--u));
+  background: var(--paper); color: var(--navy); font: inherit; font-size: calc(30 * var(--u)); line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.stage-clock[hidden] { display: none; }
+.stage-clock-left { font-size: calc(44 * var(--u)); font-variant-numeric: tabular-nums; }
 .sl-materials { display: flex; flex-direction: column; gap: calc(8 * var(--u)); line-height: 1.3; }
 /* 상자 안의 목록은 점을 머리표로 쓴다 (R27. 견주기 상자의 .sl-bullets 와 같은 점) */
 .sl-materials > li { position: relative; padding-left: calc(36 * var(--u)); }
@@ -310,7 +334,8 @@ body[data-kind='stage'] { background: var(--bg); }
 .stage.is-awake .screen { cursor: pointer; }
 .hud-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .hud-now { align-self: stretch; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.hud-row[hidden] { display: none; }
+.hud-clock { display: contents; }
+.hud-row[hidden], .hud-clock[hidden] { display: none; }
 .hud button, .hud a {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: var(--navy); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
@@ -319,7 +344,12 @@ body[data-kind='stage'] { background: var(--bg); }
 .hud button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); }
 .hud button[hidden] { display: none; }
 .hud kbd { font: inherit; font-size: var(--fs-xs); color: var(--gray); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; min-width: 1.6em; text-align: center; }
+/* 마우스가 없는 기기(태블릿)에는 글쇠도 둘째 화면도 없다. 글쇠 이름과 발표자 창 단추를 두지 않는다 */
+@media (hover: none) { .hud kbd, .hud [data-act='desk'], .notes-desk { display: none; } }
 .hud-count { margin: 0 4px; color: var(--gray); font-variant-numeric: tabular-nums; }
+/* 교사에게 잠깐 알리는 글 (발표자 창이 막혔을 때) */
+.hud-note { margin: 0; padding: 6px 12px 0; max-width: 56ch; font-size: var(--fs-md); text-align: center; }
+.hud-note[hidden] { display: none; }
 .hud-gap { width: 1px; align-self: stretch; background: var(--line); margin: 4px 4px; }
 
 /* ───────── 화면 가리기 (B, .) ───────── */
@@ -346,7 +376,54 @@ body[data-kind='stage'] { background: var(--bg); }
 .notes dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
 .notes dt { font-weight: 700; color: var(--teal); }
 .notes dd { margin: 0; }
-.notes-hint { margin-top: 12px; color: var(--gray); font-size: var(--fs-md); }
+.notes .notes-seen { margin-bottom: 8px; color: var(--gray); font-size: var(--fs-sm); }
+.notes-hint { color: var(--gray); font-size: var(--fs-md); }
+
+/* ───────── 발표자 창 (P, presenter.ts) ─────────
+   교사만 보는 창. 왼쪽에 지금 장과 다음 장을 위아래로 작게, 오른쪽에 교사 메모를 크게 둔다. 장은 수업 화면과 같은 것을 --slide-w 만 줄여 그린다. */
+.desk { display: none; }
+.stage-js .stage.is-desk {
+  --slide-w: min(44vw, calc((var(--view-h) - 200px) * 8 / 9));
+  display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); gap: 12px 24px;
+  height: var(--view-h); padding: 12px 24px; font-size: var(--fs-md); line-height: 1.4; color: var(--navy);
+}
+.stage.is-desk > :is(.hud, .notes) { display: none; }
+.stage.is-desk .desk { display: contents; }
+.stage-js .stage.is-desk .screen { position: static; grid-area: 2 / 1; width: var(--slide-w); height: auto; margin: 0; display: grid; gap: 4px; align-content: start; }
+.stage-js .stage.is-desk .slide { position: relative; border: 1px solid var(--line); }
+.stage.is-desk .slide.is-now { order: 1; }
+.stage.is-desk .desk-label.is-next { order: 2; margin-top: 8px; }
+.stage.is-desk .slide.is-next { order: 3; }
+.desk-label { margin: 0; font-weight: 700; color: var(--teal); }
+.desk-label[hidden] { display: none; }
+.desk-head { grid-area: 1 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.desk-head p { margin: 0; }
+.desk-time { display: flex; align-items: baseline; gap: 8px; }
+.desk-count, .desk-time strong { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.desk-phase { font-weight: 700; color: var(--teal); }
+.desk-head button { min-height: var(--tap); padding: 0 16px; border: 1px solid var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.desk-head button:hover { background: var(--teal-soft); }
+.desk-turn { display: flex; gap: 8px; margin-left: auto; }
+/* 서서 떨어져 읽는 글이라 24px 아래로 줄이지 않는다 */
+.desk-notes { grid-area: 2 / 2; overflow: auto; padding: 16px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-size: clamp(24px, 2.2vw, 32px); line-height: 1.5; }
+.desk-notes h2 { margin: 0 0 8px; font-size: var(--fs-md); color: var(--teal); }
+.desk-notes ul { margin: 0; padding-left: 1.2em; }
+.desk-notes p { margin: 0; }
+.desk-notes dl { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+.desk-notes dt { font-weight: 700; color: var(--teal); }
+.desk-notes dd { margin: 0; }
+.desk-tip { grid-area: 3 / 1 / auto / -1; margin: 0; }
+.desk-tip[hidden] { display: none; }
+/* 좁은 창에서는 두 장을 나란히, 메모를 그 아래에 */
+@media (max-width: 860px) {
+  .stage-js .stage.is-desk { --slide-w: calc((100vw - 64px) / 2); grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 12px 24px; }
+  .stage-js .stage.is-desk .screen { width: auto; grid-template: auto auto / var(--slide-w) var(--slide-w); gap: 4px 16px; }
+  .stage.is-desk .desk-label.is-next { grid-area: 1 / 2; margin-top: 0; }
+  .stage.is-desk .slide.is-now { grid-area: 2 / 1; }
+  .stage.is-desk .slide.is-next { grid-area: 2 / 2; }
+  .desk-notes { grid-area: 3 / 1; }
+  .desk-tip { grid-area: 4 / 1; }
+}
 
 /* ───────── QR 창 (Q, R25) ─────────
    이 차시에 준비된 학생 페이지(확인 퀴즈, 웹 활동)의 QR 과 주소. 교실 뒤에서도 찍히게 크게 (1920 × 1080 에서 한 변 360px 넘게).
@@ -372,6 +449,30 @@ body[data-kind='stage'] { background: var(--bg); }
   background: var(--card); color: var(--navy); font: inherit; font-size: clamp(18px, 2.4vh, 28px); font-weight: 700; cursor: pointer;
 }
 .qr-close:hover { background: var(--teal-soft); }
+
+/* ───────── 그림 크게 보기 (Z, zoom.ts) ─────────
+   그림은 자르지 않고 화면에 들어가는 가장 큰 크기로 (사진은 원본의 2배까지. --most). 단추와 출처는 그림을 가리지 않게 아래 한 줄에 둔다. */
+.zoom-layer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--navy); color: var(--card); }
+.zoom-layer[hidden] { display: none; }
+.zoom-stand { flex: 1; min-height: 0; display: grid; place-items: center; }
+/* 도해는 바탕이 비어 있어 남색 위에서 선이 보이지 않는다. 장과 같은 바탕을 깐다 */
+.zoom-img { --bar: 72px; width: min(100vw, var(--most), calc((var(--view-h) - var(--bar)) * var(--ratio))); height: auto; aspect-ratio: var(--ratio); object-fit: contain; background: var(--bg); }
+.zoom-img[data-vector] { padding: 24px; }
+.zoom-bar { flex: none; min-height: 72px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 24px; padding: 8px 24px; }
+.zoom-credit { margin: 0; font-size: clamp(16px, 1.25vw, 24px); line-height: 1.3; }
+.zoom-turn { grid-column: 2; margin: 0; display: flex; align-items: center; gap: 12px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zoom-turn[hidden] { display: none; }
+.zoom-bar button { min-height: 56px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
+.zoom-bar button:hover { background: var(--teal-soft); }
+.zoom-bar > [data-close] { grid-column: 3; justify-self: end; }
+@media (max-width: 720px) {
+  .zoom-img { --bar: 136px; }
+  .zoom-bar { grid-template-columns: 1fr auto; }
+  .zoom-credit { grid-column: 1 / -1; }
+  .zoom-turn { grid-column: 1; }
+  .zoom-bar button { padding: 0 10px; }
+  .zoom-bar > [data-close] { grid-column: 2; }
+}
 
 @media print {
   .hud, .notes, .stage-blank, .qr-layer { display: none !important; }

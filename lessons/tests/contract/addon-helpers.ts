@@ -12,7 +12,7 @@ export type Raw = Record<string, any>;
 type Temp = ReturnType<typeof tempContent>;
 
 export const BODY: Record<AddonKind, () => Raw> = {
-  test: () => ({ pages: 2, items: [{ quiz: 'q3' }, { type: 'ox', q: '돌탑은 물로 만든다.', answer: false, explain: '돌로 만듭니다.', facts: ['f101'] }], key: '교사만 읽는 풀이' }),
+  test: () => ({ pages: 2, items: [{ quiz: 'q3' }, { type: 'ox', q: '돌탑은 물로 만든다.', answer: false, explain: '돌로 만듭니다.', facts: ['f101'] }], key: '교사만 읽는 풀이를 여기에 적는다' }),
   unit_test: () => ({ pages: 2, items: [{ quiz: '01/q3' }] }),
   performance: () => ({ task: '돌탑을 그려 봅시다', media: 'stone', facts: ['f1'], rubric: [{ level: '잘함', what: '돌의 차례를 말한다' }, { level: '보통', what: '돌을 그린다' }] }),
   escape: () => ({ rooms: [{ room: 'one', story: '돌탑 앞에 섰습니다', media: 'stone', facts: ['f1'], locks: [{ quiz: 'q1' }] }] }),

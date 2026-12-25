@@ -39,6 +39,14 @@ test('달력에 없는 날짜, 모르는 갈래, 차시표에 없는 묶음은 �
   r = check();
   assert.equal(r.code, 1, r.all);
   assert.match(r.out, /lessons: 차시표\(registry\.yaml\)에 없는 묶음 id 입니다: 5-2\/9\/01/);
+
+  // 곁자료를 가리킬 때 종류를 잘못 적어도 검사가 스택을 찍으며 멈추지 않고 그 줄을 알려 준다
+  t.reset();
+  append('- date: "2026-11-05"\n  kind: new\n  title: 없는 곁자료의 소식\n  lessons: ["5-2/1/01#exam"]\n');
+  r = check();
+  assert.equal(r.code, 1, r.all);
+  assert.equal(r.err, '');
+  assert.match(r.out, /고칠 것  형식 +\d+번째 줄 · .*exam/);
 });
 
 test('소식의 제목과 덧붙이는 말도 표현 검사를 받는다 (금지 표현은 실패, 곧은 따옴표는 알림)', () => {
