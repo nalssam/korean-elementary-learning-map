@@ -1,7 +1,8 @@
 // 확인 퀴즈의 브라우저 동작. QuizPage.astro 가 찍어 둔 문항을 한 문제씩 보여 주고 맞고 틀림과 풀이를 보여 준다.
 // 아무것도 저장하지 않고 아무 데도 보내지 않는다 (docs/CONTRACT.md 9절). 새로 고치면 처음부터다.
 // 점수는 data-scored 가 "true" 인 차시(scored(lesson))에서만 끝 화면에 한 줄로 보여 준다. 별·시간 재기·축하 효과는 어느 차시에도 없다.
-import { markShort } from './logic.ts';
+import { judgeShort } from './logic.ts';
+import { bring } from './view.ts';
 
 class QuizRunner extends HTMLElement {
   private group = 0;
@@ -34,8 +35,7 @@ class QuizRunner extends HTMLElement {
     if (focus) {
       const title = screen.querySelector<HTMLElement>('.q-text, .quiz-screen-title');
       title?.focus({ preventScroll: true });
-      screen.scrollIntoView({ block: 'start' });
-      window.scrollBy(0, -16);
+      bring(screen, 'top');
     }
   }
 
@@ -50,6 +50,7 @@ class QuizRunner extends HTMLElement {
 
   private reset(q: HTMLElement) {
     delete q.dataset.done;
+    delete q.dataset.near;
     for (const b of q.querySelectorAll<HTMLButtonElement>('.ans')) {
       b.disabled = false;
       b.classList.remove('is-right', 'is-wrong', 'is-dim');
@@ -82,13 +83,20 @@ class QuizRunner extends HTMLElement {
     const q = (e.target as HTMLElement).closest<HTMLElement>('.q')!;
     if (q.dataset.done) return;
     const input = q.querySelector<HTMLInputElement>('.short-input')!;
-    if (!input.value.trim()) {
-      q.querySelector('[data-hint]')!.textContent = '답을 써넣은 뒤에 확인해 봅시다.';
-      input.focus();
-      return;
+    // 채점하지 않고 한 줄로 알려 준 뒤 다시 쓰게 한다
+    const hint = (text: string) => { q.querySelector('[data-hint]')!.textContent = text; input.focus(); };
+    if (!input.value.trim()) return hint('답을 써넣은 뒤에 확인해 봅시다.');
+    const verdict = judgeShort(input.value, q.dataset.answer!, JSON.parse(q.dataset.accept || '[]') as string[]);
+    if (verdict === 'latin') {
+      hint('한글 글자판으로 바꾸어 다시 써 봅시다.');
+      return input.select();
     }
-    const accept = JSON.parse(q.dataset.accept || '[]') as string[];
-    const ok = markShort(input.value, q.dataset.answer!, accept);
+    // 낱자 하나만 다른 답은 잘못 눌렀을 수 있다. 한 문제에 한 번만 알려 주고, 그대로 다시 내면 채점한다.
+    if (verdict === 'near' && !q.dataset.near) {
+      q.dataset.near = '1';
+      return hint('글자를 다시 봅시다.');
+    }
+    const ok = verdict === 'right';
     input.readOnly = true;
     input.classList.add(ok ? 'is-right' : 'is-wrong');
     q.querySelector<HTMLButtonElement>('.short-submit')!.hidden = true;
@@ -130,7 +138,7 @@ class QuizRunner extends HTMLElement {
     // 풀이의 머리로 초점을 옮겨 화면 읽기가 결과를 바로 읽게 하고, 풀이와 '다음 문제'가 보이게 한다
     const head = fb.querySelector<HTMLElement>('.feedback-head')!;
     head.focus({ preventScroll: true });
-    fb.scrollIntoView({ block: 'nearest' });
+    bring(fb, 'near', 0);
   }
 
   private next() {
