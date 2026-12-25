@@ -3,7 +3,8 @@
 // 명세의 슬라이드 한 장이 화면 한 장이다. 1920 × 1080 무대를 화면 크기에 맞춰 줄이고 늘인다 (16:9, 남는 곳은 바탕색).
 //
 // 조작 (교실 앞에서 리모컨·키보드·마우스·터치로)
-//   다음 장: → ↓ Space PageDown Enter, 화면 오른쪽 클릭·탭     이전 장: ← ↑ Shift+Space PageUp, 화면 왼쪽 클릭·탭
+//   다음 장: → ↓ Space PageDown Enter, 화면 오른쪽 클릭·탭, 손가락으로 왼쪽으로 밀기
+//   이전 장: ← ↑ Shift+Space PageUp Backspace, 화면 왼쪽 클릭·탭, 손가락으로 오른쪽으로 밀기
 //   처음·끝: Home(지금 차시의 첫 장) End     전체 화면: F     교사 메모: N     화면 가리기: B .     차시 자료실로 돌아가기: Esc
 //   학생 페이지 QR: Q (확인 퀴즈·웹 활동의 QR 과 주소를 장 위에 띄운다. Esc, Q, 창 바깥 누르기로 닫는다. R25)
 //   교사 메모를 열면 장 전체를 메모 창 위의 자리에 줄여 그린다. 메모 창이 장을 가리지 않는다 (R24).
@@ -14,6 +15,7 @@
 //   활동 장의 시간: 상자나 T 를 누르면 거꾸로 세고 다시 누르면 멈춘다. 장을 넘겨도 오른쪽 위에서 이어진다 (timer.ts)
 //   퀴즈 장: 다음 글쇠를 처음 누르면 정답이 드러나고, 한 번 더 누르면 다음 장으로 간다. 교사 메모도 그때 보인다.
 //   조작 단추는 마우스를 4px 넘게 움직이거나, 손가락·펜으로 화면을 누르거나, 키보드로 단추에 초점을 옮길 때만 보인다.
+//   1번 장으로 열면 한 번 저절로 보였다가 숨는다 (넘기는 방법과 글쇠가 거기에 적혀 있다).
 //   손가락·펜으로 화면 아래쪽 12% 를 누르면 조작 단추만 보이고 장은 넘어가지 않는다.
 //   주소의 #4 는 4번 장에서 시작한다. 장을 넘기면 주소의 번호도 바뀐다 (새로 고쳐도 그 장이 열린다).
 // 스크립트가 돌지 않으면 모든 장을 위에서 아래로 늘어놓는다.
@@ -58,7 +60,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       <p class="desk-label is-now" hidden>{DESK_COPY.now}</p>
       <p class="desk-label is-next" hidden>{DESK_COPY.next}</p>
     </div>
-    <nav class="hud" aria-label={STAGE_COPY.region}>
+    <nav class="hud" aria-label={STAGE_COPY.controls}>
       {/* 지금 장에서만 쓰는 단추는 윗줄에 따로 둔다. 있다가 없어져도 아랫줄의 이전·다음 단추가 움직이지 않는다 */}
       <p class="hud-note" role="status" hidden></p>
       <div class="hud-row hud-now" hidden>
@@ -75,7 +77,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       </div>
       <div class="hud-row">
         <button type="button" data-act="prev"><span>{STAGE_COPY.prev}</span><kbd>{k.prev}</kbd></button>
-        <p class="hud-count" aria-live="polite">{firstCount}</p>
+        <p class="hud-count">{firstCount}</p>
         <button type="button" data-act="next"><span>{STAGE_COPY.next}</span><kbd>{k.next}</kbd></button>
         <span class="hud-gap"></span>
         <button type="button" data-act="notes" aria-pressed="false"><span>{STAGE_COPY.notes}</span><kbd>{k.notes}</kbd></button>
@@ -141,7 +143,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   </main>
   <!-- 스크립트는 Base 안에 둔다. 틀 밖에 두면 </html> 뒤에 붙는다 -->
 <script>
-  import { DESK_COPY } from './copy.ts';
+  import { DESK_COPY, NOTE_COPY, STAGE_COPY } from './copy.ts';
   import { type StageState, canPresent, hostPresenter, presenterRoom, runPresenter } from './presenter.ts';
   import { type Layer, createLayers } from './layer.ts';
   import { type Timer, createTimer } from './timer.ts';
@@ -167,8 +169,24 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   const desk = stage.querySelector<HTMLElement>('.desk')!;
   let cur = 0;
   let timer: Timer | undefined;
-  /** 화면 읽기 프로그램에 알린다 */
-  const tell = (text: string) => { stage.querySelector('.stage-say')!.textContent = text; };
+  // ───── 화면 읽기 프로그램에 알리는 글 ─────
+  // 숨은 role=status 하나로 알린다: 넘긴 장의 번호와 제목, 새로 드러난 항목, 드러난 정답, 시계의 남은 시간.
+  // 교사 메모와 아직 열지 않은 정답은 알리지 않는다.
+  const say = (text: string) => { stage.querySelector('.stage-say')!.textContent = text; };
+  /** 요소의 글. 화면 읽기 프로그램에 감춘 것(번호 동그라미)과 그림의 출처 표시는 뺀다 */
+  function spoken(el: Element): string {
+    const copy = el.cloneNode(true) as Element;
+    for (const x of copy.querySelectorAll('[aria-hidden="true"], figure')) x.remove();
+    return copy.textContent!.replace(/\s+/g, ' ').trim();
+  }
+  // ○ 와 × 는 읽는 말(맞다, 아니다)로 알린다
+  const sayAnswer = (s: HTMLElement) => `${NOTE_COPY.answer}: ${s.querySelector('[data-answer] [role="img"]')?.getAttribute('aria-label') ?? s.querySelector('.notes-answer dd')!.textContent}`;
+  function saySlide(s: HTMLElement) {
+    // 장 번호는 화면의 것과 같다: "3차시 01 / 04" → "3차시 4장 가운데 1번 장"
+    const label = s.dataset.count!.replace(/(\d+) \/ (\d+)$/, (_, no, total) => STAGE_COPY.slideLabel(Number(no), Number(total)));
+    const title = s.querySelector('.slide-in :is(h1, h2)');
+    say([label, title && spoken(title), s.dataset.revealed === 'true' && sayAnswer(s)].filter(Boolean).join(', '));
+  }
 
   const fromHash = () => {
     const n = Number.parseInt(location.hash.slice(1), 10);
@@ -394,6 +412,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     const want = `#${cur + 1}`;
     if (location.hash !== want) history.replaceState(null, '', want);
     renderNotes();
+    saySlide(s);
     presenter?.tell();
   }
 
@@ -412,9 +431,9 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
   function next() {
     const s = slides[cur];
     // 퀴즈 장은 정답을 먼저 보여 주고 나서 넘어간다
-    if (s.dataset.quiz && s.dataset.revealed !== 'true') { s.dataset.revealed = 'true'; renderNotes(); }
+    if (s.dataset.quiz && s.dataset.revealed !== 'true') { s.dataset.revealed = 'true'; renderNotes(); say(sayAnswer(s)); }
     // 항목이 남아 있으면 하나 더 드러낸다
-    else if (step < itemsOf(s).length) setStep(step + 1);
+    else if (step < itemsOf(s).length) { setStep(step + 1); say(itemsOf(s).filter((el) => Number(el.dataset.step) === step).map(spoken).join(' ')); }
     else if (cur < total - 1) show(cur + 1);
     presenter?.tell();
   }
@@ -492,16 +511,16 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     idle = window.setTimeout(() => { stage.classList.remove('is-awake'); hudNote.hidden = true; }, ms);
   }
   /** 교사에게 알릴 것을 조작 단추 위에 잠깐 보인다 */
-  function say(text: string) { hudNote.textContent = text; hudNote.hidden = false; wake(8000); }
+  function note(text: string) { hudNote.textContent = text; hudNote.hidden = false; wake(8000); }
 
   let presenter: ReturnType<typeof hostPresenter> | undefined;
-  function openPresenter() { if (presenter && !presenter.open()) say(DESK_COPY.blocked); }
+  function openPresenter() { if (presenter && !presenter.open()) note(DESK_COPY.blocked); }
 
   /** 이 창이 아이들이 보는 수업 화면일 때: 글쇠, 마우스, 손가락, 단추를 듣는다 */
   function runStage() {
     if (canPresent()) presenter = hostPresenter({ state: () => ({ no: cur + 1, step, open: slides[cur].dataset.revealed === 'true' }), key: (k, shift) => onKey(k, shift, true) });
     else for (const el of stage.querySelectorAll<HTMLElement>('[data-act="desk"], .notes-desk')) el.hidden = true;
-    timer = createTimer(stage, { slide: () => slides[cur], fits, tell, changed: renderNow });
+    timer = createTimer(stage, { slide: () => slides[cur], fits, tell: say, changed: renderNow });
 
     document.addEventListener('keydown', (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -526,6 +545,27 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       wake();
     }, { capture: true });
 
+    // 손가락으로 밀기: 가로로 60px 넘게, 세로의 두 배 넘게 움직이면 넘긴다. 두 손가락(벌려 키우기)과 키운 채로 미는 것은 브라우저에 맡긴다.
+    let swipe: { id: number; x: number; y: number } | undefined;
+    let swiped = false;
+    const pinched = () => (visualViewport?.scale ?? 1) > 1.01;
+    visualViewport?.addEventListener('resize', () => screen.classList.toggle('is-pinched', pinched()));
+    screen.addEventListener('pointerdown', (e) => {
+      swiped = false;
+      swipe = e.pointerType === 'touch' && e.isPrimary && !pinched() ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+    });
+    screen.addEventListener('pointercancel', () => { swipe = undefined; });
+    screen.addEventListener('pointerup', (e) => {
+      if (swipe?.id !== e.pointerId) return;
+      const [dx, dy] = [e.clientX - swipe.x, e.clientY - swipe.y];
+      swipe = undefined;
+      if (Math.abs(dx) <= 60 || Math.abs(dx) <= 2 * Math.abs(dy)) return;
+      swiped = true;
+      if (dx < 0) next(); else prev();
+    });
+    // 민 뒤에 따라오는 click 하나는 버린다 (장이 두 번 넘어가거나 손가락 아래의 단추가 눌리지 않게)
+    screen.addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+
     // 화면 왼쪽 3분의 1을 누르면 이전 장, 나머지는 다음 장
     screen.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a, button')) return;
@@ -547,6 +587,9 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
 
     window.addEventListener('hashchange', () => { if (fromHash() !== cur) show(fromHash()); });
     show(fromHash());
+    say(''); // 막 연 페이지는 화면 읽기 프로그램이 처음부터 읽는다
+    // 처음부터 여는 수업에서만 조작 단추를 한 번 보인다. 가운데 장으로 열 때는 아이들이 이미 보고 있을 수 있다
+    if (cur === 0) wake();
   }
 
   /** 이 창이 교사만 보는 발표자 창일 때: 수업 화면이 알려 준 장과 그다음 장을 작게 그린다 */

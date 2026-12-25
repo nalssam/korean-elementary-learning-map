@@ -193,9 +193,11 @@ test('항목이 있는 장은 다음을 누를 때마다 하나씩 드러나고,
 });
 
 test('조작 단추: 가만히 두면 숨고, 마우스로 누른 뒤에도 숨고, 손가락으로 아래쪽을 누르면 장을 넘기지 않고 보인다', { skip }, async () => {
-  const hud = (p: Page) => p.locator('.hud').evaluate((e) => Number(getComputedStyle(e).opacity));
-  // 열고 3초 동안 아무것도 하지 않으면 숨어 있다 (브라우저가 보내는 가짜 pointermove 로 깨지 않는다)
+  // 숨고 나타나는 데 0.2초가 걸린다 (CSS transition)
+  const hud = async (p: Page) => { await p.waitForTimeout(300); return p.locator('.hud').evaluate((e) => Number(getComputedStyle(e).opacity)); };
+  // 열고 3초 동안 아무것도 하지 않으면 숨어 있다 (브라우저가 보내는 가짜 pointermove 로 깨지 않는다). 이 3초는 진짜로 기다린다.
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.clock.install();
   await page.mouse.move(640, 360);
   await load(page, `${s.url}/5-2/1/01/slides/#2`);
   await page.mouse.move(640, 360);
@@ -203,12 +205,11 @@ test('조작 단추: 가만히 두면 숨고, 마우스로 누른 뒤에도 숨�
   assert.equal(await hud(page), 0);
   // 실제로 움직이면 보인다
   await page.mouse.move(700, 400, { steps: 4 });
-  await page.waitForTimeout(300);
   assert.equal(await hud(page), 1);
-  // 교사 메모 단추를 마우스로 누르고 3.5초 기다리면 다시 숨고, Space 는 다음 장으로 간다
+  // 교사 메모 단추를 마우스로 누르고 3.5초 지나면 다시 숨고, Space 는 다음 장으로 간다
   await page.locator('[data-act="notes"]').click();
   assert.equal(await page.locator('.notes').isVisible(), true);
-  await page.waitForTimeout(3500);
+  await page.clock.fastForward(3500);
   assert.equal(await hud(page), 0);
   await page.keyboard.press('Space');
   assert.equal(await current(page), 3);
@@ -230,15 +231,108 @@ test('조작 단추: 가만히 두면 숨고, 마우스로 누른 뒤에도 숨�
   // 터치 화면: 3.5초 가만히 둔 뒤 아래 가장자리를 누르면 조작 단추가 보이고 장은 그대로, 가운데를 누르면 다음 장
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true });
   const tp = await ctx.newPage();
+  await tp.clock.install();
   await load(tp, `${s.url}/5-2/1/01/slides/#2`);
-  await tp.waitForTimeout(3500);
+  await tp.clock.fastForward(3500);
   assert.equal(await hud(tp), 0);
   await tp.touchscreen.tap(900, 712);
-  await tp.waitForTimeout(300);
   assert.equal(await hud(tp), 1);
   assert.equal(new URL(tp.url()).hash, '#2');
   await tp.touchscreen.tap(900, 360);
   assert.equal(await current(tp), 3);
   assert.equal(new URL(tp.url()).hash, '#3');
   await ctx.close();
+});
+
+test('1번 장으로 열면 조작 단추가 한 번 저절로 보였다가 숨는다. 가운데 장으로 열면 보이지 않는다', { skip }, async () => {
+  const hud = async (p: Page) => { await p.waitForTimeout(300); return p.locator('.hud').evaluate((e) => Number(getComputedStyle(e).opacity)); };
+  for (const [hash, first] of [['', 1], ['#1', 1], ['#4', 0]] as const) {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+    try {
+      await page.clock.install();
+      await load(page, `${s.url}/5-2/1/01/slides/${hash}`);
+      assert.equal(await hud(page), first, `${hash || '번호 없음'}: 열자마자`);
+      // 떠 있는 동안에도 다음 글쇠는 장을 넘긴다
+      await page.keyboard.press(hash === '#4' ? 'ArrowLeft' : 'Space');
+      assert.equal(await current(page), hash === '#4' ? 3 : 2);
+      await page.clock.fastForward(3000);
+      assert.equal(await hud(page), 0, `${hash || '번호 없음'}: 3초 뒤`);
+    } finally { await page.close(); }
+  }
+});
+
+test('장을 넘기면 화면 읽기 프로그램에 장 번호와 제목을, 정답을 연 뒤에만 정답을 알린다', { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const told = () => page.locator('.stage-say').textContent();
+  const plain = (text: string | null) => text!.replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
+  try {
+    const one = loadLesson('5-2/1/01');
+    const title = (no: number) => { const x = one.slides[no - 1]; return x.layout === 'quiz' ? one.quiz.items[x.item - 1].q : 'title' in x ? x.title : (x as { term: string }).term; };
+    await load(page, `${s.url}/5-2/1/01/slides/`);
+    assert.equal(await page.locator('.stage-say').getAttribute('role'), 'status');
+    // 두 번 읽히지 않게 조작 단추의 번호는 알리지 않는다
+    assert.equal(await page.locator('.hud-count').getAttribute('aria-live'), null);
+    assert.equal(await page.locator('.hud').getAttribute('aria-label'), STAGE_COPY.controls);
+    assert.notEqual(STAGE_COPY.controls, STAGE_COPY.region);
+    for (const no of [2, 3, 4]) {
+      await page.keyboard.press('ArrowRight');
+      assert.equal(plain(await told()), `${STAGE_COPY.slideLabel(no, one.slides.length)}, ${title(no)}`);
+    }
+    // 4번 장은 퀴즈다. 정답은 화면에 드러난 뒤에만 알린다. ○ 는 읽는 말로
+    assert.ok(!(await told())!.includes(NOTE_COPY.answer));
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await told(), `${NOTE_COPY.answer}: ${one.quiz.items[0].type === 'ox' && one.quiz.items[0].answer ? MARK_LABEL.yes : MARK_LABEL.no}`);
+    // 새로 드러난 항목을 읽고, 두 차시 묶음의 장 번호는 차시마다 센다
+    const two = loadLesson('5-2/1/02-03');
+    const at = two.slides.findIndex((x) => x.layout === 'points') + 1;
+    await load(page, `${s.url}/5-2/1/02-03/slides/#${at}`);
+    await page.keyboard.press('ArrowRight');
+    assert.equal(plain(await told()), (two.slides[at - 1] as { points: string[] }).points[1]);
+    await page.keyboard.press('ArrowRight');
+    assert.equal(plain(await told()), `3차시 ${STAGE_COPY.slideLabel(1, 4)}, ${(two.slides[at] as { title: string }).title}`);
+  } finally { await page.close(); }
+});
+
+test('태블릿에서 손가락으로 밀면 장이 넘어가고, 두드리기와 벌려 키우기는 그대로다', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1080, height: 810 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  /** 손가락마다 [처음, 끝] 자리로 움직인다 */
+  const drag = async (...fingers: [[number, number], [number, number]][]) => {
+    const at = (t: number) => fingers.map(([a, b], id) => ({ id, x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(400); // 뒤따르는 click 이 있으면 그것까지
+  };
+  const scale = () => page.evaluate(() => visualViewport!.scale);
+  try {
+    await load(page, `${s.url}/5-2/1/01/slides/#2`);
+    // 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전. 한 번에 한 장이고, 어디에서 밀어도 같다
+    await drag([[700, 300], [500, 320]]); assert.equal(await current(page), 3);
+    await drag([[200, 300], [100, 300]]); assert.equal(await current(page), 4);
+    await drag([[500, 300], [700, 280]]); assert.equal(await current(page), 3);
+    // 짧게, 비스듬히, 위아래로 민 것은 넘기지 않는다
+    await drag([[600, 300], [550, 300]]); await drag([[600, 300], [480, 220]]); await drag([[600, 300], [600, 600]]);
+    assert.equal(await current(page), 3);
+    // 두드리기: 오른쪽은 다음, 왼쪽은 이전
+    await page.touchscreen.tap(900, 300); assert.equal(await current(page), 4);
+    await page.touchscreen.tap(100, 300); assert.equal(await current(page), 3);
+    // 두 손가락으로 벌리면 커지고 장은 그대로다. 키운 채로 미는 것은 화면을 옮기는 일이다
+    assert.equal(await scale(), 1);
+    await drag([[500, 300], [300, 300]], [[580, 300], [780, 300]]);
+    assert.ok(await scale() > 1.5, `${await scale()}배`);
+    assert.equal(await current(page), 3);
+    const left = () => page.evaluate(() => visualViewport!.offsetLeft);
+    const from = await left();
+    await drag([[600, 300], [400, 300]]);
+    assert.ok(await left() > from + 20, `${from} → ${await left()}`);
+    assert.equal(await current(page), 3);
+    // 글쇠 이름은 마우스가 있는 기기에서만 보인다
+    assert.equal(await page.locator('.hud kbd').first().evaluate((e) => getComputedStyle(e).display), 'none');
+  } finally { await ctx.close(); }
+  const desk = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await load(desk, `${s.url}/5-2/1/01/slides/#2`);
+  assert.notEqual(await desk.locator('.hud kbd').first().evaluate((e) => getComputedStyle(e).display), 'none');
+  await desk.close();
 });

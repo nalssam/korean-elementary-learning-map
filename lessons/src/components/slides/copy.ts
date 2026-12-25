@@ -76,9 +76,11 @@ export const STAGE_COPY = {
   missing: '그림을 불러오지 못했습니다',
   /** 화면 가리기(B, .)를 켰을 때 화면 읽기 프로그램에 알리는 글 */
   blank: '화면을 가렸습니다. 다음 장이나 이전 장 키를 누르면 다시 보입니다.',
-  /** 화면 읽기 프로그램용 */
+  /** 화면 읽기 프로그램용. 장을 넘기면 이 글 뒤에 장 제목을 붙여 알린다 */
   slideLabel: (no: number, total: number) => `${total}장 가운데 ${no}번 장`,
   region: '수업 화면',
+  /** 조작 단추 줄의 이름 */
+  controls: '장 넘기기',
 } as const;
 
 /** 그림 크게 보기 (Z, zoom.ts) */

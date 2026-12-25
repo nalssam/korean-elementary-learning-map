@@ -31,7 +31,10 @@ body[data-kind='stage'] { background: var(--bg); }
   width: var(--slide-w);
   height: min(var(--room-h), calc(100vw * 9 / 16));
   cursor: default;
+  /* 가로로 미는 것은 장을 넘기는 손짓이다. 두 손가락으로 벌려 키우는 것은 막지 않고, 키운 동안에는 어느 쪽으로나 밀어 볼 수 있다 */
+  touch-action: pan-y pinch-zoom;
 }
+.stage-js .screen.is-pinched { touch-action: auto; }
 .stage-js .slide { position: absolute; inset: 0; width: auto; margin: 0; border: 0; }
 .stage-js .slide[hidden] { display: none; }
 .slide-notes { display: none; }
@@ -50,7 +53,7 @@ body[data-kind='stage'] { background: var(--bg); }
 @supports (width: 1cqw) { .slide-in { --u: calc(100cqw / 1920); } }
 .slide-in > :first-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* 브라우저 기본 여백을 지운다. :where 로 감싸 아래의 장별 규칙이 언제나 이기게 한다. */
-:where(.slide-in) :where(p, h2, h3, ol, ul, li, dl) { margin: 0; padding: 0; }
+:where(.slide-in) :where(p, h1, h2, h3, ol, ul, li, dl) { margin: 0; padding: 0; }
 :where(.slide-in) :where(ol, ul) { list-style: none; }
 
 /* 장의 둘레 (R55): 왼쪽 아래 바닥글 줄(stageFooter)과 오른쪽 아래 장 번호. 같은 크기(STAGE_TYPE.footer·counter = 24)로 한 줄에 선다.
@@ -341,6 +344,8 @@ body[data-kind='stage'] { background: var(--bg); }
 .hud button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); }
 .hud button[hidden] { display: none; }
 .hud kbd { font: inherit; font-size: var(--fs-xs); color: var(--gray); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; min-width: 1.6em; text-align: center; }
+/* 마우스가 없는 기기(태블릿)에는 글쇠도 둘째 화면도 없다. 글쇠 이름과 발표자 창 단추를 두지 않는다 */
+@media (hover: none) { .hud kbd, .hud [data-act='desk'], .notes-desk { display: none; } }
 .hud-count { margin: 0 4px; color: var(--gray); font-variant-numeric: tabular-nums; }
 /* 교사에게 잠깐 알리는 글 (발표자 창이 막혔을 때) */
 .hud-note { margin: 0; padding: 6px 12px 0; max-width: 56ch; font-size: var(--fs-md); text-align: center; }
