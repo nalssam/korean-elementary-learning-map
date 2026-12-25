@@ -287,6 +287,22 @@ test('확대하지 않은 반 폭 창과 휴대폰·태블릿에서는 장 전�
   }
 });
 
+test('조작 단추의 아랫줄은 1024 × 768 교실 화면, 태블릿, 눕힌 휴대폰에서도 한 줄이다', { skip }, async () => {
+  for (const [w, h, touch] of [[1024, 768, false], [1366, 650, false], [820, 1180, true], [844, 390, true]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    try {
+      await load(page, `${s.url}/${SCORED_ID}/slides/`);
+      const row = await page.locator('.hud-row').first().evaluate((e) => {
+        const all = [...e.querySelectorAll<HTMLElement>('button, a')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+        return { rows: new Set(all.map((r) => Math.round(r.top))).size, left: Math.min(...all.map((r) => r.left)), right: Math.max(...all.map((r) => r.right)) };
+      });
+      assert.equal(row.rows, 1, `${w}×${h}: ${JSON.stringify(row)}`);
+      assert.ok(row.left >= 0 && row.right <= w, `${w}×${h}: ${JSON.stringify(row)}`);
+    } finally { await ctx.close(); }
+  }
+});
+
 test('브라우저에서 인쇄하면 지금 장 하나 대신 PPTX 로 인쇄하라는 한 줄이 나온다', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   try {

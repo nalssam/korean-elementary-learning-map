@@ -342,13 +342,18 @@ body[data-kind='stage'] { background: var(--bg); }
 .hud-clock { display: contents; }
 .hud-row[hidden], .hud-clock[hidden] { display: none; }
 .hud button, .hud a {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: var(--navy); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+/* 교실의 1024 × 768 화면, 태블릿, 눕힌 휴대폰: 아랫줄이 두 줄로 꺾여 장을 더 가리지 않게 틈을 줄인다 */
+@media (max-width: 1200px) {
+  .hud-row { gap: 2px; }
+  .hud button, .hud a { gap: 6px; padding: 8px; }
 }
 .hud button:hover, .hud a:hover { background: var(--teal-soft); }
 .hud button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); }
 .hud button[hidden] { display: none; }
-@media (pointer: coarse) { .hud button, .hud a { min-height: var(--tap); } }
+@media (pointer: coarse) { .hud button, .hud a { min-width: var(--tap); min-height: var(--tap); } }
 .hud kbd { font: inherit; font-size: var(--fs-xs); color: var(--gray); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; min-width: 1.6em; text-align: center; }
 /* 마우스가 없는 기기(태블릿)에는 글쇠도 둘째 화면도 없다. 글쇠 이름과 발표자 창 단추를 두지 않는다 */
 @media (hover: none) { .hud kbd, .hud [data-act='desk'], .notes-desk, .notes-letters { display: none; } }
