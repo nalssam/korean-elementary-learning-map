@@ -177,11 +177,12 @@ test('차시 자료실(실제 5-2/1/01): 전에 있던 링크가 모두 있다',
     // 좁은 화면의 길잡이는 교사용 안내 머리에 있다
     const guide = html.slice(html.indexOf('<nav class="guide-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="guide-nav"')));
     assert.equal(count(guide, /data-guide-link/g), sections.length);
-    // 앞뒤 차시: 앞은 없고, 다음(2차시)은 실리지 않아 링크 없이 '준비 중'
+    // 앞뒤 차시: 앞은 없다. 다음(2차시)은 명세가 있으면 링크, 없으면 링크 없이 '준비 중'
     const pager = html.slice(html.indexOf('aria-label="앞뒤 차시"'));
     assert.match(pager, /<span class="pager-gap"><\/span>/);
-    assert.match(pager, /<p class="pager-link is-off pager-next">\s*<span class="pager-dir">다음 차시<\/span>\s*<span class="pager-name">2차시 · 10~11쪽 <span class="pager-later">준비 중<\/span>/);
-    assert.ok(!html.includes('href="/5-2/1/02/"'));
+    const next = c.visibleLessons().some((l) => l.id === '5-2/1/02');
+    if (!next) assert.match(pager, /<p class="pager-link is-off pager-next">\s*<span class="pager-dir">다음 차시<\/span>\s*<span class="pager-name">2차시 · 10~11쪽 <span class="pager-later">준비 중<\/span>/);
+    assert.equal(pager.includes('href="/5-2/1/02/"'), next);
   });
 });
 
