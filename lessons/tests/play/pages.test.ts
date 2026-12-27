@@ -576,6 +576,11 @@ test('아이처럼 눌러 보기: 퀴즈·웹 활동 네 가지 (터치, 마우�
         const tray = (await geometry(page)).find((g) => g.drop === 'tray')!;
         const picH = new Set(tray.cards.filter((c) => c.pic).map((c) => c.h));
         assert.equal(picH.size, 1, `${width}px: 그림 카드의 높이가 여럿입니다 (${[...picH].join(', ')})`);
+        // 글꼴이 넓은 기기에서 긴 이름이 두 줄이 되어도 같다 (글자 사이를 벌려 흉내 낸다)
+        const wide = await page.addStyleTag({ content: '.chip-btn { letter-spacing: 0.12em }' });
+        const wideH = new Set((await geometry(page)).find((g) => g.drop === 'tray')!.cards.filter((c) => c.pic).map((c) => c.h));
+        assert.equal(wideH.size, 1, `${width}px 넓은 글꼴: 그림 카드의 높이가 여럿입니다 (${[...wideH].join(', ')})`);
+        await wide.evaluate((el) => (el as HTMLElement).remove());
         // 고른 상태
         await page.locator('.chip', { hasText: LONG_LABEL }).locator('.chip-btn').tap();
         assert.deepEqual(await broken(page), [], `${width}px 고른 뒤`);

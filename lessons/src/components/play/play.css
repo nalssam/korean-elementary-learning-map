@@ -248,9 +248,12 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .drop { container: drop / inline-size; }
 .board-stack .chip-media { grid-template-columns: minmax(0, 1fr); }
 .board-stack .chip-picture { width: auto; margin: 0 var(--s2) var(--s2); }
+/* 그림이 이름 아래에 오는 카드는 이름 자리를 늘 두 줄로 잡는다. 이름이 한 줄이든 두 줄이든(글꼴이 넓은 기기에서도) 카드의 높이가 같다 */
+.board-stack .chip-media .chip-btn { min-height: calc(2 * 1.35em + 2 * var(--s2)); }
 @container drop (max-width: 280px) {
   .chip-media { grid-template-columns: minmax(0, 1fr); }
   .chip-picture { width: auto; margin: 0 var(--s2) var(--s2); }
+  .chip-media .chip-btn { min-height: calc(2 * 1.35em + 2 * var(--s2)); }
 }
 /* 넓은 화면에서는 놓을 카드를 두 줄(컴퓨터에서는 세 줄)로 같은 너비로 늘어놓는다. 상자 안의 카드는 상자 너비를 다 쓴다. */
 @media (min-width: 600px) {
