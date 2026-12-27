@@ -14,6 +14,7 @@ import * as c from '#lib/content.ts';
 import { factIssues, sourceIssues } from '#lib/checks.ts';
 import { factSeal } from '#lib/seal.ts';
 import { Lesson } from '#schema/lesson.ts';
+import { LearningMap } from '#schema/learning-map.ts';
 import { LivePrompts } from '#schema/live-prompts.ts';
 import { Updates } from '#schema/updates.ts';
 import { Withheld } from '#schema/withheld.ts';
@@ -187,7 +188,7 @@ function checkWords({ doc, lesson, sec, loc }) {
 }
 
 // 명세가 아닌 목록 파일. 고칠 것도 알릴 것도 없으면 결과에 나오지 않고, 명세의 수에도 들지 않는다.
-const LISTS = ['registry', 'updates', 'withheld', 'live'];
+const LISTS = ['registry', 'updates', 'withheld', 'live', 'map'];
 
 /**
  * 명세 밖의 목록 파일 하나. 형식에 맞지 않으면 그것을 적고 끝난다.
@@ -223,6 +224,22 @@ function checkUpdates(out) {
   list?.data.forEach((u, i) => {
     for (const field of ['title', 'body']) if (u[field]) checkLine(sec, `${list.lineOf([i, field])}번째 줄 · ${i + 1}번째 소식(${u.date}) · ${field}`, u[field]);
   });
+}
+
+/** 배움 지도(content/learning-map.yaml, R67). 갈래의 이름과 선의 까닭이 /map/ 과 단원·차시 페이지에 그대로 찍힌다. */
+function checkLearningMap(out) {
+  const file = c.learningMapFile();
+  const sec = new Section('map', `배움 지도 (${rel(file)})`);
+  out.push(sec);
+  if (!fs.existsSync(file)) return;
+  try { c.loadLearningMap(); } catch (e) {
+    if (!(e instanceof c.SpecError)) throw e;
+    for (const i of e.issues) sec.fail('형식', i);
+    return;
+  }
+  const { data, lineOf } = c.parseSpecText(LearningMap, fs.readFileSync(file, 'utf8'), file);
+  data.strands.forEach((s, i) => { for (const field of ['title', 'note']) checkLine(sec, `${lineOf(['strands', i, field])}번째 줄 · 갈래 ${s.id} · ${field}`, s[field]); });
+  data.links.forEach((l, i) => checkLine(sec, `${lineOf(['links', i, 'why'])}번째 줄 · ${l.from} → ${l.to} · why`, l.why));
 }
 
 /**
@@ -546,7 +563,7 @@ async function main() {
   const out = [];
   const { reg, lessons } = loadAll(out, args.flags['--only']);
   // 목록이 가리키는 묶음과 단원은 차시표로 확인하므로 차시표가 읽힐 때만 본다
-  if (!reg.fails.length) { checkWithheld(out); checkUpdates(out); checkLivePrompts(out, lessons); }
+  if (!reg.fails.length) { checkWithheld(out); checkUpdates(out); checkLearningMap(out); checkLivePrompts(out, lessons); }
   for (const l of lessons) {
     checkFacts(l);
     checkWords(l);

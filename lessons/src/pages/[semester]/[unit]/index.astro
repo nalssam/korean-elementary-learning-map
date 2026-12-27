@@ -1,19 +1,20 @@
 ---
 // 단원 페이지 (/<학기>/<단원>/, R45). 학기 페이지와 같은 목차를 곁에 두고,
-// 머리(단원명, 교과서 쪽수, 차시 수, N/M 차시 공개, 접힌 성취기준) → 단원 자료 → 묶음 목록 → 앞뒤 단원 차례로 그린다.
+// 머리(단원명, 교과서 쪽수, 차시 수, N/M 차시 공개, 접힌 성취기준) → 단원 자료 → 묶음 목록 → 이어지는 배움 → 앞뒤 단원 차례로 그린다.
 // 단원 자료는 이번 빌드에 실린 단원 정리 묶음(role: review)의 카드·학습지와, 이 단원의 차시들에 붙은 수행평가지·단원평가지다. 명세와 곁자료에 없는 단원 자료를 만들어 내지 않는다 (docs/CONTRACT.md 6절).
-import { lessonRoute, lessonsLabel, loadRegistry, materialsOf, pagesLabel, semesterLabel, standardSummary, unitPages, unitProgress } from '#lib/content.ts';
+import { learningOf, lessonRoute, lessonsLabel, loadRegistry, materialsOf, pagesLabel, semesterLabel, standardSummary, unitPages, unitProgress } from '#lib/content.ts';
 import { LIVE_ROUTE, LIVE_TOOLS, gradeTone } from '#lib/site.ts';
 import SiteLayout from '#src/layouts/SiteLayout.astro';
 import { href } from '#src/lib/url.ts';
 import BookFrame from '#src/components/site/BookFrame.astro';
 import Fold from '#src/components/site/Fold.astro';
+import LearningLinks from '#src/components/site/LearningLinks.astro';
 import LiveRow from '#src/components/site/LiveRow.astro';
 import ProgressBar from '#src/components/site/ProgressBar.astro';
 import UnitBundles from '#src/components/site/UnitBundles.astro';
 import Kicker from '#src/components/site/ui/Kicker.astro';
 import ResourceCard from '#src/components/site/ui/ResourceCard.astro';
-import { progressText, semesterRows } from '#src/components/site/book.ts';
+import { mapAnchor, progressText, semesterRows } from '#src/components/site/book.ts';
 import { textbookLabel } from '#src/components/site/data.ts';
 import { standardCode } from '#src/components/site/format.ts';
 
@@ -32,6 +33,10 @@ const progress = unitProgress(semesterId, unit.no);
 const review = rows.find((r) => r.ref.role === 'review' && r.lesson);
 const unitItems = rows.flatMap((r) => (r.lesson ? materialsOf(r.lesson) : [])
   .filter((i) => i.kind === 'performance' || i.kind === 'unit_test' || (r === review && (i.kind === 'cards' || i.kind === 'worksheet'))));
+
+// 이어지는 배움 (R67). 배움 지도에 선이 없으면 칸을 두지 않는다.
+const learning = learningOf(unit.standards);
+const linked = learning.before.length + learning.after.length > 0;
 
 // 앞뒤 단원
 const prevUnit = units.find((u) => u.no === unit.no - 1);
@@ -81,6 +86,14 @@ const nextUnit = units.find((u) => u.no === unit.no + 1);
       text="이 단원을 배우며 반 전체의 생각을 묻고 모읍니다. 학생은 QR 코드로 들어옵니다."
       links={LIVE_TOOLS.filter((t) => t.mode !== 'quiz').map((t) => ({ label: t.label, href: `${href(LIVE_ROUTE.host)}?mode=${t.mode}` }))}
     />
+
+    {linked && (
+      <section class="sec" aria-labelledby="learning-title">
+        <h2 class="sec-title" id="learning-title">이어지는 배움</h2>
+        <p class="sec-note">앞에서 무엇을 배웠고 다음에 무엇을 배우는지 성취기준으로 이었습니다.{' '}<a class="book-map-go" href={`${href('/map/')}#${mapAnchor(`${semesterId}/${unit.no}`)}`}>배움 지도에서 보기</a></p>
+        <LearningLinks standards={unit.standards} />
+      </section>
+    )}
 
     {(prevUnit || nextUnit) && (
       <nav class="pager" aria-label="앞뒤 단원" data-pagefind-ignore>

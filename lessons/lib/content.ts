@@ -18,6 +18,7 @@
 //   9. 글 뽑기 (검사용)       childStrings · teacherStrings · recordStrings
 //  10. 플랫폼 페이지          catalog · materialsOf · readyKinds · formatLine · semesterProgress · unitProgress · lessonNeighbours · courseLine · stageFooter
 //                            slidePhase · thumbRoute · thumbFile · loadUpdates · visibleUpdates · loadLivePrompts
+//  11. 배움 지도              loadLearningMap · mapUnits · learningOf
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +37,8 @@ import { Updates } from '../schema/updates.ts';
 import type { UpdateEntry } from '../schema/updates.ts';
 import { Withheld } from '../schema/withheld.ts';
 import type { WithheldEntry } from '../schema/withheld.ts';
+import { LearningMap } from '../schema/learning-map.ts';
+import type { Strand } from '../schema/learning-map.ts';
 import { LivePrompts } from '../schema/live-prompts.ts';
 import { siteUrl } from './origin.ts';
 import { factSeal, fileSeal, lessonSeal, registrySeal as sealOfRegistry } from './seal.ts';
@@ -2046,4 +2049,88 @@ export function visibleUpdates(): VisibleUpdate[] {
     out.push({ ...u, links, draft: links.some((l) => l.draft) });
   }
   return out;
+}
+
+// ═════════════════════════════ 11. 배움 지도 (content/learning-map.yaml, R67) ═════════════════════════════
+
+export function learningMapFile(): string {
+  return path.join(contentDir(), 'learning-map.yaml');
+}
+
+/** 배움 지도의 단원 하나. 자리와 성취기준은 차시표에서 온다. */
+export interface MapUnit {
+  /** "5-2/1" */
+  key: string;
+  semester: string;
+  unit: RegistryUnit;
+  /** 이 단원이 든 갈래의 id. 배움 지도가 없으면 빈 글 */
+  strand: string;
+}
+
+/** 이어지는 단원 하나와 그 까닭 (선이 둘이면 까닭도 둘) */
+export interface MapLink {
+  unit: MapUnit;
+  whys: { from: string; to: string; why: string }[];
+}
+
+/**
+ * 배움 지도 (갈래와 선). 파일이 없으면 둘 다 빈 목록이다.
+ * 모든 단원이 한 갈래에 한 번씩 들어가고, 선은 차시표에서 앞선 단원의 성취기준에서 뒤 단원의 성취기준으로 간다. 어긋나면 SpecError 를 던진다.
+ */
+export function loadLearningMap(): Pick<LearningMap, 'strands' | 'links'> {
+  const file = learningMapFile();
+  if (!fs.existsSync(file)) return { strands: [], links: [] };
+  const stamp = `${mtime(file)}|${mtime(registryFile())}`;
+  const hit = cache.get(file);
+  if (hit && hit.stamp === stamp) return hit.value as LearningMap;
+  const { data, lineOf } = parseSpecText<LearningMap>(LearningMap, fs.readFileSync(file, 'utf8'), file);
+  const issues: string[] = [];
+  const say = (at: (string | number)[], text: string) => issues.push(`${lineOf(at)}번째 줄 · ${at[0]}: ${text}`);
+  const units = unitOrder();
+  const home = new Map(units.flatMap((u, i) => u.unit.standards.map((c) => [c, i] as const)));
+  const placed = new Set<string>();
+  data.strands.forEach((s, si) => {
+    if (data.strands.findIndex((x) => x.id === s.id) !== si) say(['strands', si, 'id'], `갈래 id 가 겹칩니다: ${s.id}`);
+    s.units.forEach((key, ui) => {
+      if (!units.some((u) => u.key === key)) say(['strands', si, 'units', ui], `차시표(registry.yaml)에 없는 단원입니다: ${key}`);
+      if (placed.has(key)) say(['strands', si, 'units', ui], `한 단원은 한 갈래에만 넣습니다: ${key}`);
+      placed.add(key);
+    });
+  });
+  const left = units.filter((u) => !placed.has(u.key)).map((u) => u.key);
+  if (left.length) say(['strands'], `어느 갈래에도 없는 단원입니다: ${left.join(', ')}`);
+  data.links.forEach((l, i) => {
+    const ends = [l.from, l.to].map((code) => home.get(code));
+    (['from', 'to'] as const).forEach((k, n) => { if (ends[n] === undefined) say(['links', i, k], `차시표의 단원에 없는 성취기준입니다: ${l[k]}`); });
+    if (ends[0] !== undefined && ends[1] !== undefined && ends[0] >= ends[1]) say(['links', i], `선은 먼저 배우는 단원에서 나중에 배우는 단원으로 긋습니다: ${l.from} → ${l.to}`);
+    if (data.links.findIndex((x) => x.from === l.from && x.to === l.to) !== i) say(['links', i], `같은 선이 두 번 있습니다: ${l.from} → ${l.to}`);
+  });
+  if (issues.length) throw new SpecError(file, issues);
+  cache.set(file, { stamp, value: data });
+  return data;
+}
+
+/** 차시표의 단원을 배우는 차례대로 (3-1 의 1단원부터) */
+function unitOrder(): { key: string; semester: string; unit: RegistryUnit }[] {
+  return loadRegistry().semesters.flatMap((s) => s.units.map((unit) => ({ key: `${s.id}/${unit.no}`, semester: s.id, unit })));
+}
+
+/** 배움 지도의 단원 전부, 배우는 차례대로 */
+export function mapUnits(): MapUnit[] {
+  const strandOf = new Map(loadLearningMap().strands.flatMap((s: Strand) => s.units.map((key) => [key, s.id] as const)));
+  return unitOrder().map((u) => ({ ...u, strand: strandOf.get(u.key) ?? '' }));
+}
+
+/**
+ * 성취기준들의 앞에서 배운 것과 다음에 배울 것을 단원으로 묶어 준다 (배우는 차례대로).
+ * 단원 페이지는 단원의 성취기준을, 차시 자료실은 그 차시의 성취기준을 준다. 이어진 것이 없으면 둘 다 빈 목록이다.
+ */
+export function learningOf(standards: readonly string[]): { before: MapLink[]; after: MapLink[] } {
+  const own = new Set(standards);
+  const units = mapUnits();
+  const side = (mine: 'from' | 'to', other: 'from' | 'to'): MapLink[] => {
+    const links = loadLearningMap().links.filter((l) => own.has(l[mine]));
+    return units.map((unit) => ({ unit, whys: links.filter((l) => unit.unit.standards.includes(l[other])) })).filter((x) => x.whys.length > 0);
+  };
+  return { before: side('to', 'from'), after: side('from', 'to') };
 }

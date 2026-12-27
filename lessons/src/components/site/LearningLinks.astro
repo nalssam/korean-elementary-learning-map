@@ -1,0 +1,61 @@
+---
+// 이어지는 배움 (R67): 성취기준들의 앞에서 배운 것과 다음에 배울 것을 단원 상자로 보여 준다.
+// 배움 지도(/map/), 단원 페이지, 차시 자료실의 접힌 상자가 같이 쓴다. 자료는 content/learning-map.yaml 이고 셈은 learningOf() 가 한다.
+// 상자의 색은 학년의 색이다 (R60). 학년과 단원은 늘 글로도 적는다.
+import { learningOf, semesterLabel } from '#lib/content.ts';
+import type { MapLink } from '#lib/content.ts';
+import { gradeTone } from '#lib/site.ts';
+import { href } from '#src/lib/url.ts';
+import { mapAnchor } from './book.ts';
+
+interface Props {
+  standards: readonly string[];
+  /** 상자를 누르면 가는 곳. map 은 배움 지도 안의 그 단원 자리, unit 은 단원 페이지 */
+  to?: 'unit' | 'map';
+  /** 두 묶음의 제목 단계 */
+  heading?: 'h3' | 'h4';
+}
+const { standards, to = 'unit', heading: H = 'h3' } = Astro.props;
+const { before, after } = learningOf(standards);
+const sides: { id: string; title: string; none: string; links: MapLink[] }[] = [
+  { id: 'before', title: '앞에서 배운 것', none: '지도에 앞에서 이어지는 단원이 없습니다. 여기에서 시작합니다.', links: before },
+  { id: 'after', title: '다음에 배울 것', none: '지도에 뒤로 이어지는 단원이 없습니다. 초등학교에서는 여기에서 맺습니다.', links: after },
+];
+const goes = (x: MapLink) => (to === 'map' ? `#${mapAnchor(x.unit.key)}` : href(`/${x.unit.key}/`));
+---
+<div class="ll">
+  {sides.map((side) => (
+    <div class="ll-side" data-side={side.id}>
+      <H class="ll-title">{side.title}</H>
+      {side.links.length === 0 ? <p class="ll-none">{side.none}</p> : (
+        <ul class="ll-list">
+          {side.links.map((x) => (
+            <li>
+              <a class="ll-box" data-tone={gradeTone(x.unit.semester)} href={goes(x)}>
+                <span class="ll-where">{semesterLabel(x.unit.semester)} {x.unit.unit.no}단원</span>
+                <span class="ll-name">{x.unit.unit.title}</span>
+                {x.whys.map((w) => <span class="ll-why">{w.why}</span>)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  ))}
+</div>
+
+<style>
+  .ll { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--s5); }
+  .ll-title { margin: 0 0 var(--s2); font-size: var(--fs-md); font-weight: 800; }
+  .ll-list { display: grid; gap: var(--s3); }
+  .ll-none { color: var(--gray); font-size: var(--fs-sm); }
+  .ll-box { display: grid; gap: var(--s1); padding: var(--s4); border: 3px solid transparent; border-radius: var(--radius); background: var(--tone, var(--paper)); color: var(--navy); text-decoration: none; }
+  .ll-box:hover, .ll-box:focus-visible { border-color: var(--navy); color: var(--navy); }
+  .ll-box[data-tone='yellow'] { --tone: var(--box-yellow); }
+  .ll-box[data-tone='green'] { --tone: var(--box-green); }
+  .ll-box[data-tone='blue'] { --tone: var(--box-blue); }
+  .ll-box[data-tone='purple'] { --tone: var(--box-purple); }
+  .ll-where { font-size: var(--fs-sm); font-weight: 700; }
+  .ll-name { font-size: var(--fs-md); font-weight: 800; line-height: 1.35; }
+  .ll-why { font-size: var(--fs-sm); line-height: 1.5; }
+</style>

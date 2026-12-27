@@ -121,7 +121,7 @@ export const LESSON_STATE_LABEL = { published: '공개', draft: '초안', planne
 export const UPDATE_LABEL = { new: '새 자료', fix: '고침', notice: '알림' } as const satisfies Record<UpdateKind, string>;
 
 /** 페이지마다 머리의 길잡이에서 aria-current 를 붙일 자리 */
-export type NavKey = 'home' | 'textbook' | 'types' | 'live' | 'updates' | 'status' | 'about' | 'my' | 'licence' | 'report';
+export type NavKey = 'home' | 'textbook' | 'types' | 'live' | 'map' | 'updates' | 'status' | 'about' | 'my' | 'licence' | 'report';
 
 /**
  * 머리의 길잡이 (R61), 이 차례대로 셋뿐이다. route 는 base 없는 사이트 안 경로라 href() 를 씌운다.
@@ -141,6 +141,7 @@ export const NAV_TOOLS = {
 /** 바닥글 첫 줄의 링크 (R54, R61). 머리에 없는 페이지는 모두 여기에 있다. */
 export const FOOT_LINKS = [
   { key: 'about', label: '소개', route: '/about/' },
+  { key: 'map', label: '배움 지도', route: '/map/' },
   { key: 'updates', label: '업데이트', route: '/updates/' },
   { key: 'status', label: '제작 현황', route: '/status/' },
   { key: 'licence', label: '이용 조건', route: '/licence/' },

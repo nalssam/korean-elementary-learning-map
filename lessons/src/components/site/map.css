@@ -1,0 +1,73 @@
+/* 배움 지도 (/map/, R67). 줄은 갈래, 칸은 학년. 상자는 학년의 색이고 (R60), 상자 위의 글자는 모두 남색이다. */
+.mp { display: grid; gap: var(--s6); margin-top: var(--s6); scroll-margin-top: var(--s4); }
+.mp :is([data-tone='yellow']) { --tone: var(--box-yellow); }
+.mp :is([data-tone='green']) { --tone: var(--box-green); }
+.mp :is([data-tone='blue']) { --tone: var(--box-blue); }
+.mp :is([data-tone='purple']) { --tone: var(--box-purple); }
+.mp-empty { margin-top: var(--s5); }
+
+.mp-board { position: relative; display: grid; gap: var(--s5); align-content: start; }
+.mp-lines { display: none; }
+.mp-grades { display: none; }
+.mp-strand { position: relative; }
+.mp-strand-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin-bottom: var(--s2); }
+.mp-strand-title { margin: 0; font-size: var(--fs-lg); font-weight: 800; }
+.mp-strand-note { font-size: var(--fs-sm); color: var(--gray); }
+.mp-row { display: grid; gap: var(--s2); }
+.mp-cell { display: grid; align-content: start; gap: var(--s2); }
+.mp-cell.is-empty { display: none; }
+.mp-unit { position: relative; display: grid; gap: 2px; padding: var(--s3) var(--s4); border: 3px solid transparent; border-radius: var(--radius); background: var(--tone); color: var(--navy); text-decoration: none; }
+.mp-unit:hover, .mp-unit:focus-visible { border-color: var(--navy); color: var(--navy); }
+.mp-unit-where { font-size: var(--fs-xs); font-weight: 700; }
+.mp-unit-name { font-size: var(--fs-md); font-weight: 800; line-height: 1.3; }
+.mp-unit-mark { justify-self: start; margin-top: var(--s1); padding: 1px var(--s2); border-radius: var(--radius-pill); background: var(--card); font-size: var(--fs-xs); font-weight: 800; }
+.mp-unit-mark:empty { display: none; }
+
+/* 고른 단원은 남색 상자, 이어진 단원은 굵은 테두리와 표, 나머지는 색을 옅게. 글자는 흐리게 하지 않는다. */
+.mp[data-ready] .mp-unit[data-state='on'] { border-color: var(--navy); background: var(--navy); color: var(--card); }
+.mp[data-ready] .mp-unit[data-state='on'] .mp-unit-mark { color: var(--navy); }
+.mp[data-ready] .mp-unit[data-state='before'] { border-color: var(--teal); }
+.mp[data-ready] .mp-unit[data-state='before'] .mp-unit-mark { color: var(--teal); }
+.mp[data-ready] .mp-unit[data-state='after'] { border-color: var(--coral); }
+.mp[data-ready] .mp-unit[data-state='after'] .mp-unit-mark { color: var(--coral); }
+.mp[data-ready] .mp-unit[data-state='off'] { background: color-mix(in srgb, var(--tone) 38%, var(--card)); }
+.mp[data-ready] .mp-unit[data-state='off']:hover { background: var(--tone); }
+
+.mp-panels { display: grid; gap: var(--s7); align-content: start; }
+.mp-panel { display: grid; gap: var(--s5); align-content: start; scroll-margin-top: var(--s4); }
+.mp-panel[hidden] { display: none; }
+.mp-panel:focus { outline: none; }
+.mp-panel-head { display: grid; gap: var(--s2); padding: var(--s5); border-radius: var(--radius); background: var(--tone); }
+.mp-panel-where { font-size: var(--fs-sm); font-weight: 700; }
+.mp-panel-title { margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.mp-codes { display: grid; gap: var(--s1); font-size: var(--fs-sm); line-height: 1.5; }
+.mp-code { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mp-go { justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); margin-top: var(--s2); padding: 0 var(--s5); border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--navy); color: var(--card); font-weight: 800; text-decoration: none; }
+.mp-go:hover { background: var(--card); color: var(--navy); }
+.mp-back a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+.mp-about { max-width: 46rem; margin-top: var(--s7); padding-top: var(--s5); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.mp-about-title { margin: 0 0 var(--s3); font-size: var(--fs-md); font-weight: 800; }
+
+/* 태블릿부터: 학년 네 칸. 안내는 아직 지도 아래에 있다 */
+@media (min-width: 760px) {
+  .mp-grades, .mp-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+  .mp-grades { margin-bottom: calc(-1 * var(--s3)); }
+  .mp-grades li { padding: var(--s1) 0; border-radius: var(--radius-pill); background: var(--tone); font-weight: 800; text-align: center; }
+  .mp-cell.is-empty { display: block; }
+  .mp-unit { padding: var(--s3); }
+}
+/* 넓은 화면: 왼쪽에 지도, 오른쪽에 안내 */
+@media (min-width: 1100px) {
+  .mp-grades, .mp-row { gap: var(--s5); }
+  .mp[data-ready] { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; gap: var(--s5); }
+  .mp[data-ready] .mp-panels { position: sticky; top: var(--mp-top, var(--s4)); }
+  .mp[data-ready] .mp-lines { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .mp[data-ready] .mp-back { display: none; }
+  .mp-lines path { fill: none; stroke-width: 4; stroke-linecap: round; }
+  .mp-lines path[data-side='before'] { stroke: var(--teal); }
+  .mp-lines path[data-side='after'] { stroke: var(--coral); }
+}
+@media print {
+  .mp-lines, .mp-back, .mp-go { display: none; }
+}

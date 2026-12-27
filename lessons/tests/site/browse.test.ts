@@ -173,7 +173,7 @@ test('차시 자료실(실제 5-2/1/01): 전에 있던 링크가 모두 있다',
       assert.ok(r.includes(`<a href="#${s.id}" data-guide-link>${s.label}</a>`), `왼쪽 길잡이에 ${s.label} 이 없습니다`);
       assert.ok(html.includes(`id="${s.id}"`), `${s.id} 자리가 없습니다`);
     }
-    assert.deepEqual(sections.map((s) => s.label), ['준비물', '수업 흐름', '문항과 정답', '학습지 풀이', '예상되는 오개념', '평가', '교사 메모', '사실과 출처', '그림 출처']);
+    assert.deepEqual(sections.map((s) => s.label), ['준비물', '수업 흐름', '문항과 정답', '학습지 풀이', '예상되는 오개념', '평가', '교사 메모', '이어지는 배움', '사실과 출처', '그림 출처']);
     // 좁은 화면의 길잡이는 교사용 안내 머리에 있다
     const guide = html.slice(html.indexOf('<nav class="guide-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="guide-nav"')));
     assert.equal(count(guide, /data-guide-link/g), sections.length);

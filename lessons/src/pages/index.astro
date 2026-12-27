@@ -91,6 +91,10 @@ const ways = [
       <p class="hm-note">학기를 고르면 단원과 차시를 교과서 차례대로 보여 줍니다.</p>
     </div>
     <SemesterTiles />
+    <a class="hm-map" href={href('/map/')}>
+      <span class="hm-map-name">배움 지도</span>
+      <span class="hm-map-text">단원과 단원이 3학년부터 6학년까지 어떻게 이어지는지 한눈에 봅니다.</span>
+    </a>
   </section>
 
   <section class="hm-sec" aria-labelledby="kinds-title" data-pagefind-ignore>
@@ -216,6 +220,12 @@ const ways = [
   .hm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s2) var(--s5); margin-bottom: var(--s4); }
   .hm-title { font-size: var(--fs-2xl); font-weight: var(--fw-heading); line-height: 1.2; letter-spacing: -0.02em; }
   .hm-note { max-width: 28rem; font-size: var(--fs-sm); color: var(--gray); }
+  /* 배움 지도로 가는 넓은 상자 (R67). 학년의 네 색을 쓰는 타일들 아래에 흰 상자로 둔다 */
+  .hm-map { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); margin-top: var(--s4); padding: var(--s4) var(--s5); border: 3px solid var(--navy); border-radius: var(--radius); background: var(--card); color: var(--navy); text-decoration: none; }
+  .hm-map:hover, .hm-map:focus-visible { background: var(--navy); color: var(--card); }
+  .hm-map::after { content: ''; align-self: center; width: 0.6rem; height: 0.6rem; margin-left: auto; border-top: 3px solid currentColor; border-right: 3px solid currentColor; transform: rotate(45deg); }
+  .hm-map-name { font-size: var(--fs-lg); font-weight: 800; }
+  .hm-map-text { flex: 0 1 auto; font-size: var(--fs-md); }
   .hm-more { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
   .hm-more::after { content: ''; width: 0.4em; height: 0.4em; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); }
   .hm-more:hover { text-decoration: underline; }

@@ -86,7 +86,7 @@ test('sitemap.xml: 검색에 내놓는 페이지만, 온전한 주소로, 모두
     assert.ok(!noindex(read(pub, file)), `${u} 는 noindex 입니다`);
   }
   const has = (r: string) => assert.ok(locs.includes(`${ORIGIN}${BASE}${r}`), r);
-  for (const r of ['/', '/5-2/', '/5-2/1/', `/${ID}/`, '/types/', '/updates/', '/status/', '/about/', '/licence/']) has(r);
+  for (const r of ['/', '/5-2/', '/5-2/1/', `/${ID}/`, '/map/', '/types/', '/updates/', '/status/', '/about/', '/licence/']) has(r);
   // 초안인 묶음, 인쇄·수업 화면·퀴즈·웹 활동, 내 자료함, 오류 제보는 없다
   assert.ok(!locs.some((u) => /\/(slides|worksheet|cards|coloring|papercraft|quiz|play|my|report|404)\//.test(u)));
   assert.ok(!locs.some((u) => u.includes('/02-03/') || u.includes('/04/') || u.includes('/05/')));

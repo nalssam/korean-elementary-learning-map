@@ -39,7 +39,7 @@ test('사이트 이름과 길잡이 (R40, R54, R61)', () => {
   assert.deepEqual(NAV.map((n) => n.label), ['교과서 자료', '자료 종류', '함께하기']);
   assert.deepEqual(NAV.map((n) => ('route' in n ? n.route : undefined)), [undefined, '/types/', '/live/']);
   assert.deepEqual([NAV_TOOLS.search.label, NAV_TOOLS.my.label, NAV_TOOLS.my.route], ['찾기', '내 자료함', '/my/']);
-  assert.deepEqual(FOOT_LINKS.map((l) => l.label), ['소개', '업데이트', '제작 현황', '이용 조건', '오류 제보', '깃허브 저장소']);
+  assert.deepEqual(FOOT_LINKS.map((l) => l.label), ['소개', '배움 지도', '업데이트', '제작 현황', '이용 조건', '오류 제보', '깃허브 저장소']);
   const last = FOOT_LINKS.at(-1);
   assert.equal(last && 'url' in last ? last.url : undefined, SITE.repo);
 });
