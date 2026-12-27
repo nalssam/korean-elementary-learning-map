@@ -7,7 +7,7 @@ import mod, * as camp from '../../generators/papercraft/modules/makjip-camp.ts';
 import { analyse, bbox, BODY_W, DRAW_BOTTOM, LEGEND_H, len, MIN_TEXT, RULE, SVG_OPEN, textWidth, type Piece, type Pt, type Seg } from '../../generators/papercraft/net.ts';
 
 /** 명세의 texts 와 같은 '떠날 때' 세 문장 */
-const TEXTS = ['덮개를 벗깁니다.', '기둥 틀의 발이 닿은 네 곳에 연필로 동그라미를 그립니다.', '막집과 사라질 카드를 봉투에 넣습니다.'];
+const TEXTS = ['덮개를 벗깁니다.', '기둥이 닿은 네 곳에 연필로 동그라미를 그립니다.', '막집과 사라질 카드를 봉투에 넣습니다.'];
 const CASES: Record<string, string[]> = {
   '글 없음': [],
   '글 하나': ['막집을 거둡니다.'],
