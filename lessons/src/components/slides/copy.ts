@@ -220,6 +220,14 @@ export const STAGE_FIT = {
   pointsMedia: [48, 44, 40, 36],
   /** 그림 곁의 큰 질문 (제목이라 72 아래로는 내리지 않는다) */
   questionMedia: [80, 72],
+  /** 그림 있는 표지의 제목 (R68. 제목이라 72 아래로는 내리지 않는다) */
+  coverMedia: [104, 96, 88, 80, 72],
+  /** 그림 곁의 새 낱말 (R68). 풀이는 STAGE_SPOT.termMeaning 으로 쓴다 */
+  termMedia: [112, 96, 88],
+  /** 그림 있는 활동 장의 할 일 (R68) */
+  activityMedia: [48, 44, 40],
+  /** 그림 띠가 있는 마무리 장의 항목 (R68) */
+  closingMedia: [48, 44, 40],
 } as const;
 
 /**
@@ -239,7 +247,7 @@ export const STAGE_SIDE = {
    * 먼저 이 줄 수를 넘지 않는 짜임을 찾는다 (항목 하나, 질문 제목). 좁은 칸에서 항목이 세 줄로 쪼개지면 읽기 어렵다.
    * 이때 그림 칸은 가장 좁은 후보까지 줄이지 않는다. 어느 짜임도 이것을 지킬 수 없으면 줄 수를 보지 않고 다시 고른다.
    */
-  maxLines: { points: 2, question: 3, compare: 2 },
+  maxLines: { points: 2, question: 3, compare: 2, cover: 3, term: 2 },
 } as const;
 
 /**
@@ -257,6 +265,30 @@ export function sideCandidates(sizes: readonly number[]): [number, number][] {
     ...small.map((z): [number, number] => [STAGE_SIDE.picture.at(-1)!, z]),
   ];
 }
+
+/**
+ * 표지·새 낱말·활동·마무리 장의 그림 (R68). 명세에 media 를 적은 장에만 그리고, 적지 않은 장의 짜임은 그대로다.
+ * 표지와 낱말 장은 질문 장과 같은 방법(STAGE_SIDE, side_plan)으로 고르되, 글이 길어 그림 칸을 더 좁게까지 해 본다.
+ */
+export const STAGE_SPOT = {
+  /** [그림 칸 폭, 제목 크기] 차례 */
+  cover: [[864, 104], [760, 104], [760, 96], [760, 88], [640, 88], [640, 80], [640, 72]],
+  term: [[864, 112], [720, 112], [720, 96], [720, 88], [600, 96], [600, 88]],
+  /** 표지의 그림과 아래 줄(단원·차시) 사이 */
+  coverFoot: 40,
+  /** 그림 곁의 낱말 풀이 글자 */
+  termMeaning: 48,
+  /** 낱말 장의 두 그림(위아래)과 활동 장의 두 그림(나란히) 사이 */
+  pair: 24,
+  /** 활동 장의 오른쪽 칸: 위에 시간과 준비물 띠, 아래에 그림 */
+  activity: { width: 864, gap: 32, time: 260, timeGap: 48, padY: 24, padX: 40, item: 40 },
+  /** 마무리 장의 그림 띠. 칸은 셋(그림이 넷이면 넷)으로 고르게 나누고 왼쪽부터 채운다. 글을 줄여서라도 keep 높이를 지킨다 */
+  strip: { height: 320, keep: 300, gap: 36, top: 44 },
+} as const;
+
+/** 마무리 장의 그림 띠 아래에 한 번만 찍는 출처 표시. 그림이 좁아 저마다의 출처가 여러 줄로 쪼개지는 것을 막는다 */
+export const stripCredit = (credits: readonly string[]): string =>
+  new Set(credits).size === 1 ? credits[0] : `왼쪽부터 ${credits.join(' / ')}`;
 
 /**
  * 그림 넷을 2 × 2 로 놓는 단계 장 (R22). 칸마다 위에 머리 한 줄(단계 표와 단계 글), 그 아래에 그림을 둔다 (그림 상자는 그려진 그림에 꼭 맞고 폭 500px 이상, R36).

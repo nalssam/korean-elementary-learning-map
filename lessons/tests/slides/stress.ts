@@ -2,6 +2,7 @@
 // 시험용 두 차시 묶음(5-2/1/02-03)의 복사본을 고쳐 만든다. 1번 장과 7번 장부터 끝까지를 이 장들로 바꾼다.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ACTIVITY_MEDIA } from '#schema/lesson.ts';
 import { longText } from './helpers.ts';
 
 type Raw = Record<string, any>;
@@ -96,8 +97,24 @@ function stressSlides(): Raw[] {
   ];
 }
 
-/** 시험용 명세 복사본(dir)의 두 차시 묶음을 넘침 시험용으로 고친다. 고친 뒤의 장 수를 돌려준다. */
-export function makeStress(dir: string, raw: Raw): number {
+/** 표지·낱말·활동·마무리 장의 그림 (R68). 가장 긴 글과 꼴이 다른 그림(보통, 가로로 긴 것, 세로로 긴 것), 그리고 보통 길이의 글 */
+export function spotSlides(): Raw[] {
+  const pts = (n: number, len: number, seed = 0) => Array.from({ length: n }, (_, i) => L(len, seed + i * 2));
+  const { instructions, chars, materials, materialChars } = ACTIVITY_MEDIA;
+  return [
+    ...['labelled', 'wide', 'tall'].map((media) => ({ layout: 'title', title: L(30, 10), subtitle: L(40, 11), media })),
+    { layout: 'title', title: '떠난 자리에 무엇이 남았을까?', media: 'sample' },
+    ...[['labelled'], ['tall'], ['wide', 'labelled']].map((media) => ({ layout: 'term', term: L(14), example: L(60, 8), media })),
+    { layout: 'activity', title: L(30, 9), instructions: pts(instructions, chars), minutes: 40, materials: pts(materials, materialChars), media: ['labelled'] },
+    { layout: 'activity', title: L(30, 9), instructions: pts(instructions, chars), media: ['labelled', 'tall'] },
+    { layout: 'activity', title: '이제 이곳을 떠납니다', instructions: ['덮개를 벗깁니다.'], materials: ['학습지'], media: ['wide'] },
+    { layout: 'closing', title: L(30, 12), points: pts(3, 40), media: ['labelled', 'tall', 'wide', 'sample'] },
+    { layout: 'closing', title: '오늘 본 것', media: ['sample'] },
+  ];
+}
+
+/** 시험용 명세 복사본(dir)의 두 차시 묶음을 넘침 시험용으로 고친다. slides 는 앞의 여섯 장 뒤에 넣을 장들이다. 고친 뒤의 장 수를 돌려준다. */
+export function makeStress(dir: string, raw: Raw, slides: Raw[] = stressSlides()): number {
   const media = path.join(dir, ...STRESS_ID.split('/'), 'media');
   fs.writeFileSync(path.join(media, 'wide.svg'), svg(1600, 400));
   fs.writeFileSync(path.join(media, 'tall.svg'), svg(400, 1600));
@@ -123,7 +140,7 @@ export function makeStress(dir: string, raw: Raw): number {
   );
   // 1번 장(표지)도 가장 긴 글로
   raw.slides[0] = { layout: 'title', title: L(30), subtitle: L(40, 1) };
-  raw.slides = [...raw.slides.slice(0, 6), ...stressSlides()];
+  raw.slides = [...raw.slides.slice(0, 6), ...slides];
   const last = raw.flow[raw.flow.length - 1];
   last.slides = [7, raw.slides.length];
   return raw.slides.length;

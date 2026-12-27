@@ -26,6 +26,8 @@ export const PERIOD_MINUTES = 40;
 export const SLIDES_PER_LESSON = 24;
 /** 수업 화면의 passage 장 한 장에 들어가는 읽기 자료 (1920 × 1080, 제목 72px·본문 44px 로 재 본 값: 문단 셋에 360자, 문단 넷에 300자는 들어가고 문단 넷에 480자는 넘친다) */
 export const PASSAGE_SLIDE = { paragraphs: 4, chars: 300 } as const;
+/** 그림(media)을 실은 활동 장에 들어가는 글 (R68. 1920 × 1080 에서 재 본 값) */
+export const ACTIVITY_MEDIA = { instructions: 4, chars: 30, materials: 4, materialChars: 8 } as const;
 
 // ───────────────────────────── 사실과 출처 ─────────────────────────────
 
@@ -225,13 +227,13 @@ export const Slide = z.discriminatedUnion('layout', [
   /** 읽기 자료 한 편. 한 장에 들어가는 글은 PASSAGE_SLIDE 까지다 (문단 4개, 모두 300자). 더 긴 글은 학습지에만 싣거나 둘로 나눈다. */
   so({ layout: z.literal('passage'), passage: Slug, ...slideBase }),
   /**
-   * 활동 안내. media 는 활동하는 동안 띄워 두고 볼 그림 1~2장이다.
-   * 적지 않으면 같은 흐름 단계의 앞 장 그림을 이어 싣고, 빈 목록([])이면 이어 싣지 않는다.
+   * 활동 안내. media 는 활동하는 동안 띄워 두고 볼 그림 1~2장이다. 적은 때만 실린다 (빈 목록은 적지 않은 것과 같다. R68).
+   * 그림을 실으면 글이 들어갈 칸이 좁아져 ACTIVITY_MEDIA 까지만 적는다.
    */
   so({ layout: z.literal('activity'), title: T(30), instructions: z.array(T(40)).min(1).max(5), minutes: z.number().int().min(1).max(PERIOD_MINUTES).optional(), materials: z.array(T(12)).max(6).default([]), media: z.array(MediaRef).max(2).optional(), ...slideBase }),
   /** 퀴즈 문항 하나 (quiz.items 의 순서 번호, 1부터) */
   so({ layout: z.literal('quiz'), item: z.number().int().min(1), ...slideBase }),
-  /** 마무리. media 는 오늘 본 것을 되짚는 그림의 띠, 4장까지다. 적지 않으면 앞 장의 사진에서 고르고, 빈 목록([])이면 띠를 두지 않는다. */
+  /** 마무리. media 는 오늘 본 것을 되짚는 그림의 띠, 4장까지다. 적은 때만 띠를 둔다 (빈 목록은 적지 않은 것과 같다. R68). */
   so({ layout: z.literal('closing'), title: T(30), points: z.array(T(40)).max(3).default([]), media: z.array(MediaRef).max(4).optional(), ...slideBase }),
 ]);
 export type Slide = z.infer<typeof Slide>;
@@ -705,6 +707,16 @@ export const Lesson = LessonShape.superRefine((l, ctx) => {
   // 한 장에 같은 그림을 두 번 싣지 않는다
   l.slides.forEach((s, i) => {
     if ('media' in s && Array.isArray(s.media)) for (const d of dups(s.media)) issue(['slides', i, 'media'], `같은 그림을 두 번 적었습니다: ${d}`);
+  });
+
+  // 그림을 함께 띄우는 활동 장은 할 일이 장 폭의 반이 안 되는 칸에 놓인다. 글이 더 길면 그림이 작아지거나 글이 넘친다 (R68).
+  l.slides.forEach((s, i) => {
+    if (s.layout !== 'activity' || !s.media?.length) return;
+    const lead = '활동 장에 그림(media)을 실으면';
+    if (s.instructions.length > ACTIVITY_MEDIA.instructions) issue(['slides', i, 'instructions'], `${lead} 할 일은 ${ACTIVITY_MEDIA.instructions}개까지 들어갑니다 (지금 ${s.instructions.length}개). 할 일을 줄이거나 그림을 앞 장으로 옮깁니다`);
+    s.instructions.forEach((t, n) => { if (t.length > ACTIVITY_MEDIA.chars) issue(['slides', i, 'instructions', n], `${lead} 할 일 하나는 ${ACTIVITY_MEDIA.chars}자까지 들어갑니다 (지금 ${t.length}자)`); });
+    if (s.materials.length > ACTIVITY_MEDIA.materials) issue(['slides', i, 'materials'], `${lead} 준비물은 ${ACTIVITY_MEDIA.materials}개까지 들어갑니다 (지금 ${s.materials.length}개)`);
+    s.materials.forEach((t, n) => { if (t.length > ACTIVITY_MEDIA.materialChars) issue(['slides', i, 'materials', n], `${lead} 준비물 이름은 ${ACTIVITY_MEDIA.materialChars}자까지 들어갑니다 (지금 ${t.length}자)`); });
   });
 
   // 수업 화면 한 장(1920 × 1080, 본문 44px 이상)에 들어가는 읽기 자료의 길이. PPTX 는 넘침을 스스로 잡지 못한다.

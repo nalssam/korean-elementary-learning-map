@@ -1,21 +1,31 @@
 ---
 // 새 낱말 하나. 풀이는 terms.new 에서 가져온다 (termMeaning).
+// 명세에 media 를 적으면 오른쪽에 그 낱말이 가리키는 그림을 둔다 (R68). 두 장이면 위아래로 놓는다.
 import { keepParticle } from '#lib/site.ts';
 import { termMeaning } from '#lib/content.ts';
-import { SLIDE_COPY } from './copy.ts';
+import Media from '#src/components/Media.astro';
+import { SLIDE_COPY, STAGE_FIT, STAGE_SIDE, STAGE_SPOT } from './copy.ts';
 import type { SlideProps } from './types.ts';
 
 type Props = SlideProps<'term'>;
 const { lesson, slide } = Astro.props;
+const media = slide.media ?? [];
+const plan = media.length ? STAGE_SPOT.term : undefined;
+const fit = STAGE_FIT.termMedia;
 ---
-<div class="sl-term">
-  <p class="sl-kicker">{SLIDE_COPY.term}</p>
-  <h2 class="sl-term-word">{keepParticle(slide.term)}</h2>
-  <p class="sl-term-meaning">{keepParticle(termMeaning(lesson, slide.term))}</p>
-  {slide.example && (
-    <div class="sl-box">
-      <p class="sl-box-label">{SLIDE_COPY.example}</p>
-      <p class="sl-box-text">{keepParticle(slide.example)}</p>
-    </div>
-  )}
+<div class:list={['sl-term', plan && 'has-media sl-side']} data-fit={plan && fit.join(' ')} data-side={plan && JSON.stringify(plan)}
+  data-max-lines={plan && STAGE_SIDE.maxLines.term} style={plan && `--fit: ${fit.at(-1)}; --pic: ${plan.at(-1)![0]}`}>
+  <div class="sl-term-text">
+    <p class="sl-kicker">{SLIDE_COPY.term}</p>
+    <h2 class:list={['sl-term-word', plan && 'sl-fit']}>{keepParticle(slide.term)}</h2>
+    <p class="sl-term-meaning">{keepParticle(termMeaning(lesson, slide.term))}</p>
+    {slide.example && (
+      <div class="sl-box">
+        <p class="sl-box-label">{SLIDE_COPY.example}</p>
+        <p class="sl-box-text">{keepParticle(slide.example)}</p>
+      </div>
+    )}
+  </div>
+  {media.length === 1 && <Media lesson={lesson} id={media[0]} caption={false} class="sl-media sl-side-media" />}
+  {media.length > 1 && <div class="sl-side-media sl-pair">{media.map((id) => <Media lesson={lesson} id={id} caption={false} class="sl-media" />)}</div>}
 </div>

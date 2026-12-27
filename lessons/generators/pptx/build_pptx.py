@@ -65,6 +65,8 @@ class Ctx:
         # 글 곁에 그림 하나를 두는 장의 짜임 (copy.ts 의 STAGE_SIDE, sideCandidates)과 2 × 2 단계 장의 머리 글 크기 (STAGE_STEPS)
         self.side = data.get('side')
         self.steps = data.get('steps')
+        # 표지·새 낱말·활동·마무리 장의 그림 (copy.ts 의 STAGE_SPOT, R68)
+        self.spot = data.get('spot')
         # 단계 머리말이 있는 장의 머리 (copy.ts 의 STAGE_PHASE, R55)
         self.phase = data.get('phase')
 
@@ -281,9 +283,10 @@ def fit_box(m, w, h):
     return m['width'] * k, m['height'] * k
 
 
-def picture(ctx, s, m, x, y, w, h, credit=True, valign='m'):
+def picture(ctx, s, m, x, y, w, h, credit=True, valign='m', align='c'):
     """그림을 틀(x, y, w, h) 안에 원본 비율 그대로 넣는다 (자르지도 늘이지도 않는다). 출처 표시는 그림 바로 아래 가운데.
-    valign='b' 는 그림과 출처 표시를 틀의 아래 끝에 붙인다 (견주기 장의 두 그림: 출처 표시가 같은 높이에 선다).
+    valign='t' 는 그림을 틀의 위 끝에 붙인다 (활동 장: 시간과 준비물 띠 바로 아래). valign='b' 는 그림과 출처 표시를 틀의 아래 끝에 붙인다 (견주기 장의 두 그림: 출처 표시가 같은 높이에 선다).
+    align='l' 은 왼쪽 끝에 붙인다 (마무리 장의 그림 띠).
     사진(kind: photo)에는 --line 색의 가는 선(0.5pt, 무대 1px)을 두른다 (R26. 옅은 하늘이 바탕에 녹지 않게).
     돌려주는 값: 실제로 차지한 (y 시작, y 끝)"""
     ch = credit_h(ctx, m, w) if credit else 0
@@ -293,7 +296,7 @@ def picture(ctx, s, m, x, y, w, h, credit=True, valign='m'):
     iw, ih = m['width'], m['height']
     k = min(w / iw, bh / ih)
     pw, ph = iw * k, ih * k
-    px, py = x + (w - pw) / 2, (y + h - ch - ph) if valign == 'b' else y + (h - ch - ph) / 2
+    px, py = x + (w - pw) * (0 if align == 'l' else 0.5), y + (h - ch - ph) * {'t': 0, 'm': 0.5, 'b': 1}[valign]
     # 폭과 높이를 원본 비율대로 계산해 함께 준다 (한쪽만 주면 python-pptx 가 반올림한 값으로 다시 셈한다)
     pic = s.shapes.add_picture(m['file'], E(px), E(py), E(pw), E(ph))
     pic._element.nvPicPr.cNvPr.set('descr', m['alt'])
@@ -363,19 +366,32 @@ def lay_cover(ctx, s, sl, L):
         hline(ctx, s, PAD_X, foot_top, W - PAD_X, foot_top)
         text(ctx, s, PAD_X, foot_top + 28, CW, mh, meta, T['meta'], 'navy')
     kh = T['label'] * 1.3
-    th = text_h(ctx, sl['title'], T['cover'], CW, 1.2, True)
-    sh = text_h(ctx, sl['subtitle'], T['coverSub'], CW, 1.35) if sl.get('subtitle') else 0
-    total = 10 + 40 + kh + 24 + th + (32 + sh if sh else 0)
-    y = PAD_T + (foot_top - PAD_T - total) / 2
+
+    def measure(tw, size):
+        h = 10 + 40 + kh + 24 + text_h(ctx, sl['title'], size, tw, 1.2, True)
+        if sl.get('subtitle'):
+            h += 32 + text_h(ctx, sl['subtitle'], T['coverSub'], tw, 1.35)
+        return h, len(wrap(ctx, sl['title'], size, tw, True))
+    media = sl.get('media')
+    size, tw, area = T['cover'], CW, foot_top - PAD_T
+    if media:
+        # 그림 있는 표지 (R68): 글은 왼쪽, 그림은 오른쪽. 글이 그림보다 높아도 둘의 가운데 높이를 맞춘다
+        area -= ctx.spot['coverFoot']
+        pic, size = side_plan(ctx, 'cover', measure, area)
+        _, _, tw = side_place(ctx, s, media, pic, size, PAD_T, area, measure, 'cover', top_align=False)
+    total, _ = measure(tw, size)
+    th = text_h(ctx, sl['title'], size, tw, 1.2, True)
+    sh = text_h(ctx, sl['subtitle'], T['coverSub'], tw, 1.35) if sl.get('subtitle') else 0
+    y = PAD_T + (area - total) / 2
     if y < PAD_T:
         raise Overflow('표지')
     box(ctx, s, PAD_X, y, 120, 10, fill='teal', line=None, radius=5)
     y += 50
-    text(ctx, s, PAD_X, y, CW, kh, sl['kicker'], T['label'], 'teal', True, 1.3)
+    text(ctx, s, PAD_X, y, tw, kh, sl['kicker'], T['label'], 'teal', True, 1.3)
     y += kh + 24
-    text(ctx, s, PAD_X, y, CW, th, sl['title'], T['cover'], 'navy', True, 1.2)
+    text(ctx, s, PAD_X, y, tw, th, sl['title'], size, 'navy', True, 1.2)
     if sh:
-        text(ctx, s, PAD_X, y + th + 32, CW, sh, sl['subtitle'], T['coverSub'], 'gray', lh=1.35)
+        text(ctx, s, PAD_X, y + th + 32, tw, sh, sl['subtitle'], T['coverSub'], 'gray', lh=1.35)
 
 
 def side_plan(ctx, kind, measure, area_h):
@@ -399,12 +415,13 @@ def side_plan(ctx, kind, measure, area_h):
     raise Overflow(f'{kind} 장의 글이 그림 곁에 들어가지 않습니다')
 
 
-def side_place(ctx, s, media, pic, size, top, area_h, measure):
+def side_place(ctx, s, media, pic, size, top, area_h, measure, kind=None, top_align=True):
     """그림을 오른쪽 칸에 크게 그리고, 글 덩어리를 그릴 (x, y, 폭) 을 돌려준다.
     그림이 칸의 높이에 걸려 칸보다 좁게 그려지면 그림 칸을 그림 폭까지 좁힌다 (가장 좁은 후보 아래로는 줄이지 않는다).
     글이 그림보다 높으면 위 끝을 맞추고 둘을 한 덩어리로 위아래 가운데에, 아니면 둘의 가운데 높이를 맞춘다 (웹 무대와 같다)."""
     S = ctx.side
-    narrow = min(p for k in S['candidates'] for p, _ in S['candidates'][k])
+    # kind 를 적지 않은 장(질문·항목·견주기)은 가장 좁은 칸이 모두 같다
+    narrow = min(p for p, _ in S['candidates'][kind or 'points'])
     ch = credit_h(ctx, media, pic)
     k = min(pic / media['width'], (area_h - ch) / media['height'])
     pw, ph = media['width'] * k, media['height'] * k
@@ -414,7 +431,7 @@ def side_place(ctx, s, media, pic, size, top, area_h, measure):
     tw = CW - S['gap'] - pic
     th, _ = measure(tw, size)
     px = W - PAD_X - pic
-    if th > ph + 1:
+    if top_align and th > ph + 1:
         group = max(th, ph + ch)
         y0 = top + (area_h - group) / 2
         picture(ctx, s, media, px, y0, pic, ph + ch)
@@ -739,22 +756,46 @@ def lay_steps(ctx, s, sl, L):
 
 def lay_term(ctx, s, sl, L):
     T = ctx.type
-    mw = 1500
+    media = sl.get('media') or []
+    # 그림 곁에서는 풀이를 조금 작게 쓴다 (R68)
+    meaning = ctx.spot['termMeaning'] if media else T['meaning']
     kh = T['label'] * 1.3 + 24
-    th = text_h(ctx, sl['term'], T['term'], CW, 1.15, True)
-    mh = text_h(ctx, sl['meaning'], T['meaning'], mw, 1.4)
     ex = sl.get('example')
-    eh = (T['label'] * 1.3 + 8 + text_h(ctx, ex, T['body'], mw - 80, 1.4) + 56) if ex else 0
-    # 쓰임 예 상자는 글상자 하나에 바탕을 칠하고 글에 맞춰 늘어나게 한다 (다른 글꼴로 열어 줄이 늘어도 글이 상자 밖으로 나가지 않는다)
-    total = kh + th + 40 + mh + (56 + eh if ex else 0)
-    y = PAD_T + (BOTTOM - PAD_T - total) / 2
-    if y < PAD_T:
+
+    def heights(tw, size):
+        mw = min(tw, 1500)
+        th = text_h(ctx, sl['term'], size, tw, 1.15, True)
+        mh = text_h(ctx, sl['meaning'], meaning, mw, 1.4)
+        eh = (T['label'] * 1.3 + 8 + text_h(ctx, ex, T['body'], mw - 80, 1.4) + 56) if ex else 0
+        return mw, th, mh, eh
+
+    def measure(tw, size):
+        _, th, mh, eh = heights(tw, size)
+        return kh + th + 40 + mh + (56 + eh if ex else 0), len(wrap(ctx, sl['term'], size, tw, True))
+    area = BOTTOM - PAD_T
+    if media:
+        pic, size = side_plan(ctx, 'term', measure, area)
+        if len(media) == 1:
+            _, y, tw = side_place(ctx, s, media[0], pic, size, PAD_T, area, measure, 'term')
+        else:
+            tw = CW - ctx.side['gap'] - pic
+            gap = ctx.spot['pair']
+            ph = (area - gap * (len(media) - 1)) / len(media)
+            for i, m in enumerate(media):
+                picture(ctx, s, m, W - PAD_X - pic, PAD_T + i * (ph + gap), pic, ph)
+            y = PAD_T + (area - measure(tw, size)[0]) / 2
+    else:
+        size, tw = T['term'], CW
+        y = PAD_T + (area - measure(tw, size)[0]) / 2
+    if y < PAD_T - 1:
         raise Overflow('낱말 장')
-    text(ctx, s, PAD_X, y, CW, T['label'] * 1.3, ctx.copy['slide']['term'], T['label'], 'teal', True, 1.3)
+    mw, th, mh, eh = heights(tw, size)
+    # 쓰임 예 상자는 글상자 하나에 바탕을 칠하고 글에 맞춰 늘어나게 한다 (다른 글꼴로 열어 줄이 늘어도 글이 상자 밖으로 나가지 않는다)
+    text(ctx, s, PAD_X, y, tw, T['label'] * 1.3, ctx.copy['slide']['term'], T['label'], 'teal', True, 1.3)
     y += kh
-    text(ctx, s, PAD_X, y, CW, th, sl['term'], T['term'], 'navy', True, 1.15)
+    text(ctx, s, PAD_X, y, tw, th, sl['term'], size, 'navy', True, 1.15)
     y += th + 40
-    text(ctx, s, PAD_X, y, mw, mh, sl['meaning'], T['meaning'], 'navy', lh=1.4)
+    text(ctx, s, PAD_X, y, mw, mh, sl['meaning'], meaning, 'navy', lh=1.4)
     y += mh
     if ex:
         y += 56
@@ -778,9 +819,65 @@ def lay_passage(ctx, s, sl, L):
         raise Overflow('읽기 자료')
 
 
+def material_rows(ctx, items, w):
+    """준비물을 한 줄에 여럿씩 놓은 자리 (그림 있는 활동 장, R68. 웹 무대의 .is-strip .sl-materials 와 같다).
+    돌려주는 값: 준비물마다 (글, x, y, 글 폭, 글 높이) 와 전체 높이"""
+    T = ctx.type
+    gap = ctx.spot['activity']['item']
+    out, x, y, row = [], 0, 0, 0
+    for m in items:
+        tw = min(text_w(ctx, m, T['body']) / FIT + 1, w - 36)
+        th = text_h(ctx, m, T['body'], tw, 1.3)
+        if x and x + 36 + tw > w:
+            x, y, row = 0, y + row, 0
+        out.append((m, x, y, tw, th))
+        x += 36 + tw + gap
+        row = max(row, th)
+    return out, y + row
+
+
+def activity_pictures(ctx, s, sl, y):
+    """그림 있는 활동 장 (R68): 할 일은 왼쪽, 오른쪽 칸의 위에 시간과 준비물 띠, 아래에 그림 (한두 장)"""
+    T, A = ctx.type, ctx.spot['activity']
+    media = sl['media']
+    aw = A['width']
+    ax = W - PAD_X - aw
+    lw = CW - ctx.side['gap'] - aw
+    for size in ctx.fit['activityMedia']:
+        if y + numbered_h(ctx, sl['instructions'], lw, size, 1.35, 20) <= BOTTOM + 1:
+            break
+    numbered(ctx, s, sl['instructions'], PAD_X, y, lw, size, 1.35, 20, BOTTOM)
+    minutes, items = sl.get('minutes'), sl.get('materials')
+    if minutes is not None or items:
+        lab = T['label'] * 1.3 + 8
+        ix = ax + A['padX']
+        mx = ix + (A['time'] + A['timeGap'] if minutes is not None else 0)
+        mw = ax + aw - A['padX'] - mx
+        rows, mh = material_rows(ctx, items, mw) if items else ([], 0)
+        ah = 2 * A['padY'] + lab + max(72 * 1.15 if minutes is not None else 0, mh)
+        box(ctx, s, ax, y, aw, ah, fill='paper', line=None, radius=20)
+        ty = y + A['padY']
+        if minutes is not None:
+            text(ctx, s, ix, ty, A['time'], lab - 8, ctx.copy['slide']['minutes'], T['label'], 'teal', True, 1.3)
+            text(ctx, s, ix, ty + lab, A['time'], 72 * 1.15, f"{minutes}{ctx.copy['slide']['minuteUnit']}", 72, 'navy', True, 1.15)
+        if items:
+            text(ctx, s, mx, ty, mw, lab - 8, ctx.copy['slide']['materials'], T['label'], 'teal', True, 1.3)
+            for m, dx, dy, tw, th in rows:
+                box(ctx, s, mx + dx, ty + lab + dy + T['body'] * 1.3 / 2 - 7, 14, 14, fill='teal', line=None, shape=MSO_SHAPE.OVAL)
+                text(ctx, s, mx + dx + 36, ty + lab + dy, tw, th, m, T['body'], 'navy', lh=1.3)
+        y += ah + A['gap']
+    pair = ctx.spot['pair']
+    pw = (aw - pair * (len(media) - 1)) / len(media)
+    for i, m in enumerate(media):
+        picture(ctx, s, m, ax + i * (pw + pair), y, pw, BOTTOM - y, valign='t')
+
+
 def lay_activity(ctx, s, sl, L):
     T = ctx.type
     y = title(ctx, s, sl['title'], y=head(ctx, s, sl))
+    if sl.get('media'):
+        activity_pictures(ctx, s, sl, y)
+        return
     aside = sl.get('minutes') is not None or sl.get('materials')
     lw = CW - 64 - 540 if aside else CW
     ah = activity_aside_h(ctx, sl) if aside else 0
@@ -880,8 +977,40 @@ def lay_quiz(ctx, s, sl, L):
             raise Overflow('퀴즈 장')
 
 
+def closing_strip(ctx, s, sl, pts):
+    """그림 띠가 있는 마무리 장 (R68): 제목, 항목, 그림 띠, 출처 한 줄. 글을 줄여서라도 띠의 높이를 지킨다 (웹 무대의 .sl-strip 과 같다)"""
+    T, P = ctx.type, ctx.spot['strip']
+    media = sl['media']
+    th = text_h(ctx, sl['title'], 80, CW, 1.3, True)
+    ch = text_h(ctx, sl['stripCredit'], T['credit'], CW, 1.3) + 12
+    area = BOTTOM - PAD_T
+    for size in ctx.fit['closingMedia']:
+        hs = [text_h(ctx, p, size, CW - 72, 1.35) for p in pts]
+        body = th + (40 + sum(hs) + 20 * (len(hs) - 1) if hs else 0)
+        room = area - body - P['top'] - ch
+        if room >= P['keep']:
+            break
+    fh = min(P['height'], room)
+    y = PAD_T + (area - body - P['top'] - fh - ch) / 2
+    text(ctx, s, PAD_X, y, CW, th, sl['title'], 80, 'navy', True, 1.3)
+    y += th + 40
+    for p, h in zip(pts, hs):
+        check(ctx, s, PAD_X + 6, y + 8 * size / 48, size / 48)
+        text(ctx, s, PAD_X + 72, y, CW - 72, h, p, size, 'navy', lh=1.35)
+        y += h + 20
+    y += P['top'] - (20 if hs else 40)
+    n = max(3, len(media))
+    cw = (CW - P['gap'] * (n - 1)) / n
+    for i, m in enumerate(media):
+        picture(ctx, s, m, PAD_X + i * (cw + P['gap']), y, cw, fh, credit=False, align='l')
+    text(ctx, s, PAD_X, y + fh + 12, CW, ch - 12, sl['stripCredit'], T['credit'], 'gray', lh=1.3)
+
+
 def lay_closing(ctx, s, sl, L):
     pts = sl.get('points') or []
+    if sl.get('media'):
+        closing_strip(ctx, s, sl, pts)
+        return
     if not pts:
         mw = 1500
         th = text_h(ctx, sl['title'], 96, mw, 1.3, True)
@@ -1061,7 +1190,8 @@ def main():
 
 
 def media_of(sl):
-    out = [sl.get('media')]
+    m = sl.get('media')
+    out = list(m) if isinstance(m, list) else [m]
     if sl['layout'] == 'compare':
         out += [sl['left'].get('media'), sl['right'].get('media')]
     if sl['layout'] == 'steps':

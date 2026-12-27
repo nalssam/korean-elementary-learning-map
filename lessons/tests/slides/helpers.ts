@@ -190,7 +190,8 @@ export async function sideProblems(): Promise<string[]> {
   for (const el of [text, ...text.querySelectorAll<HTMLElement>('*')]) {
     for (const r of el.getClientRects()) {
       if (!r.width || !r.height) continue;
-      if (el === text && text.children.length) continue;
+      // 표지의 글 덩어리는 맨 위의 청록 막대(::before)까지다
+      if (el === text && text.children.length && !text.matches('.sl-cover-text')) continue;
       tTop = Math.min(tTop, r.top); tBottom = Math.max(tBottom, r.bottom); tLeft = Math.min(tLeft, r.left); tRight = Math.max(tRight, r.right);
     }
   }

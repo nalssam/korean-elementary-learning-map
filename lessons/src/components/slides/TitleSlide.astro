@@ -1,7 +1,10 @@
 ---
 // 표지. 1번 장에는 차시표 값(단원·차시·교과서 쪽)을 찍는다. AI 사용 표시·초안 표시는 모든 장과 같이 바닥글 줄에 있다 (R55, Slide.astro).
 // 두 차시 묶음이 둘째 차시 앞에 둔 표지는 제목과 부제만 찍는다. 표지에는 장 번호가 없다.
+// 명세에 media 를 적으면 오른쪽에 그림을 둔다 (R68). 그림 칸의 폭과 제목 크기는 Stage.astro 의 스크립트가 STAGE_SPOT.cover 의 차례대로 해 보고 고른다.
 import { keepParticle } from '#lib/site.ts';
+import Media from '#src/components/Media.astro';
+import { STAGE_FIT, STAGE_SIDE, STAGE_SPOT } from './copy.ts';
 import { coverText } from './cover.ts';
 import type { SlideProps } from './types.ts';
 
@@ -9,12 +12,18 @@ type Props = SlideProps<'title'>;
 const { lesson, slide, no } = Astro.props;
 const first = no === 1;
 const c = coverText(lesson);
+const plan = slide.media ? STAGE_SPOT.cover : undefined;
+const fit = STAGE_FIT.coverMedia;
 ---
-<div class="sl-cover">
-  <div class="sl-cover-main">
-    <p class="sl-kicker">{c.kicker}</p>
-    <h2 class="sl-cover-title">{keepParticle(slide.title)}</h2>
-    {slide.subtitle && <p class="sl-cover-sub">{keepParticle(slide.subtitle)}</p>}
+<div class="sl-cover" data-fit={plan && fit.join(' ')} data-side={plan && JSON.stringify(plan)} data-max-lines={plan && STAGE_SIDE.maxLines.cover}
+  style={plan && `--fit: ${fit.at(-1)}; --pic: ${plan.at(-1)![0]}`}>
+  <div class:list={['sl-cover-main', plan && 'sl-side']}>
+    <div class="sl-cover-text">
+      <p class="sl-kicker">{c.kicker}</p>
+      <h2 class:list={['sl-cover-title', plan && 'sl-fit']}>{keepParticle(slide.title)}</h2>
+      {slide.subtitle && <p class="sl-cover-sub">{keepParticle(slide.subtitle)}</p>}
+    </div>
+    {slide.media && <Media lesson={lesson} id={slide.media} caption={false} class="sl-media sl-side-media" />}
   </div>
   {first && (
     <div class="sl-cover-foot">

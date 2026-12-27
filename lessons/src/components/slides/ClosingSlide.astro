@@ -1,12 +1,22 @@
 ---
 // 마무리. 항목이 없으면 제목만 가운데에 크게 둔다.
+// 명세에 media 를 적으면 글 아래에 오늘 본 그림의 띠를 둔다 (R68). 출처 표시는 띠 아래에 한 번만 찍는다 (stripCredit).
+import { creditShort, getMedia } from '#lib/content.ts';
 import { keepParticle } from '#lib/site.ts';
+import Media from '#src/components/Media.astro';
+import { STAGE_FIT, STAGE_SPOT, stripCredit } from './copy.ts';
 import type { SlideProps } from './types.ts';
 
 type Props = SlideProps<'closing'>;
-const { slide } = Astro.props;
+const { lesson, slide } = Astro.props;
+const media = slide.media ?? [];
+const strip = media.length > 0;
+const fit = STAGE_FIT.closingMedia;
 ---
-<div class:list={['sl-closing', slide.points.length === 0 && 'is-bare']}>
+<div class:list={['sl-closing', strip ? 'has-strip' : slide.points.length === 0 && 'is-bare']} data-fit={strip ? fit.join(' ') : undefined}
+  data-fit-picture={strip ? STAGE_SPOT.strip.keep : undefined} style={strip ? `--fit: ${fit.at(-1)}; --n: ${Math.max(3, media.length)}` : undefined}>
   <h2 class="sl-closing-title">{keepParticle(slide.title)}</h2>
-  {slide.points.length > 0 && <ul class="sl-checks">{slide.points.map((p) => <li>{keepParticle(p)}</li>)}</ul>}
+  {slide.points.length > 0 && <ul class:list={['sl-checks', strip && 'sl-fit']}>{slide.points.map((p) => <li>{keepParticle(p)}</li>)}</ul>}
+  {strip && <div class="sl-strip">{media.map((id) => <Media lesson={lesson} id={id} caption={false} class="sl-media" />)}</div>}
+  {strip && <p class="sl-shared-credit">{stripCredit(media.map((id) => creditShort(getMedia(lesson, id))))}</p>}
 </div>

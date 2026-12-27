@@ -20,7 +20,7 @@ import { SITE } from '#lib/site.ts';
 import { coverText } from '#src/components/slides/cover.ts';
 import { slideFrame } from '#src/components/slides/counter.ts';
 import {
-  CREDIT_COPY, NOTE_COPY, SLIDE_COPY, STAGE_FIT, STAGE_PHASE, STAGE_PICTURE, STAGE_SIDE, STAGE_STEPS, STAGE_TYPE, sideCandidates,
+  CREDIT_COPY, NOTE_COPY, SLIDE_COPY, STAGE_FIT, STAGE_PHASE, STAGE_PICTURE, STAGE_SIDE, STAGE_SPOT, STAGE_STEPS, STAGE_TYPE, sideCandidates, stripCredit,
 } from '#src/components/slides/copy.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -128,10 +128,17 @@ async function slideBody(lesson, slide, no) {
   const frame = slideFrame(lesson, no);
   const base = { no, layout: slide.layout, notes, counter: frame.counter ?? null, phase: frame.phase ?? null };
   const media = async (ref) => (ref ? await mediaEntry(lesson, ref) : undefined);
+  // 그림을 여럿 적는 장 (낱말·활동·마무리, R68). 적지 않았거나 빈 목록이면 싣지 않는다
+  const several = async (refs) => {
+    if (!refs?.length) return undefined;
+    const out = [];
+    for (const ref of refs) out.push(await mediaEntry(lesson, ref));
+    return out;
+  };
   switch (slide.layout) {
     case 'title': {
       const c = coverText(lesson);
-      return { ...base, title: slide.title, subtitle: slide.subtitle, kicker: c.kicker, first: no === 1 };
+      return { ...base, title: slide.title, subtitle: slide.subtitle, kicker: c.kicker, first: no === 1, media: await media(slide.media) };
     }
     case 'question': return { ...base, kicker: slide.kicker, title: slide.title, hint: slide.hint, media: await media(slide.media) };
     case 'picture': return { ...base, title: slide.title, caption: slide.caption, media: await media(slide.media) };
@@ -146,19 +153,22 @@ async function slideBody(lesson, slide, no) {
       for (const s of slide.steps) steps.push({ label: s.label, text: s.text, media: await media(s.media) });
       return { ...base, title: slide.title, steps };
     }
-    case 'term': return { ...base, term: slide.term, meaning: termMeaning(lesson, slide.term), example: slide.example };
+    case 'term': return { ...base, term: slide.term, meaning: termMeaning(lesson, slide.term), example: slide.example, media: await several(slide.media) };
     case 'passage': {
       const p = getPassage(lesson, slide.passage);
       return { ...base, passage: { title: p.title, text: p.text, source: p.source } };
     }
-    case 'activity': return { ...base, title: slide.title, instructions: slide.instructions, minutes: slide.minutes, materials: slide.materials };
+    case 'activity': return { ...base, title: slide.title, instructions: slide.instructions, minutes: slide.minutes, materials: slide.materials, media: await several(slide.media) };
     case 'quiz': {
       const q = lesson.quiz.items[slide.item - 1];
       // 퀴즈 장의 답은 PPTX 에서 메모란에 적는다 (docs/CONTRACT.md 8절)
       notes.push(`${NOTE_COPY.answer}: ${answerText(q)}`, `${NOTE_COPY.explain}: ${q.explain}`);
       return { ...base, quiz: { type: q.type, q: q.q, ...(q.type === 'choice' ? { choices: q.choices } : {}) } };
     }
-    case 'closing': return { ...base, title: slide.title, points: slide.points };
+    case 'closing': {
+      const strip = await several(slide.media);
+      return { ...base, title: slide.title, points: slide.points, media: strip, stripCredit: strip && stripCredit(strip.map((m) => m.credit)) };
+    }
   }
   fail(`${lesson.id} ${no}번 장: 모르는 layout ${slide.layout}`);
 }
@@ -241,9 +251,13 @@ async function main() {
         points: sideCandidates(STAGE_FIT.pointsMedia),
         question: sideCandidates(STAGE_FIT.questionMedia),
         compare: sideCandidates(STAGE_FIT.compareShared),
+        cover: STAGE_SPOT.cover,
+        term: STAGE_SPOT.term,
       },
     },
     steps: STAGE_STEPS,
+    // 표지·새 낱말·활동·마무리 장의 그림 (R68)
+    spot: STAGE_SPOT,
     copy: { slide: SLIDE_COPY },
     lessons: entries,
   };
@@ -255,7 +269,7 @@ async function main() {
   const todo = [];
   const stamps = new Map();
   for (const e of entries) {
-    const files = e.slides.flatMap((s) => [s.media, s.left?.media, s.right?.media, ...(s.steps ?? []).map((x) => x.media)]).filter(Boolean).map((m) => m.file);
+    const files = e.slides.flatMap((s) => [...[s.media].flat(), s.left?.media, s.right?.media, ...(s.steps ?? []).map((x) => x.media)]).filter(Boolean).map((m) => m.file);
     const key = sha(common, JSON.stringify(e), ...files.map((f) => fs.readFileSync(f)));
     stamps.set(e.id, key);
     const stamp = e.pptx + '.sha256';

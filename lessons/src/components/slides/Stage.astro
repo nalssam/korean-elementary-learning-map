@@ -299,7 +299,7 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
     const narrowest = Math.min(...plan.map(([pic]) => pic));
     const widest = Math.max(...plan.map(([pic]) => pic));
     const lines = (el: HTMLElement) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
-    const short = (limit: number) => !limit || [...box.querySelectorAll<HTMLElement>('.sl-li-text, .sl-question-title, .sl-bullets > li')].every((el) => lines(el) <= limit);
+    const short = (limit: number) => !limit || [...box.querySelectorAll<HTMLElement>('.sl-li-text, .sl-question-title, .sl-cover-title, .sl-term-word, .sl-bullets > li')].every((el) => lines(el) <= limit);
     const tryPlan = (strict: boolean) => {
       for (const [pic, size] of plan) {
         box.style.setProperty('--pic', String(pic));
@@ -321,13 +321,15 @@ const plan: PlanStep[] = flowByLesson(lesson).flatMap(({ steps }) => steps).flat
       if (w < pic - 1) box.style.setProperty('--pic', Math.max(narrowest, Math.ceil(w)).toString());
     }
     // 글 덩어리가 그려진 그림보다 높으면 둘의 위 끝을 맞추고, 둘을 한 덩어리로 위아래 가운데에 둔다 (그 밖에는 가운데 높이를 맞춘다)
+    // 그림이 칸의 높이에 걸려 있으면 이미 위아래를 다 쓰므로 그대로 둔다 (줄을 글 높이에 맞추면 그림이 제 높이로 늘어나 장 밖으로 나간다)
     const text = box.querySelector<HTMLElement>('.sl-side > :not(.media)');
     const figure = box.querySelector<HTMLElement>('.sl-side > .media');
     const img = figure?.querySelector('img');
     if (text && figure && img?.naturalWidth) {
       const r = img.getBoundingClientRect();
       const drawn = img.naturalHeight * Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-      if (text.getBoundingClientRect().height > drawn + 1) box.dataset.align = 'top';
+      const byWidth = r.width / img.naturalWidth <= r.height / img.naturalHeight + 0.001;
+      if (byWidth && text.getBoundingClientRect().height > drawn + 1) box.dataset.align = 'top';
     }
     return true;
   }
