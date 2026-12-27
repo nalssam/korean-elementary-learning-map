@@ -158,7 +158,7 @@ test('읽히지 않고 빠지는 명세 파일과 폴더와 목록: 무엇을 �
   assert.match(r.out, /5-2\/1\/04\/lesson\.yml: 명세 파일 이름이 틀려 읽히지 않습니다/);
   assert.match(r.out, /5-2\/1\/04\/leson\.yaml: 명세 파일 이름이 틀려 읽히지 않습니다/);
   assert.match(r.out, /5-2\/1\/6\/lesson\.yaml: 차시표에 없는 폴더라 읽히지 않습니다/);
-  assert.match(r.out, / withheld\.yml: 이름이 틀려 읽히지 않습니다\. content\/ 바로 아래에서는 registry\.yaml, updates\.yaml, withheld\.yaml, live-prompts\.yaml 만 읽습니다/);
+  assert.match(r.out, / withheld\.yml: 이름이 틀려 읽히지 않습니다\. content\/ 바로 아래에서는 registry\.yaml, updates\.yaml, withheld\.yaml, live-prompts\.yaml, learning-map\.yaml 만 읽습니다/);
   assert.equal(r.out.match(/add\/test\.yml/g)?.length, 1, r.out);
   assert.match(r.out, /5-2\/1\/01\/add\/test\.yml: 읽히지 않는 파일입니다/);
 });
