@@ -114,7 +114,7 @@ test('이름을 잘못 적은 명세 파일도 조용히 빠지지 않는다 (le
 });
 
 test('content/ 바로 아래에서는 정해 둔 목록 넷만 읽는다. 이름이 틀린 목록과 묶음 폴더 밖의 명세를 알려 준다', () => {
-  assert.deepEqual([...c.LIST_FILES], ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml']);
+  assert.deepEqual([...c.LIST_FILES], ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml', 'learning-map.yaml']);
   // 내릴 것을 withheld.yml 에 적으면 아무 말 없이 내려가지 않고 있었다
   const wrong = ['5-2-1-02.yaml', 'lesson.yaml', 'update.yaml', 'withheld.yml'];
   for (const name of wrong) fs.writeFileSync(path.join(t.dir, name), '');

@@ -240,7 +240,7 @@ const cache = new Map<string, { stamp: string; value: unknown }>();
 const mtime = (file: string) => { try { return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0; } catch { return 0; } };
 
 /** content/ 바로 아래에서 읽는 목록 파일의 이름. 목록을 늘릴 때는 여기에 먼저 적는다. 다른 이름의 YAML 은 orphanLessons() 가 알린다. */
-export const LIST_FILES = ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml'] as const;
+export const LIST_FILES = ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml', 'learning-map.yaml'] as const;
 const listFile = (name: (typeof LIST_FILES)[number]): string => path.join(contentDir(), name);
 
 // ═════════════════════════════ 2. 차시표 ═════════════════════════════
@@ -2062,7 +2062,7 @@ export function visibleUpdates(): VisibleUpdate[] {
 // ═════════════════════════════ 11. 배움 지도 (content/learning-map.yaml, R67) ═════════════════════════════
 
 export function learningMapFile(): string {
-  return path.join(contentDir(), 'learning-map.yaml');
+  return listFile('learning-map.yaml');
 }
 
 /** 배움 지도의 단원 하나. 자리와 성취기준은 차시표에서 온다. */
