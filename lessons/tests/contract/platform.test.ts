@@ -287,7 +287,8 @@ test('업데이트 소식의 형식: 달력에 있는 날짜, 세 갈래, 차시
     failsWith(() => c.loadUpdates(), '"5-2/1/01"처럼 학기/단원/묶음으로 씁니다');
     write('date: "2026-11-21"\n');
     failsWith(() => c.loadUpdates(), '업데이트 소식은 "- date: …" 로 시작하는 목록으로 적습니다');
-    // 파일이 없으면 소식이 없는 것이다
+    // 설명(주석)만 남은 파일, 빈 목록, 빈 파일, 없는 파일은 모두 소식이 없는 것이다. 차시 명세를 복사하라는 엉뚱한 말로 멈추고 있었다.
+    for (const text of ['# 소식은 이렇게 적습니다\n#\n#   - date: "2026-11-21"\n', '# 설명\n[]\n', '\n']) { write(text); assert.deepEqual(c.loadUpdates(), [], JSON.stringify(text)); }
     fs.rmSync(file);
     assert.deepEqual(c.loadUpdates(), []);
     // 다른 날짜 칸(검수 기록)도 달력에 없는 날짜를 받지 않는다
@@ -296,12 +297,20 @@ test('업데이트 소식의 형식: 달력에 있는 날짜, 세 갈래, 차시
   } finally { t.cleanup(); }
 });
 
-test('실제 업데이트 소식: 공개 빌드에는 알림만, 미리 보기에는 첫 차시의 소식도 (C-04)', () => {
+test('실제 업데이트 소식: 공개 빌드에는 공개한 차시의 소식과 알림만, 미리 보기에는 첫 차시의 소식도 (C-04)', () => {
   delete process.env.CONTENT_DIR;
   try {
-    assert.deepEqual(c.loadUpdates().map((u) => [u.date, u.kind]), [['2026-11-21', 'notice'], ['2026-11-20', 'new']]);
+    // 소식이 하나 늘 때마다 이 시험을 고치지 않게, 적힌 소식을 세지 않고 규칙만 본다
+    const all = c.loadUpdates();
+    assert.deepEqual(all.map((u) => u.date), all.map((u) => u.date).sort().reverse(), '날짜가 늦은 것부터');
+    const titles = (list: { title: string }[]) => list.map((u) => u.title);
+    const open = publicBuild(() => new Set(c.catalog().flatMap((i) => [i.lessonId, i.key])));
+    assert.deepEqual(titles(publicBuild(() => c.visibleUpdates())), titles(all.filter((u) => (u.lessons ?? []).every((k) => open.has(k)))));
     // 첫 차시가 공개되기 전에는 공개 빌드에 그 소식이 없다
-    if (publicBuild(() => c.visibleLessons()).length === 0) assert.deepEqual(publicBuild(() => c.visibleUpdates()).map((u) => u.kind), ['notice']);
-    assert.deepEqual(preview(() => c.visibleUpdates()).map((u) => u.kind), ['notice', 'new']);
+    const first = all.find((u) => u.kind === 'new' && u.lessons?.includes('5-2/1/01'));
+    assert.ok(first && titles(preview(() => c.visibleUpdates())).includes(first.title));
+    assert.equal(titles(publicBuild(() => c.visibleUpdates())).includes(first.title), open.has('5-2/1/01'));
+    // 화면에 없는 메뉴 이름을 말하지 않는다 (지금 이름은 자료 종류다. R61)
+    assert.doesNotMatch(JSON.stringify(all), /자료 유형/);
   } finally { fixtures(); }
 });

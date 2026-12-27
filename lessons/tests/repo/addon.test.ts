@@ -219,6 +219,7 @@ test('형식 옮기기 도우미는 곁자료도 찾는다 (빠지면 판을 올
 test('--base: 공개되어 있던 곁자료가 없어지거나 초안이 되면 막는다', () => {
   setup();
   publishBoth();
+  t.announce(ONE); // 곁자료의 소식은 적지 않아도 된다
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: t.dir, stdio: 'pipe' });
   git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base');
   const same = node('checks/run.mjs', ['--base', 'main']);

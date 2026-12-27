@@ -18,7 +18,7 @@ import { LearningMap } from '#schema/learning-map.ts';
 import { LivePrompts } from '#schema/live-prompts.ts';
 import { Updates } from '#schema/updates.ts';
 import { Withheld } from '#schema/withheld.ts';
-import { UsageError, gitRoot, parseArgs, rel } from './lib.mjs';
+import { UsageError, gitRoot, parseArgs, rel, today } from './lib.mjs';
 import { fileImageSize } from './files.mjs';
 import { REVIEW_LABEL } from '#lib/site.ts';
 import { REVIEW_KINDS } from '#schema/lesson.ts';
@@ -120,8 +120,9 @@ function loadAll(out, only) {
     return { reg, lessons: [] };
   }
   for (const o of c.orphanLessons()) {
-    if (/\/[^/]*lesson[^/]*$/i.test(o)) reg.fail('형식', `${o}: 명세 파일 이름이 틀려 읽히지 않습니다. 이름을 소문자 lesson.yaml 로 고칩니다`);
-    else reg.fail('형식', `${o}/lesson.yaml: 차시표에 없는 폴더라 읽히지 않습니다. 폴더 이름을 차시표(content/registry.yaml)의 묶음 id 와 같게 고칩니다 (예: 5-2/1/02)`);
+    if (!/\.ya?ml/i.test(o)) reg.fail('형식', `${o}/lesson.yaml: 차시표에 없는 폴더라 읽히지 않습니다. 폴더 이름을 차시표(content/registry.yaml)의 묶음 id 와 같게 고칩니다 (예: 5-2/1/02)`);
+    else if (o.includes('/')) reg.fail('형식', `${o}: 명세 파일 이름이 틀려 읽히지 않습니다. 이름을 소문자 lesson.yaml 로 고칩니다. 쓰지 않는 사본이면 지웁니다`);
+    else reg.fail('형식', `${o}: 이름이 틀려 읽히지 않습니다. content/ 바로 아래에서는 ${c.LIST_FILES.join(', ')} 만 읽습니다. 이름을 그 가운데 하나로 고치거나, 차시 명세이면 묶음 폴더로 옮깁니다 (예: 5-2/1/02/lesson.yaml)`);
   }
   for (const o of c.orphanAddons()) reg.fail('형식', `${o}: 읽히지 않는 파일입니다. 곁자료는 content/<묶음 id>/add/<종류>.yaml, 그 그림은 add/media/ 에 둡니다 (종류: ${ADDON_KINDS.join(', ')})`);
   const lessons = [];
@@ -215,15 +216,32 @@ function checkLine(sec, where, text) {
   if (q) sec.note('표현', `${where}: 곧은 따옴표(${q.marks.join(' ')})를 ${q.marks.map((m) => (m === '"' ? '“ ”' : '‘ ’')).join(', ')} 로 바꿉니다: ${excerpt(q.fixed, q.at)}`);
 }
 
-/** 업데이트 소식(content/updates.yaml, R49). 첫 화면과 /updates/ 에 그대로 찍힌다. */
-function checkUpdates(out) {
+/**
+ * 업데이트 소식(content/updates.yaml, R49). 첫 화면과 /updates/ 에 그대로 찍힌다.
+ * 소식의 날짜는 올린 날이다. 명세를 쓴 날로 두고 공개하면 사이트가 올린 날을 틀리게 말하고, 그 사이의 다른 소식 아래에 묻힌다.
+ */
+function checkUpdates(out, lessons) {
   const file = c.updatesFile();
   const sec = new Section('updates', `업데이트 소식 (${rel(file)})`);
   out.push(sec);
   const list = readList(sec, c.loadUpdates, Updates, file);
-  list?.data.forEach((u, i) => {
-    for (const field of ['title', 'body']) if (u[field]) checkLine(sec, `${list.lineOf([i, field])}번째 줄 · ${i + 1}번째 소식(${u.date}) · ${field}`, u[field]);
-  });
+  if (sec.fails.length) return; // 읽지 못한 목록에 무엇이 빠졌는지는 말할 수 없다
+  const news = (list?.data ?? []).map((u, i) => ({ u, at: (field) => `${list.lineOf([i, field])}번째 줄 · ${i + 1}번째 소식(${u.date}) · ${field}` }));
+  const now = today();
+  for (const { u, at } of news) {
+    for (const field of ['title', 'body']) if (u[field]) checkLine(sec, at(field), u[field]);
+    // 초안의 소식은 미리 적어 둘 수 있으므로 막지 않는다
+    if (u.date > now) sec.note('소식', `${at('date')}: 오늘(${now})보다 늦은 날짜입니다. 그날이 되기 전에 사이트에 실리면 소식 맨 위에 앞날의 날짜로 보입니다. 올리는 날로 고칩니다`);
+  }
+  for (const { key, own } of lessons) {
+    // 처음 승인한 날. 고쳐서 다시 승인한 기록은 뒤에 쌓이고, 그때에도 처음 올린 날의 소식은 맞다.
+    const opened = own.status === 'published' && own.reviews.find((r) => r.kind === 'owner' && r.result === 'pass')?.date;
+    if (!opened) continue;
+    const mine = news.filter(({ u }) => u.kind === 'new' && u.lessons?.includes(key));
+    // 곁자료 하나하나의 소식은 적어도 되고 적지 않아도 된다. 차시는 적는다.
+    if (!mine.length && !key.includes('#')) sec.fail('소식', `공개한 차시 ${key} 의 새 자료 소식이 없습니다. 이 칸들로 한 덩어리를 적습니다: date: "${opened}" (공개한 날이 더 늦으면 그날) · kind: new · title · lessons: ["${key}"]`);
+    for (const { u, at } of mine) if (u.date < opened) sec.fail('소식', `${at('date')}: ${key} 의 첫 승인 날짜(${opened})보다 이릅니다. "${opened}" 로 고칩니다 (공개한 날이 더 늦으면 그날)`);
+  }
 }
 
 /** 배움 지도(content/learning-map.yaml, R67). 갈래의 이름과 선의 까닭이 /map/ 과 단원·차시 페이지에 그대로 찍힌다. */
@@ -563,7 +581,7 @@ async function main() {
   const out = [];
   const { reg, lessons } = loadAll(out, args.flags['--only']);
   // 목록이 가리키는 묶음과 단원은 차시표로 확인하므로 차시표가 읽힐 때만 본다
-  if (!reg.fails.length) { checkWithheld(out); checkUpdates(out); checkLearningMap(out); checkLivePrompts(out, lessons); }
+  if (!reg.fails.length) { checkWithheld(out); checkUpdates(out, lessons); checkLearningMap(out); checkLivePrompts(out, lessons); }
   for (const l of lessons) {
     checkFacts(l);
     checkWords(l);

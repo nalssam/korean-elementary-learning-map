@@ -239,9 +239,13 @@ export function parseLessonText(text: string, file?: string): Lesson {
 const cache = new Map<string, { stamp: string; value: unknown }>();
 const mtime = (file: string) => { try { return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0; } catch { return 0; } };
 
+/** content/ 바로 아래에서 읽는 목록 파일의 이름. 목록을 늘릴 때는 여기에 먼저 적는다. 다른 이름의 YAML 은 orphanLessons() 가 알린다. */
+export const LIST_FILES = ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml'] as const;
+const listFile = (name: (typeof LIST_FILES)[number]): string => path.join(contentDir(), name);
+
 // ═════════════════════════════ 2. 차시표 ═════════════════════════════
 
-const registryFile = () => path.join(contentDir(), 'registry.yaml');
+const registryFile = () => listFile('registry.yaml');
 
 export function loadRegistry(): Registry {
   const file = registryFile();
@@ -260,7 +264,7 @@ export function loadRegistry(): Registry {
   return registry;
 }
 
-/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. */
+/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. 부르는 곳이 모두 같은 값을 나눠 쓰므로 고치지 않는다. */
 export interface BundleRef {
   /** "5-2/1/03-04" */
   id: string;
@@ -279,17 +283,20 @@ export interface BundleRef {
 }
 
 // 차시표를 읽은 값마다 한 번만 편다. 목록 한 줄을 만들 때마다 254 묶음을 다시 펴면 그것이 빌드 시간의 대부분이 된다.
-const spread = new WeakMap<Registry, { list: BundleRef[]; byId: Map<string, BundleRef> }>();
-function bundles(): { list: BundleRef[]; byId: Map<string, BundleRef> } {
+// 차시표를 고치거나 CONTENT_DIR 을 바꾸면 loadRegistry() 가 새 값을 주므로 옛 목록이 남지 않는다.
+interface Spread { list: readonly BundleRef[]; byId: ReadonlyMap<string, BundleRef> }
+const spread = new WeakMap<Registry, Spread>();
+function bundles(): Spread {
   const registry = loadRegistry();
   let hit = spread.get(registry);
-  if (!hit) { const list = spreadBundles(registry); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
+  // 얼려 둔다. 형식을 보지 않는 도구(.mjs)가 목록의 차례를 제자리에서 바꾸면 다른 페이지가 틀리지 않고 그 자리에서 멈춘다.
+  if (!hit) { const list = Object.freeze(spreadBundles(registry)); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
   return hit;
 }
 
-/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서 */
-export function allBundles(): BundleRef[] {
-  return [...bundles().list];
+/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서. 모두 같은 목록을 나눠 쓴다. 차례를 바꾸려면 베낀 뒤에 바꾼다. */
+export function allBundles(): readonly BundleRef[] {
+  return bundles().list;
 }
 function spreadBundles(registry: Registry): BundleRef[] {
   const out: BundleRef[] = [];
@@ -589,26 +596,25 @@ export function lessonIds(): string[] {
 }
 
 /**
- * 읽히지 않고 조용히 빠지는 명세. 검사가 실패시킨다.
+ * 읽히지 않고 조용히 빠지는 명세와 목록. 검사가 실패시킨다.
  *  - 차시표에 없는 폴더에 놓인 lesson.yaml (폴더 이름을 잘못 적은 것) → "5-2/1/2"
- *  - 이름을 잘못 적은 명세 파일 (lesson.yml, Lesson.yaml, lesson.yaml.txt) → "5-2/1/02/lesson.yml"
- *    파일 이름은 소문자 lesson.yaml 이어야 한다. Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
+ *  - 이름이 틀려 아무도 읽지 않는 YAML → "5-2/1/02/lesson.yml", "5-2/1/02/leson.yaml", "5-2/1/02/lesson (1).yaml", "withheld.yml"
+ *    읽는 이름은 묶음 폴더의 lesson.yaml 과 content/ 바로 아래의 LIST_FILES 뿐이다. add/ 는 orphanAddons() 가 본다.
+ *    Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
  */
 export function orphanLessons(): string[] {
   const known = new Set(allBundles().map((b) => b.id));
   const out: string[] = [];
-  const walk = (dir: string) => {
+  const walk = (dir: string, id: string) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) walk(path.join(dir, e.name));
-      else if (e.name === 'lesson.yaml') {
-        const id = path.relative(contentDir(), dir).split(path.sep).join('/');
-        if (!known.has(id)) out.push(id);
-      } else if (/^lesson\.ya?ml(\..*)?$/i.test(e.name)) {
-        out.push(path.relative(contentDir(), path.join(dir, e.name)).split(path.sep).join('/'));
-      }
+      const at = id ? `${id}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (e.name !== 'add') walk(path.join(dir, e.name), at); }
+      else if (id && e.name === 'lesson.yaml') { if (!known.has(id)) out.push(id); }
+      // 뒤에 무엇이 더 붙은 이름(lesson.yaml.txt, lesson.yaml.bak)도 센다. 점으로 시작하는 것은 편집기가 잠깐 만드는 파일이다.
+      else if (/^[^.].*\.ya?ml(\..*)?$/i.test(e.name) && !(LIST_FILES as readonly string[]).includes(at)) out.push(at);
     }
   };
-  walk(contentDir());
+  walk(contentDir(), '');
   return out.sort();
 }
 
@@ -912,7 +918,7 @@ export function readyAssets(lesson: Lesson): OptionalAssetKind[] {
 // ═════════════════════════════ 3-3. 급히 내린 자료 ═════════════════════════════
 
 export function withheldFile(): string {
-  return path.join(contentDir(), 'withheld.yaml');
+  return listFile('withheld.yaml');
 }
 
 /**
@@ -1980,11 +1986,11 @@ export function lessonNeighbours(id: string): { prev?: Neighbour; next?: Neighbo
 
 /** 업데이트 소식 파일의 자리. 명세처럼 CONTENT_DIR 을 따른다. */
 export function updatesFile(): string {
-  return path.join(contentDir(), 'updates.yaml');
+  return listFile('updates.yaml');
 }
 
 /**
- * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없으면 빈 목록.
+ * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없거나 설명(주석)만 있으면 빈 목록.
  * 형식에 맞지 않거나 차시표에 없는 차시를 가리키면 SpecError 를 던진다 (빌드와 npm run check 가 멈춘다).
  */
 export function loadUpdates(): UpdateEntry[] {
@@ -1993,7 +1999,9 @@ export function loadUpdates(): UpdateEntry[] {
   const stamp = `${mtime(file)}|${mtime(registryFile())}`;
   const hit = cache.get(file);
   if (hit && hit.stamp === stamp) return hit.value as UpdateEntry[];
-  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, fs.readFileSync(file, 'utf8'), file);
+  const text = fs.readFileSync(file, 'utf8');
+  if (!hasContent(text)) return [];
+  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, text, file);
   const issues: string[] = [];
   data.forEach((u, i) => u.lessons?.forEach((key, j) => {
     const problem = keyProblem(key);
@@ -2006,7 +2014,7 @@ export function loadUpdates(): UpdateEntry[] {
 }
 
 export function livePromptsFile(): string {
-  return path.join(contentDir(), 'live-prompts.yaml');
+  return listFile('live-prompts.yaml');
 }
 
 /**

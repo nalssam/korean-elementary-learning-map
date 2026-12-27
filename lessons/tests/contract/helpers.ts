@@ -49,6 +49,12 @@ export function tempContent(name: string) {
       fs.writeFileSync(file(id), change(fs.readFileSync(file(id), 'utf8')));
       touch(file(id));
     },
+    /** 공개해 보는 차시의 소식: updates.yaml 을 이 차시들의 새 자료 소식 하나로 바꿔 쓴다. npm run check 는 공개한 차시마다 소식을 찾고, 승인한 날보다 이른 날짜를 막는다. */
+    announce(...ids: string[]) {
+      const f = path.join(dir, 'updates.yaml');
+      fs.writeFileSync(f, YAML.stringify([{ date: APPROVED, kind: 'new', title: '시험용 새 자료', lessons: ids }]));
+      touch(f);
+    },
     touch: (f: string) => touch(f),
     /** 처음 상태로 되돌린다 */
     reset() {
@@ -68,9 +74,11 @@ export function tempContent(name: string) {
 /** 베끼기 검사 도구(checks/originality.mjs)가 통과 기록에 적는 이름. 시험에서는 지어낸 값을 쓴다. */
 export const GUARD = 'copy-guard@1a2b3c4d';
 
+/** passRows() 가 승인을 적는 날 */
+const APPROVED = '2026-11-20';
 /** 지금 내용의 지문으로 적은 검수 통과 기록 다섯 줄 (`npm run sign` 과 `npm run check:originality` 가 적는 꼴) */
 export const passRows = (seal: string, owner = '날쌤') =>
-  REVIEW_KINDS.map((kind) => ({ kind, by: kind === 'owner' ? owner : kind === 'originality' ? GUARD : `ai:${kind}`, date: '2026-11-20', result: 'pass', seal }));
+  REVIEW_KINDS.map((kind) => ({ kind, by: kind === 'owner' ? owner : kind === 'originality' ? GUARD : `ai:${kind}`, date: APPROVED, result: 'pass', seal }));
 
 /** fn 이 SpecError 를 던지고, 그 문구에 fragments 가 모두 들어 있는지 본다. 문구를 돌려준다. */
 export function failsWith(fn: () => unknown, ...fragments: string[]): string {
