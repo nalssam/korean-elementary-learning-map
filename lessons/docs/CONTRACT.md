@@ -28,7 +28,7 @@
 | 담당 | 맡은 것 |
 |---|---|
 | 계약 | `schema/`, `lib/`, `src/lib/url.ts`, `src/layouts/Base.astro`, `src/components/Media.astro`, `src/components/Qr.astro`, `src/components/site/ui/`(화면 부품. 6절), `src/components/site/collect.ts`(내 자료함의 저장), `src/styles/tokens.css`, `package.json`, `astro.config.mjs`, `tsconfig.json`, `.gitignore`, `.gitattributes`, `data/standards/`, `tests/contract/`, `docs/CONTRACT.md`, `docs/decisions.md`, `docs/ROADMAP.md` |
-| 내용 | `content/` (차시표, 차시 명세, 묶음별 `media/`, 업데이트 소식 `updates.yaml`) |
+| 내용 | `content/` (차시표, 차시 명세, 묶음별 `media/`, 업데이트 소식 `updates.yaml`, 배움 지도 `learning-map.yaml`) |
 | 사이트 | `src/layouts/SiteLayout.astro`(머리·바닥글), `src/components/site/`(`ui/` 와 `collect.ts` 는 빼고), 사이트 화면 페이지(3절: 첫 화면, 교과서 목차, 단원, 차시 자료실, 자료 유형별, 업데이트, 제작 현황, 내 자료함, 소개, 이용 조건, 오류 제보, 404), `scripts/sync-media.mjs`, `tests/site/` |
 | 인쇄물 | `src/components/print/`, `src/styles/print.css`, 학습지·카드·컬러링 페이지, `scripts/render-pdf.mjs`, `tests/print/` |
 | 슬라이드 | `src/components/slides/`, 수업 화면 페이지, `generators/pptx/`, `tests/slides/` |
@@ -71,6 +71,7 @@
 | `/404` | 없는 주소를 열었을 때의 사이트 화면. 첫 화면과 오류 제보로 가는 링크 | `404.astro` | 사이트 |
 | `/live/` | 함께하기 안내: 실시간 퀴즈·바로 투표·의견 모으기를 여는 단추와 코드로 들어가는 길 (R62) | `live/index.astro` | 함께하기 |
 | `/live/host/` | 교사 화면: 방을 열고 QR 과 코드를 띄우고 결과를 본다. `?mode=<quiz·poll·board>` (검색에 내놓지 않는다) | `live/host.astro` | 함께하기 |
+| `/map/` | 배움 지도: 단원 스물두 개를 갈래와 학년으로 늘어놓고, 고른 단원의 앞에서 배운 것과 다음에 배울 것을 보여 준다. `#u-5-2-1` 처럼 단원을 가리킨다 (R67) | `map.astro` | 사이트 |
 | `/live/join/` | 학생 화면: 코드로 들어와 답한다. `?code=<코드>` (검색에 내놓지 않는다) | `live/join.astro` | 함께하기 |
 | `/live/sets.json` | 교사 화면이 읽는 문제 묶음: 이 빌드에 실리는 차시의 확인 퀴즈에서 큰 단추로 답할 문항(○/×, 고르기)만. 공개한 차시가 없으면 `[]` | `live/sets.json.ts` | 함께하기 |
 | `/robots.txt`, `/sitemap.xml` | 로봇에게 알리는 길과 검색에 내놓는 페이지의 목록 (R64) | `robots.txt.ts`, `sitemap.xml.ts` | 검색 |
@@ -137,7 +138,7 @@ import { href } from '#src/lib/url.ts';
 | 쓰임 | 함수 |
 |---|---|
 | 차시표 | `allBundles()`, `findBundle(id)`, `bundleOf(lesson)`(차시 번호·쪽수·단원·성취기준·role), `findByPage(학기, 쪽)`, `unitPages(unit)`, `standardsOf(id)`, `standardSummary(code)`, `loadRegistry()`(학기 여덟 개와 `blurb`. 차시표가 아직 없는 학기는 `allBundles()` 에 나오지 않으므로 첫 화면의 학기 타일은 여기에서 얻습니다) |
-| 차시 | `loadLesson(id)`, `visibleLessons()`, `lessonPaths(kind?)`, `readyAssets(lesson)`, `isPublic(lesson)`, `showDrafts()`, `lessonIds()`, `orphanLessons()` |
+| 차시 | `loadLesson(id)`, `visibleLessons()`, `lessonPaths(kind?)`, `readyAssets(lesson)`, `isPublic(lesson)`, `showDrafts()`, `lessonIds()`, `orphanLessons()`, `LIST_FILES` |
 | 곁자료 (`content/<id>/add/<kind>.yaml`) | `loadAddon(id, kind)`(읽은 곁자료: `addon`, 차시에 얹은 보기 `view`, 붙들고 있는 묶음 `held`), `visibleAddons(id)`(이번 빌드에 실리는 것), `loadMaterial(id, kind)`(차시 명세에도 곁자료에도 있는 종류의 페이지가 쓴다), `addonKinds(id)`, `orphanAddons()` |
 | 주소·이름 | `lessonRoute(id, sub?)`, `fileRoute(id, name)`, `absoluteUrl(route)`, `downloadName(id, label, ext, date?)`, `lessonsLabel()`, `pagesLabel()`, `semesterLabel()`, `dateLabel(date)`("2027. 1. 10."), `splitId()` |
 | 가리키는 것 | `getMedia(lesson, ref)`, `mediaRoute(lesson, ref)`, `mediaFile(lesson, ref)`, `getFact(lesson, ref)`, `getPassage(lesson, id)`, `getQuizItem(lesson, ref)`, `termMeaning(lesson, term)`, `shownMedia(lesson, where?)`, `creditShort(m)`, `creditFull(m)`, `creditList(media)` |
@@ -145,6 +146,7 @@ import { href } from '#src/lib/url.ts';
 | 인쇄물 | `printJobs(lesson)`, `printPaths(kind)`(곁자료 인쇄 페이지의 주소: 학생용·짧은 판·교사용 벌마다 하나), `pptxFile(lesson)`, `deckCards(lesson)`, `worksheetKey(lesson)`, `splitFrame(frame)`, `papercraftModuleFile(lesson)`, `xmlText(s)` |
 | 검수·공개 | `footerNotice(lesson?)`, `sheetFooter(lesson)`, `reviewedOn(lesson)`, `editionLabel(lesson)`("2027. 1. 10. 판". 공개된 자료에만 있다), `sealsOf(id)`, `reviewState(id)`, `inReview(id)`(공개되지 않았고 검수 기록이 있는 묶음인가), `publishGaps(id)`, `reviewerKey(by)`, `registrySeal()`, `registryOriginality()`, `COPY_GUARD` |
 | 급히 내린 자료 (`content/withheld.yaml`) | `loadWithheld()`, `withheldBy(key, list?)`(그 자료를 내리게 한 줄. 빌려 쓰는 묶음이 내려가도 나온다), `withheldRoutes()`(안내가 놓일 주소와 내린 날), `withheldFile()` |
+| 배움 지도 (R67) | `loadLearningMap()`(`content/learning-map.yaml` 의 갈래와 선), `mapUnits()`(단원 전부, 배우는 차례대로, 든 갈래와 함께), `learningOf(성취기준들)`(앞에서 배운 단원과 다음에 배울 단원, 그 까닭), `learningMapFile()` |
 | 검사용 글 | `childStrings(lesson)`, `teacherStrings(lesson)`, `recordStrings(lesson)`, `parseLessonText(text)` |
 | 검사 (`#lib/checks.ts`) | `factIssues(lesson)`, `sourceIssues(lesson)`, `factBoxes(lesson)`(사실 대조표에 찍을 글 묶음. 12절) |
 | 플랫폼 페이지 (R41~R52) | `catalog()`(이번 빌드에 실리는 자료 전부. 한 줄의 꼴은 아래), `materialsOf(lesson)`(그 차시의 것만), `readyKinds(lesson)`(준비된 자료 종류, `KIND_ORDER` 차례), `formatLine(lesson, kind)`(자료 카드의 한 줄 설명), `semesterProgress(학기)`, `unitProgress(학기, 단원)`, `lessonNeighbours(id)`(같은 학기 안 차시표의 앞뒤 묶음), `courseLine(id, sep?)`("5학년 2학기 1단원 1차시"), `stageFooter(lesson)`(수업 화면·PPTX 의 바닥글 줄. 8절), `slidePhase(lesson, no)`(장을 쓰는 흐름 단계와 "01 도입" 머리말. 8절), `thumbRoute(id, kind)`, `thumbFile(id, kind, argv?)`(미리보기 그림의 주소와 dist 의 자리. 10절), `loadUpdates()`, `visibleUpdates()`, `updatesFile()`(업데이트 소식. 5절), `loadLivePrompts()`, `livePromptsFile()`(함께하기에 미리 채워 둘 물음, `content/live-prompts.yaml`) |
@@ -223,6 +225,11 @@ import { href } from '#src/lib/url.ts';
 - 피해를 담은 사실(`painful`)은 퀴즈·카드·웹 활동이 가리킬 수 없고, 그런 사실에 기댄 낱말은 뒷면을 적지 않은 카드로 만들 수 없습니다 (낱말 풀이가 카드에 찍힙니다). 그런 사실을 그린 그림(`media[].facts` 가 그 사실을 가리키는 그림)도 카드·컬러링·웹 활동에 쓸 수 없습니다. 카드가 다른 사실을 가리키고 있어도 그림은 그대로 찍히기 때문입니다. 수업 화면과 학습지에는 쓸 수 있습니다. no_play 차시의 카드는 낱말만 담습니다. 형식이 막습니다. no_play 차시의 카드는 단원 덱에 모이지 않습니다.
 - 피해를 담은 사실이 있는 차시는 care 나 no_play 입니다. 앞 묶음의 그런 사실을 가리키는 묶음(예: 단원 정리지의 읽기 자료)도 같습니다. 앞의 것은 형식이, 뒤의 것은 로더가 막습니다. 위의 카드 규칙과 그림 규칙도 앞 묶음의 사실과 그림에 똑같이 걸립니다 (로더가 막습니다).
 
+**배움 지도** (`content/learning-map.yaml`, 형식은 `schema/learning-map.ts`. R67)
+
+- `strands` 는 갈래(`id`, `title`, `note`, 고시문의 영역 `areas`, `units: ["5-2/1", …]`)이고 `links` 는 성취기준 사이의 선(`from`, `to`, `why` 60자까지)입니다. 차시표의 단원은 모두 한 갈래에 한 번씩 들어갑니다. 선은 차시표에서 앞선 단원에서 뒤 단원으로만 긋고, 같은 단원 안은 잇지 않습니다. 어긋나면 `loadLearningMap()` 이 줄 번호와 함께 멈춥니다. 파일이 없으면 지도가 없는 것이고, 단원과 차시의 '이어지는 배움' 칸도 그리지 않습니다.
+- 단원명과 성취기준의 짝은 여기에 적지 않습니다 (차시표의 것을 씁니다). 선과 까닭은 이 사이트가 쓴 글입니다. 고시문에 있는 선처럼 말하지 않습니다.
+
 **업데이트 소식** (`content/updates.yaml`, 형식은 `schema/updates.ts`. R49)
 - 소식의 목록 하나입니다: `date`("2026-11-21"), `kind`(new 새 자료 · fix 고침 · notice 알림. 화면의 말은 `UPDATE_LABEL`), `title`(50자까지), `body`(선택, 300자까지), `lessons`(선택, 차시표에 있는 묶음 id 의 목록).
 - 파일에 적는 차례는 아무래도 됩니다. `loadUpdates()` 가 날짜가 늦은 것부터(같은 날은 적은 차례) 줍니다. 날짜가 달력에 없거나, 갈래가 셋 가운데 하나가 아니거나, 차시표에 없는 묶음을 가리키면 `SpecError` 입니다.
@@ -264,7 +271,7 @@ import { href } from '#src/lib/url.ts';
 
 - 머리: 왼쪽에 표시 그림과 두 줄 이름표(`SITE.nameLead` 위에 `SITE.shortName`), 길잡이 `NAV` 셋(교과서 자료 · 자료 종류 · 함께하기. 교과서 자료는 학기 여덟 개를 펼치는 메뉴이고 학기마다 학년의 색 띠를 답니다. 차시표가 없는 학기는 링크 없이 '차시표 준비 중'. 함께하기는 노란 알약 단추), 오른쪽에 `NAV_TOOLS` 의 찾기와 내 자료함(담은 수 `<span data-collect-count>`). 지금 페이지의 길잡이에 `aria-current="page"` 를 붙입니다 (`NavKey`).
 - 760px 아래: 이름표와 찾기·메뉴 두 단추만. 메뉴는 `<details>` 로 폭 전체의 판을 열고 같은 링크를 늘어놓습니다. 스크립트가 있으면 Esc 로 닫고 초점을 메뉴 단추(`<summary>`)로 돌려줍니다. 머리의 단추는 `--tap`(56px) 이상입니다.
-- 바닥글: 첫 줄 `FOOT_LINKS`(소개 · 업데이트 · 제작 현황 · 이용 조건 · 오류 제보 · 깃허브 저장소. 차시 자료실에서는 오류 제보에 `?id=<id>` 를 붙입니다), 둘째 줄 이용 조건 안내(`SITE.licence.name` 과 `SITE.licenceNote`. 14절), 셋째 줄 "만든 이 {SITE.author} · {SITE.name}", 맨 아래 작게 `footerNotice()`(Base.astro 의 `.site-notice`).
+- 바닥글: 첫 줄 `FOOT_LINKS`(소개 · 배움 지도 · 업데이트 · 제작 현황 · 이용 조건 · 오류 제보 · 깃허브 저장소. 차시 자료실에서는 오류 제보에 `?id=<id>` 를 붙입니다), 둘째 줄 이용 조건 안내(`SITE.licence.name` 과 `SITE.licenceNote`. 14절), 셋째 줄 "만든 이 {SITE.author} · {SITE.name}", 맨 아래 작게 `footerNotice()`(Base.astro 의 `.site-notice`).
 - 모든 site 페이지가 `collect.ts` 의 `init()` 을 불러 머리의 담은 수를 맞춥니다 (아래 '함께 쓰는 화면 부품').
 
 ### 함께 쓰는 화면 부품 (계약, `src/components/site/ui/`)

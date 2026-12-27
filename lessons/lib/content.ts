@@ -18,6 +18,7 @@
 //   9. 글 뽑기 (검사용)       childStrings · teacherStrings · recordStrings
 //  10. 플랫폼 페이지          catalog · materialsOf · readyKinds · formatLine · semesterProgress · unitProgress · lessonNeighbours · courseLine · stageFooter
 //                            slidePhase · thumbRoute · thumbFile · loadUpdates · visibleUpdates · loadLivePrompts
+//  11. 배움 지도              loadLearningMap · mapUnits · learningOf
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +37,8 @@ import { Updates } from '../schema/updates.ts';
 import type { UpdateEntry } from '../schema/updates.ts';
 import { Withheld } from '../schema/withheld.ts';
 import type { WithheldEntry } from '../schema/withheld.ts';
+import { LearningMap } from '../schema/learning-map.ts';
+import type { Strand } from '../schema/learning-map.ts';
 import { LivePrompts } from '../schema/live-prompts.ts';
 import { siteUrl } from './origin.ts';
 import { factSeal, fileSeal, lessonSeal, registrySeal as sealOfRegistry } from './seal.ts';
@@ -236,9 +239,13 @@ export function parseLessonText(text: string, file?: string): Lesson {
 const cache = new Map<string, { stamp: string; value: unknown }>();
 const mtime = (file: string) => { try { return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0; } catch { return 0; } };
 
+/** content/ 바로 아래에서 읽는 목록 파일의 이름. 목록을 늘릴 때는 여기에 먼저 적는다. 다른 이름의 YAML 은 orphanLessons() 가 알린다. */
+export const LIST_FILES = ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml', 'learning-map.yaml'] as const;
+const listFile = (name: (typeof LIST_FILES)[number]): string => path.join(contentDir(), name);
+
 // ═════════════════════════════ 2. 차시표 ═════════════════════════════
 
-const registryFile = () => path.join(contentDir(), 'registry.yaml');
+const registryFile = () => listFile('registry.yaml');
 
 export function loadRegistry(): Registry {
   const file = registryFile();
@@ -257,7 +264,7 @@ export function loadRegistry(): Registry {
   return registry;
 }
 
-/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. */
+/** 차시표의 묶음 하나. 명세가 없는 묶음도 이 값은 있다. 부르는 곳이 모두 같은 값을 나눠 쓰므로 고치지 않는다. */
 export interface BundleRef {
   /** "5-2/1/03-04" */
   id: string;
@@ -276,17 +283,20 @@ export interface BundleRef {
 }
 
 // 차시표를 읽은 값마다 한 번만 편다. 목록 한 줄을 만들 때마다 254 묶음을 다시 펴면 그것이 빌드 시간의 대부분이 된다.
-const spread = new WeakMap<Registry, { list: BundleRef[]; byId: Map<string, BundleRef> }>();
-function bundles(): { list: BundleRef[]; byId: Map<string, BundleRef> } {
+// 차시표를 고치거나 CONTENT_DIR 을 바꾸면 loadRegistry() 가 새 값을 주므로 옛 목록이 남지 않는다.
+interface Spread { list: readonly BundleRef[]; byId: ReadonlyMap<string, BundleRef> }
+const spread = new WeakMap<Registry, Spread>();
+function bundles(): Spread {
   const registry = loadRegistry();
   let hit = spread.get(registry);
-  if (!hit) { const list = spreadBundles(registry); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
+  // 얼려 둔다. 형식을 보지 않는 도구(.mjs)가 목록의 차례를 제자리에서 바꾸면 다른 페이지가 틀리지 않고 그 자리에서 멈춘다.
+  if (!hit) { const list = Object.freeze(spreadBundles(registry)); spread.set(registry, (hit = { list, byId: new Map(list.map((b) => [b.id, b])) })); }
   return hit;
 }
 
-/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서 */
-export function allBundles(): BundleRef[] {
-  return [...bundles().list];
+/** 차시표에 오른 모든 묶음 (명세가 없는 것도 포함), 차시표 순서. 모두 같은 목록을 나눠 쓴다. 차례를 바꾸려면 베낀 뒤에 바꾼다. */
+export function allBundles(): readonly BundleRef[] {
+  return bundles().list;
 }
 function spreadBundles(registry: Registry): BundleRef[] {
   const out: BundleRef[] = [];
@@ -586,26 +596,25 @@ export function lessonIds(): string[] {
 }
 
 /**
- * 읽히지 않고 조용히 빠지는 명세. 검사가 실패시킨다.
+ * 읽히지 않고 조용히 빠지는 명세와 목록. 검사가 실패시킨다.
  *  - 차시표에 없는 폴더에 놓인 lesson.yaml (폴더 이름을 잘못 적은 것) → "5-2/1/2"
- *  - 이름을 잘못 적은 명세 파일 (lesson.yml, Lesson.yaml, lesson.yaml.txt) → "5-2/1/02/lesson.yml"
- *    파일 이름은 소문자 lesson.yaml 이어야 한다. Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
+ *  - 이름이 틀려 아무도 읽지 않는 YAML → "5-2/1/02/lesson.yml", "5-2/1/02/leson.yaml", "5-2/1/02/lesson (1).yaml", "withheld.yml"
+ *    읽는 이름은 묶음 폴더의 lesson.yaml 과 content/ 바로 아래의 LIST_FILES 뿐이다. add/ 는 orphanAddons() 가 본다.
+ *    Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
  */
 export function orphanLessons(): string[] {
   const known = new Set(allBundles().map((b) => b.id));
   const out: string[] = [];
-  const walk = (dir: string) => {
+  const walk = (dir: string, id: string) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) walk(path.join(dir, e.name));
-      else if (e.name === 'lesson.yaml') {
-        const id = path.relative(contentDir(), dir).split(path.sep).join('/');
-        if (!known.has(id)) out.push(id);
-      } else if (/^lesson\.ya?ml(\..*)?$/i.test(e.name)) {
-        out.push(path.relative(contentDir(), path.join(dir, e.name)).split(path.sep).join('/'));
-      }
+      const at = id ? `${id}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (e.name !== 'add') walk(path.join(dir, e.name), at); }
+      else if (id && e.name === 'lesson.yaml') { if (!known.has(id)) out.push(id); }
+      // 뒤에 무엇이 더 붙은 이름(lesson.yaml.txt, lesson.yaml.bak)도 센다. 점으로 시작하는 것은 편집기가 잠깐 만드는 파일이다.
+      else if (/^[^.].*\.ya?ml(\..*)?$/i.test(e.name) && !(LIST_FILES as readonly string[]).includes(at)) out.push(at);
     }
   };
-  walk(contentDir());
+  walk(contentDir(), '');
   return out.sort();
 }
 
@@ -909,7 +918,7 @@ export function readyAssets(lesson: Lesson): OptionalAssetKind[] {
 // ═════════════════════════════ 3-3. 급히 내린 자료 ═════════════════════════════
 
 export function withheldFile(): string {
-  return path.join(contentDir(), 'withheld.yaml');
+  return listFile('withheld.yaml');
 }
 
 /**
@@ -1977,11 +1986,11 @@ export function lessonNeighbours(id: string): { prev?: Neighbour; next?: Neighbo
 
 /** 업데이트 소식 파일의 자리. 명세처럼 CONTENT_DIR 을 따른다. */
 export function updatesFile(): string {
-  return path.join(contentDir(), 'updates.yaml');
+  return listFile('updates.yaml');
 }
 
 /**
- * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없으면 빈 목록.
+ * 업데이트 소식 전부, 날짜가 늦은 것부터 (같은 날은 파일에 적은 차례). 파일이 없거나 설명(주석)만 있으면 빈 목록.
  * 형식에 맞지 않거나 차시표에 없는 차시를 가리키면 SpecError 를 던진다 (빌드와 npm run check 가 멈춘다).
  */
 export function loadUpdates(): UpdateEntry[] {
@@ -1990,7 +1999,9 @@ export function loadUpdates(): UpdateEntry[] {
   const stamp = `${mtime(file)}|${mtime(registryFile())}`;
   const hit = cache.get(file);
   if (hit && hit.stamp === stamp) return hit.value as UpdateEntry[];
-  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, fs.readFileSync(file, 'utf8'), file);
+  const text = fs.readFileSync(file, 'utf8');
+  if (!hasContent(text)) return [];
+  const { data, lineOf } = parseSpecText<UpdateEntry[]>(Updates, text, file);
   const issues: string[] = [];
   data.forEach((u, i) => u.lessons?.forEach((key, j) => {
     const problem = keyProblem(key);
@@ -2003,7 +2014,7 @@ export function loadUpdates(): UpdateEntry[] {
 }
 
 export function livePromptsFile(): string {
-  return path.join(contentDir(), 'live-prompts.yaml');
+  return listFile('live-prompts.yaml');
 }
 
 /**
@@ -2046,4 +2057,88 @@ export function visibleUpdates(): VisibleUpdate[] {
     out.push({ ...u, links, draft: links.some((l) => l.draft) });
   }
   return out;
+}
+
+// ═════════════════════════════ 11. 배움 지도 (content/learning-map.yaml, R67) ═════════════════════════════
+
+export function learningMapFile(): string {
+  return listFile('learning-map.yaml');
+}
+
+/** 배움 지도의 단원 하나. 자리와 성취기준은 차시표에서 온다. */
+export interface MapUnit {
+  /** "5-2/1" */
+  key: string;
+  semester: string;
+  unit: RegistryUnit;
+  /** 이 단원이 든 갈래의 id. 배움 지도가 없으면 빈 글 */
+  strand: string;
+}
+
+/** 이어지는 단원 하나와 그 까닭 (선이 둘이면 까닭도 둘) */
+export interface MapLink {
+  unit: MapUnit;
+  whys: { from: string; to: string; why: string }[];
+}
+
+/**
+ * 배움 지도 (갈래와 선). 파일이 없으면 둘 다 빈 목록이다.
+ * 모든 단원이 한 갈래에 한 번씩 들어가고, 선은 차시표에서 앞선 단원의 성취기준에서 뒤 단원의 성취기준으로 간다. 어긋나면 SpecError 를 던진다.
+ */
+export function loadLearningMap(): Pick<LearningMap, 'strands' | 'links'> {
+  const file = learningMapFile();
+  if (!fs.existsSync(file)) return { strands: [], links: [] };
+  const stamp = `${mtime(file)}|${mtime(registryFile())}`;
+  const hit = cache.get(file);
+  if (hit && hit.stamp === stamp) return hit.value as LearningMap;
+  const { data, lineOf } = parseSpecText<LearningMap>(LearningMap, fs.readFileSync(file, 'utf8'), file);
+  const issues: string[] = [];
+  const say = (at: (string | number)[], text: string) => issues.push(`${lineOf(at)}번째 줄 · ${at[0]}: ${text}`);
+  const units = unitOrder();
+  const home = new Map(units.flatMap((u, i) => u.unit.standards.map((c) => [c, i] as const)));
+  const placed = new Set<string>();
+  data.strands.forEach((s, si) => {
+    if (data.strands.findIndex((x) => x.id === s.id) !== si) say(['strands', si, 'id'], `갈래 id 가 겹칩니다: ${s.id}`);
+    s.units.forEach((key, ui) => {
+      if (!units.some((u) => u.key === key)) say(['strands', si, 'units', ui], `차시표(registry.yaml)에 없는 단원입니다: ${key}`);
+      if (placed.has(key)) say(['strands', si, 'units', ui], `한 단원은 한 갈래에만 넣습니다: ${key}`);
+      placed.add(key);
+    });
+  });
+  const left = units.filter((u) => !placed.has(u.key)).map((u) => u.key);
+  if (left.length) say(['strands'], `어느 갈래에도 없는 단원입니다: ${left.join(', ')}`);
+  data.links.forEach((l, i) => {
+    const ends = [l.from, l.to].map((code) => home.get(code));
+    (['from', 'to'] as const).forEach((k, n) => { if (ends[n] === undefined) say(['links', i, k], `차시표의 단원에 없는 성취기준입니다: ${l[k]}`); });
+    if (ends[0] !== undefined && ends[1] !== undefined && ends[0] >= ends[1]) say(['links', i], `선은 먼저 배우는 단원에서 나중에 배우는 단원으로 긋습니다: ${l.from} → ${l.to}`);
+    if (data.links.findIndex((x) => x.from === l.from && x.to === l.to) !== i) say(['links', i], `같은 선이 두 번 있습니다: ${l.from} → ${l.to}`);
+  });
+  if (issues.length) throw new SpecError(file, issues);
+  cache.set(file, { stamp, value: data });
+  return data;
+}
+
+/** 차시표의 단원을 배우는 차례대로 (3-1 의 1단원부터) */
+function unitOrder(): { key: string; semester: string; unit: RegistryUnit }[] {
+  return loadRegistry().semesters.flatMap((s) => s.units.map((unit) => ({ key: `${s.id}/${unit.no}`, semester: s.id, unit })));
+}
+
+/** 배움 지도의 단원 전부, 배우는 차례대로 */
+export function mapUnits(): MapUnit[] {
+  const strandOf = new Map(loadLearningMap().strands.flatMap((s: Strand) => s.units.map((key) => [key, s.id] as const)));
+  return unitOrder().map((u) => ({ ...u, strand: strandOf.get(u.key) ?? '' }));
+}
+
+/**
+ * 성취기준들의 앞에서 배운 것과 다음에 배울 것을 단원으로 묶어 준다 (배우는 차례대로).
+ * 단원 페이지는 단원의 성취기준을, 차시 자료실은 그 차시의 성취기준을 준다. 이어진 것이 없으면 둘 다 빈 목록이다.
+ */
+export function learningOf(standards: readonly string[]): { before: MapLink[]; after: MapLink[] } {
+  const own = new Set(standards);
+  const units = mapUnits();
+  const side = (mine: 'from' | 'to', other: 'from' | 'to'): MapLink[] => {
+    const links = loadLearningMap().links.filter((l) => own.has(l[mine]));
+    return units.map((unit) => ({ unit, whys: links.filter((l) => unit.unit.standards.includes(l[other])) })).filter((x) => x.whys.length > 0);
+  };
+  return { before: side('to', 'from'), after: side('from', 'to') };
 }

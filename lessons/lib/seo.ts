@@ -51,7 +51,7 @@ export function indexableRoutes(): { route: string; lastmod?: string }[] {
   for (const s of registry.semesters) if (s.units.length > 0) out.push({ route: `/${s.id}/` });
   for (const s of registry.semesters) for (const u of s.units) out.push({ route: `/${s.id}/${u.no}/` });
   for (const l of visibleLessons().filter(isPublic)) out.push({ route: lessonRoute(l.id), lastmod: reviewedOn(l) });
-  for (const r of ['/types/', '/updates/', '/status/', '/about/', '/licence/']) out.push({ route: r });
+  for (const r of ['/map/', '/types/', '/updates/', '/status/', '/about/', '/licence/']) out.push({ route: r });
   if (hasLivePage()) out.push({ route: '/live/' });
   return out;
 }
@@ -102,6 +102,7 @@ function sections(): string[] {
   const kinds = KIND_ORDER.filter((k) => KIND_NOTE[k]).map((k) => link(ASSET_LABEL[k], `/types/#${k}`, KIND_NOTE[k]!));
   const out = [
     heading(['## 교과서 자료', ...(book.length ? book : ['- 아직 공개한 교과서 목차가 없습니다.'])]),
+    heading(['## 배움 지도', link('배움 지도', '/map/', '3학년부터 6학년까지 사회 단원이 성취기준으로 어떻게 이어지는지')]),
     heading(['## 자료 종류', link('자료 종류별로 보기', '/types/', '실린 자료를 종류별로 모아 봅니다'), ...kinds]),
   ];
   if (hasLivePage()) out.push(heading(['## 함께하기', link('함께하기', '/live/', '교사가 코드를 열고 학생이 휴대폰으로 들어와 함께 푸는 퀴즈와 투표')]));

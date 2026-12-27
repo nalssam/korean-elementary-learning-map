@@ -6,6 +6,7 @@
 // docs/template/lesson.yaml 을 content/<id>/lesson.yaml 로, 본보기가 가리키는 그림(docs/template/media/)을 content/<id>/media/ 로 복사한다.
 // 고치는 것은 셋뿐이다: id 를 그 묶음 id 로, status 를 draft 로, 맨 위에 차시표의 값(학기, 단원, 차시, 교과서 쪽수)을 주석 한 줄로.
 // 차시 번호와 쪽수는 차시표에만 있는 값이라 명세의 칸으로 적지 않는다 (1절). 그 밖의 내용은 본보기 그대로이고 아무것도 지어내지 않는다.
+// 두 차시 묶음에는 단계마다의 차시 번호(lesson)와 뒤 차시의 세 단계(도입·전개·정리)를 더 적는다. 본보기는 한 차시의 것이라 그대로 두면 읽히지 않는다.
 //
 // 아무것도 쓰지 않고 멈추는 때 (0 이 아닌 값으로 끝난다):
 //   - 차시표(content/registry.yaml)에 없는 id
@@ -16,9 +17,11 @@
 // CONTENT_DIR 을 따른다. 시험은 .cache/tests/ 아래의 복사본에 만든다.
 import fs from 'node:fs';
 import path from 'node:path';
+import YAML from 'yaml';
 import * as c from '#lib/content.ts';
 import { ASSET_LABEL, ROLE_LABEL } from '#lib/site.ts';
 import { ADDON_KINDS, isAddonKind } from '#schema/addon.ts';
+import { Lesson } from '#schema/lesson.ts';
 import { UsageError, parseArgs, rel } from '../checks/lib.mjs';
 
 const USAGE = `쓰는 법: npm run new -- <묶음 id> [<곁자료 종류>]
@@ -62,6 +65,30 @@ function fill(text, id, ref) {
     return src.replace(re, `${key}: ${value}`);
   };
   return `${headerLine(ref)}\n${swap(swap(text, 'id', id), 'status', 'draft')}`;
+}
+
+/**
+ * 두 차시 묶음의 흐름과 퀴즈. 본보기는 한 차시의 것이라 그대로 두면 읽히지 않는다 (차시표 254묶음 가운데 98묶음이 두 차시짜리다).
+ * 본보기의 단계에는 앞 차시의 번호를 적고, 뒤 차시마다 같은 단계를 이어 적는다. 뒤 차시에는 아직 띄울 장이 없으므로 uses 와 slides 는 적지 않는다.
+ * 본보기의 장은 모두 앞 차시의 것이다. 그래서 그 장이 띄우는 퀴즈 문항에도 앞 차시의 번호를 적는다 (적지 않은 문항은 마지막 차시의 것이다).
+ */
+function spreadLessons(text, [first, ...later]) {
+  if (!later.length) return text;
+  const { data, lineOf } = c.parseSpecText(Lesson, text, TEMPLATE);
+  // 한 줄을 여러 줄로 바꿀 때에도 제자리에 두고 마지막에 잇는다. 그래야 lineOf() 의 번호가 끝까지 맞는다.
+  const lines = text.split('\n');
+  const swap = (at, re, to) => { const i = lineOf(at) - 1; lines[i] = lines[i].replace(re, to); };
+  data.flow.forEach((_, i) => swap(['flow', i], /^(\s*)- /, `$1- lesson: ${first}\n$1  `));
+  for (const s of data.slides) if (s.layout === 'quiz') swap(['quiz', 'items', s.item - 1], /^(\s*)- .*$/, `$&\n$1  lesson: ${first}`);
+  // 흐름의 끝: 마지막 단계에서 들여 쓴 줄이 이어지는 데까지
+  let end = lineOf(['flow', data.flow.length - 1]) - 1;
+  while (/^\s+\S/.test(lines[end + 1] ?? '')) end++;
+  const steps = later.flatMap((n) => [
+    `# 여기부터 ${n}차시입니다. 이 차시에 띄울 장은 slides 맨 뒤에 이어 적고, 단계마다 쓰는 자료(uses)와 slides: [첫 장, 끝 장] 을 적습니다.`,
+    ...YAML.stringify(data.flow.map(({ phase, minutes, title, do: todo }) => ({ lesson: n, phase, minutes, title, do: todo })), { lineWidth: 0 }).trimEnd().split('\n'),
+  ]);
+  lines[end] = [lines[end], ...steps.map((l) => `  ${l}`)].join('\n');
+  return lines.join('\n');
 }
 
 /** npm run new -- <묶음 id> <종류>: 곁자료의 본보기(docs/template/add/<종류>.yaml)를 그 묶음의 add/ 에 놓는다 */
@@ -110,8 +137,8 @@ function main() {
   if (!dir.startsWith(root + path.sep)) throw new Stop(`${id}: 명세 폴더(${rel(root)}) 밖을 가리킵니다. 아무것도 쓰지 않았습니다.`);
   const file = c.lessonFile(id);
   if (c.hasLesson(id)) throw new Stop(`${rel(file)} 가 이미 있습니다. 이미 있는 명세는 덮어쓰지 않습니다.`);
-  // 이름을 잘못 적은 명세(lesson.yml, Lesson.yaml)도 명세로 본다. 새로 만들면 한 묶음에 명세가 둘이 된다.
-  const misnamed = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /lesson/i.test(f)) : [];
+  // 이름을 잘못 적은 명세(lesson.yml, leson.yaml)도 명세로 본다. 새로 만들면 한 묶음에 명세가 둘이 된다. 무엇이 잘못 적은 이름인지는 검사와 같은 함수가 정한다.
+  const misnamed = c.orphanLessons().filter((f) => path.posix.dirname(f) === id).map((f) => path.posix.basename(f));
   if (misnamed.length) throw new Stop(`${rel(dir)} 에 명세로 보이는 파일이 있습니다 (${misnamed.join(', ')}). 이름을 lesson.yaml 로 고쳐 씁니다. 새로 만들지 않았습니다.`);
 
   // 본보기가 가리키는 그림. 같은 이름의 다른 그림이 이미 있으면 덮어쓰지 않고 멈춘다 (먼저 넣어 둔 사진을 잃지 않게).
@@ -122,7 +149,7 @@ function main() {
   });
   if (clash.length) throw new Stop(`${rel(path.join(dir, 'media'))} 에 본보기 그림과 이름이 같은 다른 파일이 있습니다 (${clash.join(', ')}). 덮어쓰지 않고 멈춥니다. 그 파일의 이름을 바꾼 뒤 다시 돌립니다.`);
 
-  const text = fill(fs.readFileSync(TEMPLATE, 'utf8'), id, ref);
+  const text = fill(spreadLessons(fs.readFileSync(TEMPLATE, 'utf8'), ref.lessons), id, ref);
   // 쓰기 전에 읽어 본다. 본보기가 형식에 맞지 않으면 아무것도 쓰지 않는다.
   const lesson = c.parseLessonText(text, file);
   if (lesson.id !== id || lesson.status !== 'draft') throw new Error(`만든 명세의 id 나 status 가 맞지 않습니다 (id ${lesson.id}, status ${lesson.status})`);
@@ -143,6 +170,7 @@ function main() {
     '',
     '이제 할 일',
     `  1. 명세를 채웁니다. 칸마다 윗줄의 주석을 읽고, 본보기의 글은 모두 이 차시의 글로 바꿉니다.${examples ? ` 본보기 그림(${examples})은 실제 그림으로 바꾸거나, 지우고 그 그림을 가리키는 칸도 함께 지웁니다.` : ''}`,
+    ...(ref.lessons.length > 1 ? [`     ${c.lessonsLabel(ref.lessons)} 묶음이라 흐름(flow)에 ${ref.lessons.slice(1).map((n) => `${n}차시`).join(', ')}의 단계를 더해 두었습니다. 그 차시에 띄울 장을 slides 맨 뒤에 적고, 단계마다 그 장의 범위를 적습니다.`] : []),
     '  2. npm run check 로 검사하고, npm run dev 로 화면을 봅니다.',
     `  3. npm run factsheet -- ${id} 로 사실 대조표를 찍어, 글마다 가리킨 사실과 맞는지 봅니다.`,
     '  4. 검수 기록 넷을 남깁니다: 사실 대조(fact), 베끼기 검사(originality), 문장 다듬기(voice), 화면·인쇄 점검(print).',

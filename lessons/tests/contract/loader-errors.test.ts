@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as c from '#lib/content.ts';
+import { lessonsOf } from '#schema/common.ts';
 import { failsWith, tempContent } from './helpers.ts';
 
 const t = tempContent('loader');
@@ -44,6 +45,42 @@ test('고친 파일은 다시 읽는다 (astro dev 에서 명세를 고치면 �
   assert.equal(c.loadLesson(ONE).title, '시험용 한 차시');
 });
 
+test('차시표를 편 목록은 한 번만 만들어 나눠 쓴다. 차시표를 고치거나 CONTENT_DIR 을 바꾸면 옛 값이 남지 않는다', () => {
+  // 자료 한 줄을 만들 때마다 254묶음을 다시 펴고 있었다. 250차시에서 catalog() 한 번이 1초를 넘어 빌드가 스무 분 가까이 늘어난다.
+  assert.equal(c.allBundles(), c.allBundles());
+  assert.equal(c.findBundle(TWO), c.allBundles()[1]);
+  // 나눠 쓰는 목록이라 부르는 쪽이 제자리에서 차례를 바꾸지 못한다 (형식을 보지 않는 .mjs 도구에서도)
+  assert.throws(() => (c.allBundles() as c.BundleRef[]).reverse(), TypeError);
+
+  // 차시표에서 바로 편 것과 같은 값이다
+  const spread = () => c.loadRegistry().semesters.flatMap((s) => s.units.flatMap((unit) => unit.bundles.map((bundle) => ({
+    id: `${s.id}/${unit.no}/${bundle.id}`, semester: s, unit, bundle, lessons: lessonsOf(bundle.id), pages: bundle.pages, role: bundle.role,
+    standards: bundle.standards.length ? bundle.standards : unit.standards,
+  })))).map((b, index) => ({ ...b, index }));
+  const all = () => JSON.stringify([c.allBundles(), c.catalog(), c.loadRegistry().semesters.map((s) => c.semesterProgress(s.id)), c.allBundles().map((b) => c.lessonNeighbours(b.id))]);
+  assert.deepEqual(c.allBundles(), spread());
+  const here = all();
+
+  // 다른 폴더로 갔다가 돌아와도 섞이지 않는다
+  delete process.env.CONTENT_DIR;
+  try {
+    assert.deepEqual(c.allBundles(), spread());
+    assert.ok(c.findBundle('3-1/1/01') && c.allBundles().length > 200);
+  } finally { process.env.CONTENT_DIR = t.dir; }
+  assert.equal(c.findBundle('3-1/1/01'), undefined);
+  assert.equal(all(), here);
+
+  // 차시표를 고치면 새로 편다
+  const before = c.allBundles();
+  t.editRegistry((r) => { semester(r).units[0].bundles.pop(); });
+  try {
+    assert.notEqual(c.allBundles(), before);
+    assert.equal(c.findBundle(REVIEW), undefined);
+    assert.deepEqual(c.allBundles(), spread());
+  } finally { t.reset(); }
+  assert.equal(all(), here);
+});
+
 test('id 는 파일이 놓인 폴더와 같아야 한다', () => {
   lessonFails(ONE, (l) => { l.id = '5-2/1/04'; }, ONE, 'id: 파일이 놓인 폴더(5-2/1/01)와 다릅니다 (지금: 5-2/1/04)', 'id 를 5-2/1/01 로 고칩니다');
 });
@@ -59,18 +96,32 @@ test('차시표에 없는 폴더, 명세가 없는 묶음', () => {
   assert.deepEqual(c.orphanLessons(), []);
 });
 
-test('이름을 잘못 적은 명세 파일도 조용히 빠지지 않는다 (lesson.yml, Lesson.yaml, lesson.yaml.txt)', () => {
+test('이름을 잘못 적은 명세 파일도 조용히 빠지지 않는다 (lesson.yml, leson.yaml, lesson.yaml.txt, 복사본)', () => {
   // 로더는 소문자 lesson.yaml 만 읽는다. 다른 이름은 페이지도 오류도 없이 빠지고 있었다.
   // Lesson.yaml 은 대소문자를 가리지 않는 컴퓨터(macOS, Windows)에서는 읽히다가 배포하는 리눅스에서 빠진다.
-  const dir = (id: string) => path.dirname(t.file(id));
-  fs.mkdirSync(dir('5-2/2/01'), { recursive: true });
-  fs.copyFileSync(t.file(ONE), path.join(dir('5-2/2/01'), 'lesson.yml'));
-  fs.renameSync(t.file(HEAVY), path.join(dir(HEAVY), 'Lesson.yaml'));
-  fs.copyFileSync(t.file(TWO), path.join(dir(TWO), 'lesson.yaml.txt'));
+  const wrong = ['lesson.yml', 'leson.yaml', 'lesson.yaml.txt', 'lesson.yaml.bak', 'lesson.yaml.yaml', 'lesson.YAML', 'lesson (1).yaml', 'lesson copy.yaml', 'lesson-02.yaml', '5-2-2-01.yaml', '차시명세.yaml'];
+  const dir = path.dirname(t.file('5-2/2/01'));
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of wrong) fs.copyFileSync(t.file(ONE), path.join(dir, name));
+  fs.renameSync(t.file(HEAVY), path.join(path.dirname(t.file(HEAVY)), 'Lesson.yaml'));
+  // 편집기가 잠깐 만드는 파일과 그림은 세지 않는다
+  for (const name of ['.lesson.yaml.swp', 'lesson.yaml~']) fs.writeFileSync(path.join(dir, name), '');
   try {
-    assert.deepEqual(c.orphanLessons(), ['5-2/1/02-03/lesson.yaml.txt', '5-2/1/04/Lesson.yaml', '5-2/2/01/lesson.yml']);
+    assert.deepEqual(c.orphanLessons(), ['5-2/1/04/Lesson.yaml', ...wrong.map((name) => `5-2/2/01/${name}`)].sort());
     assert.ok(!c.lessonIds().includes('5-2/2/01') && !c.lessonIds().includes(HEAVY));
   } finally { t.reset(); }
+  assert.deepEqual(c.orphanLessons(), []);
+});
+
+test('content/ 바로 아래에서는 정해 둔 목록 넷만 읽는다. 이름이 틀린 목록과 묶음 폴더 밖의 명세를 알려 준다', () => {
+  assert.deepEqual([...c.LIST_FILES], ['registry.yaml', 'updates.yaml', 'withheld.yaml', 'live-prompts.yaml', 'learning-map.yaml']);
+  // 내릴 것을 withheld.yml 에 적으면 아무 말 없이 내려가지 않고 있었다
+  const wrong = ['5-2-1-02.yaml', 'lesson.yaml', 'update.yaml', 'withheld.yml'];
+  for (const name of wrong) fs.writeFileSync(path.join(t.dir, name), '');
+  fs.writeFileSync(path.join(t.dir, 'live-prompts.yaml'), '# 설명만 있는 목록\n');
+  // 단원 폴더에 놓은 것도 읽히지 않는다
+  fs.writeFileSync(path.join(t.dir, '5-2', '1', 'unit.yaml'), '');
+  try { assert.deepEqual(c.orphanLessons(), ['5-2-1-02.yaml', '5-2/1/unit.yaml', 'lesson.yaml', 'update.yaml', 'withheld.yml']); } finally { t.reset(); }
   assert.deepEqual(c.orphanLessons(), []);
 });
 
