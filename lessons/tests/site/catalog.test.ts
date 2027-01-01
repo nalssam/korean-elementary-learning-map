@@ -16,6 +16,9 @@ const OUT = path.join(c.ROOT, '.cache', 'tests', `catalog-${process.pid}`);
 const FIX = path.join(OUT, 'fix');
 const PUB = path.join(OUT, 'pub');
 const REAL = path.join(OUT, 'real');
+/** 차시가 하나뿐인 내용 폴더와 그 미리 보기: 자료가 적을 때의 짜임(is-compact)을 본다 */
+const ONE_SRC = path.join(OUT, 'one-src');
+const ONE = path.join(OUT, 'one');
 const PAGES = ['types', 'updates', 'status', 'my'];
 const skip = await noChromium();
 after(() => fs.rmSync(OUT, { recursive: true, force: true }));
@@ -24,6 +27,10 @@ before(() => {
   buildSite(FIX, { CONTENT_DIR: FIXTURES, SHOW_DRAFTS: '1' });
   buildSite(PUB, { CONTENT_DIR: FIXTURES, SITE_URL: 'https://example.org' });
   buildSite(REAL, { SHOW_DRAFTS: '1' });
+  const from = path.join(c.ROOT, 'content');
+  for (const f of fs.readdirSync(from).filter((n) => n.endsWith('.yaml'))) fs.cpSync(path.join(from, f), path.join(ONE_SRC, f));
+  fs.cpSync(path.join(from, '5-2', '1', '01'), path.join(ONE_SRC, '5-2', '1', '01'), { recursive: true });
+  buildSite(ONE, { CONTENT_DIR: ONE_SRC, SHOW_DRAFTS: '1' });
 });
 
 const read = (out: string, page: string) => fs.readFileSync(path.join(out, page, 'index.html'), 'utf8');
@@ -64,9 +71,14 @@ test('자료 유형별: 실린 자료마다 카드 한 장, KIND_ORDER 차례의
     }
   }
   // 종류마다 자료가 둘 이하이면 종류를 칸으로 나란히 놓는다 (is-compact). 셋 이상인 종류가 있으면 책장 짜임
-  const small = KIND_ORDER.every((k) => items.filter((i) => i.kind === k).length <= 2);
-  assert.equal(/<div class="ty-groups is-compact">/.test(html), small);
-  assert.match(read(REAL, 'types'), /<div class="ty-groups is-compact">/);
+  // 실제 명세는 차시가 늘면서 짜임이 바뀌므로, 어느 짜임인지를 못박지 않고 규칙대로인지 본다
+  const small = (list: readonly { kind: string }[]) => list.length > 0 && KIND_ORDER.every((k) => list.filter((i) => i.kind === k).length <= 2);
+  const compact = (page: string) => /<div class="ty-groups is-compact">/.test(page);
+  const real = withEnv({ SHOW_DRAFTS: '1' }, () => c.catalog()), pub = withEnv({ CONTENT_DIR: FIXTURES }, () => c.catalog());
+  assert.equal(compact(html), small(items));
+  assert.equal(compact(read(REAL, 'types')), small(real));
+  assert.equal(compact(read(PUB, 'types')), small(pub));
+  assert.ok(compact(read(ONE, 'types')), '차시가 하나뿐이면 칸으로 나란히');
   // 거르기 줄은 스크립트가 드러낸다. 준비된 종류만 단추가 있다.
   assert.match(html, /<div class="ty-tools" id="ty-tools" data-ty-tools hidden data-pagefind-ignore>/);
   assert.equal(count(html, /class="ty-chip"/), 1 + new Set(items.map((i) => i.kind)).size);

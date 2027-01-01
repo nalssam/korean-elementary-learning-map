@@ -69,7 +69,7 @@ const rowCredit = (credit: string, n: number) => credit.replace(/^([^:]+):/, `$1
       );
     case 'figure':
       return (
-        <div class="ws-block ws-figure" data-part={it.where} data-width={b.width}>
+        <div class="ws-block ws-figure" data-part={it.where} data-width={b.width} data-kind={getMedia(lesson, b.media).kind}>
           <div class="ws-figcell">
             <Media lesson={lesson} id={b.media} caption={false} />
             {b.show_caption && getMedia(lesson, b.media).caption && <p class="ws-fig-caption">{k(getMedia(lesson, b.media).caption!)}</p>}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="t">
+<title id="t">첫째. 사진 팻말 한 장을 자르는 선을 따라 오린 모양. 위에서부터 풀칠 자리, 사진이 있는 앞, 이름을 적는 바닥, 큰 기호가 거꾸로 찍힌 뒤가 이어져 있다.</title>
+<g font-family="Pretendard, 'Noto Sans KR', sans-serif">
+
+<rect x="1.5" y="1.5" width="477" height="357" rx="16" fill="#fbfaf6" stroke="#e4dfd3" stroke-width="3"/>
+<path d="M126,24 H264 L270,46 V340 H120 V46 Z" fill="#ffffff" stroke="#132c3d" stroke-width="3" stroke-linejoin="round"/>
+<path d="M126,24 H264 L270,46 H120 Z" fill="#dfe5e8" stroke="none"/>
+<path d="M120,46 H270" fill="none" stroke="#132c3d" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="9 6"/>
+<path d="M120,166 H270" fill="none" stroke="#132c3d" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="9 6"/>
+<path d="M120,222 H270" fill="none" stroke="#132c3d" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="9 6"/>
+<path d="M138,110 l31.9,-32.2 l16,10.4 l27.4,-21.8 l38.8,43.7 Z" fill="#cfe3de" stroke="#132c3d" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="132" y="161.2" font-size="34" font-weight="700" text-anchor="start" fill="#132c3d">가</text>
+<text x="195" y="206.2" font-size="34" font-weight="700" text-anchor="middle" fill="#132c3d">이름</text>
+<g transform="rotate(180 195 281)">
+<text x="195" y="302.6" font-size="60" font-weight="700" text-anchor="middle" fill="#132c3d">가</text></g>
+<text x="292" y="48.7" font-size="38" font-weight="700" text-anchor="start" fill="#132c3d">풀칠</text>
+<text x="292" y="119.7" font-size="38" font-weight="700" text-anchor="start" fill="#132c3d">앞</text>
+<text x="292" y="207.7" font-size="38" font-weight="700" text-anchor="start" fill="#132c3d">바닥</text>
+<text x="292" y="294.7" font-size="38" font-weight="700" text-anchor="start" fill="#132c3d">뒤</text>
+</g>
+</svg>

@@ -304,6 +304,14 @@ export function text(x: number, y: number, s: string, o: TextOpts = {}): string 
   return `<rect x="${fmt(x0)}" y="${fmt(y - h / 2)}" width="${fmt(w)}" height="${fmt(h)}" rx="${fmt(size * 0.25)}" fill="#ffffff"${turn}/>` + t;
 }
 
+/** 도안 위에 찍는 사진 한 장 (명세의 assets.papercraft.media 를 페이지가 풀어서 준다) */
+export interface Picture { src: string; alt: string; credit: string }
+
+/** 사진을 칸에 맞춰 통째로 싣는다. 잘라 내지 않는다 (잘라 쓰면 안 되는 이용 조건이 있다). 남는 자리는 비운다. */
+export function photo(p: Picture, x: number, y: number, w: number, h: number): string {
+  return `<image href="${xmlText(p.src)}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${xmlText(p.alt)}"/>`;
+}
+
 /** 도안에 찍는 글의 가장 작은 크기 (mm). 8pt 다. 이보다 작은 글은 A4 에서 아이가 읽기 어렵다. */
 export const MIN_TEXT = 2.83;
 /**

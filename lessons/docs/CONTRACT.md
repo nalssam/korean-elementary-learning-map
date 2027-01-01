@@ -414,7 +414,7 @@ PDF 의 쪽수·쪽 크기·글은 `pdfjs-dist`(`pdfjs-dist/legacy/build/pdf.mjs
 ### 페이퍼크래프트 (전개도 모듈)
 
 - 전개도 모듈은 "한 차시에만 맞는 코드를 쓰지 않는다"의 예외입니다. `generators/papercraft/modules/<module>.ts` 는 그 입체물에만 맞는 코드여도 됩니다.
-- 기본 내보내기는 `{ sheets(texts: string[]): { title: string; sub: string; svg: string }[]; preview?(): string }` 입니다. svg 는 1단위 = 1mm 로 190 × 249mm 안에 그립니다 (실제 크기 100% 로 인쇄). `preview()` 는 넣지 않아도 되는 내보내기로, 마지막 쪽 '만드는 법'에 싣는 SVG 한 장을 줍니다. 그림 여러 개와 그 그림의 이름(캡션)을 함께 담을 수 있고, 페이지는 따로 캡션을 달지 않습니다. 없으면 그림 없이 만듭니다.
+- 기본 내보내기는 `{ sheets(texts: string[], pictures?: Picture[]): { title: string; sub: string; svg: string }[]; preview?(): string }` 입니다. svg 는 1단위 = 1mm 로 190 × 249mm 안에 그립니다 (실제 크기 100% 로 인쇄). `preview()` 는 넣지 않아도 되는 내보내기로, 마지막 쪽 '만드는 법'에 싣는 SVG 한 장을 줍니다. 그림 여러 개와 그 그림의 이름(캡션)을 함께 담을 수 있고, 페이지는 따로 캡션을 달지 않습니다. 없으면 그림 없이 만듭니다.
 - 전개도의 글(SVG 안의 `font-family`)은 `Pretendard` 를 먼저 적습니다. 인쇄 페이지는 고정 굵기 Pretendard 로 찍고(아래 '글꼴'), 가변 글꼴(`Pretendard Variable`)이 먼저면 그 글만 PDF 에 Type 3 글꼴로 들어갑니다.
 - SVG 뿌리는 `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 249" width="190mm" height="249mm" style="display:block">` 입니다. `display:block` 이 없으면 글줄 아래 틈 때문에 `.sheet-body` 가 2mm 넘쳐 빌드가 멈춥니다.
 - 전개도의 선은 모듈이 SVG 안에 직접 그립니다. 굵기는 mm 가 아니라 SVG 단위로 적습니다 (SVG 안에서 `0.5mm` 는 1.9mm 로 그려집니다): 자르는 선 `stroke-width="0.5"` 실선, 접는 선 `stroke-width="0.3"` 과 `stroke-dasharray`, 풀칠 자리는 모듈의 `<pattern>` 빗금. `print.css` 의 `.cut`·`.fold` 는 HTML 상자에만 씁니다.
@@ -422,6 +422,8 @@ PDF 의 쪽수·쪽 크기·글은 `pdfjs-dist`(`pdfjs-dist/legacy/build/pdf.mjs
 - 모듈이 주는 `title`·`sub` 는 `<Sheet>` 의 머리(22mm)에 들어가야 합니다. 넘치면 `render-pdf` 가 멈춥니다 (조건 2). 긴 안내는 마지막 쪽의 '만드는 법'에 둡니다.
 - 인쇄 쪽수는 `sheets().length + 1` 입니다. 마지막 쪽은 명세의 `steps`·`try_it`·`reflect` 로 만드는 '만드는 법'입니다. 이 값이 명세의 `pages` 와 다르거나 모듈 파일이 없으면 `npm run check` 가 실패합니다.
 - 모듈 안에 적는 글은 조각 이름, 조립 표시, 마지막 쪽 그림의 짧은 이름표와 캡션(예: '여러 짐작 가운데 하나')뿐입니다. 아이가 읽는 문장(예: 차례 카드)은 명세의 `texts` 에서 받습니다. 모듈은 `texts` 를 SVG 에 넣을 때 `xmlText()` 를 거칩니다 (명세의 글이 `set:html` 로 페이지에 들어가는 단 하나의 길입니다).
+- 조각에 사진을 싣는 도안은 명세의 `assets.papercraft.media` 에 그림 id 를 적습니다 (1~12장). 페이지가 그 차례대로 `pictures`(`src`, `alt`, `credit`. `net.ts` 의 `Picture`)를 만들어 `sheets()` 에 넘기고, 모듈은 `photo()` 로 그립니다. 오려서 나누어 가지는 조각이므로 출처 한 줄(`credit`)을 사진과 같은 조각에 찍습니다. 본보기는 사진 팻말(`photo-signs.ts`)입니다 (R69).
+- 우리나라 지도는 `generators/maps/korea.ts` 의 자료로 그립니다 (Natural Earth, 저작권 없음). 두 쪽에 나누어 그릴 때는 `clip-path` 로 가리지 않고 `areaIn()`·`linesIn()` 으로 잘라서 그립니다. 가려 둔 부분도 인쇄 검사가 쪽 밖의 그림으로 잽니다.
 - 모듈 파일(`papercraftModuleFile(lesson)`)은 그 차시의 내용이라 명세의 지문에 들어갑니다 (12절). 검수한 뒤에 도안을 고치면 다시 검수합니다. 모듈이 가져다 쓰는 다른 파일(`generators/papercraft/net.ts` 등)은 지문에 들지 않으므로, 그 차시에만 맞는 그림과 글은 모듈 파일 안에 둡니다.
 - 조각 위에 찍는 맞춤 글자(같은 글자끼리 붙이는 자리의 표시)는 `--rule` 회색(#9a9a9a)으로 찍습니다.
 - 인쇄된 조각은 모두 이름으로 불립니다: '만드는 법'의 단계나 해 보기(`try_it`)에서, 또는 그 조각의 전개도 위에 굵은 글자로. 마지막 쪽의 그림은 인쇄된 조각과 꼭 같은 꼴로 그립니다.
@@ -479,7 +481,7 @@ PDF 의 쪽수·쪽 크기·글은 `pdfjs-dist`(`pdfjs-dist/legacy/build/pdf.mjs
 - 점수를 보여 줄지는 `scored(lesson)` 으로만 정합니다 (5절).
 - 단답 채점(`normalizeShort()`, 활동): 앞뒤 공백을 떼고 안쪽 공백을 모두 없앱니다. 끝에 붙은 `.`·`!`·`?` 를 뗍니다. 그다음 흔한 끝말을 하나 뗍니다: "입니다", "이에요", "예요", "이요", "요", "이야", "야", "이다" (긴 것부터 봅니다). 떼고 나면 아무것도 남지 않는 경우에는 떼지 않습니다. 아이의 답은 그대로이거나 끝말 하나를 뗀 모양 가운데 하나가 `answer`·`accept` 와 같으면 맞습니다 (`markShort()`). `answer`·`accept` 쪽은 공백과 끝 문장부호만 고르고 끝말은 떼지 않습니다. 정답이 끝말처럼 끝나는 낱말('가야')일 때 '가'가 맞는 답이 되거나 '가야예요'가 틀린 답이 되지 않게 하려는 것입니다. 그래서 명세의 `accept` 에 "고인돌이요"·"고인돌입니다" 같은 끝말만 다른 답을 적지 않습니다.
 - 확인 퀴즈는 문항마다 한 번 답합니다. 답하면 맞았는지와 풀이를 보여 주고 다음 문항으로 갑니다. 다시 풀려면 처음부터 다시 풉니다.
-- 지도에 놓기(place)의 `x`·`y` 는 그림의 왼쪽 위에서 잰 백분율입니다.
+- 지도에 놓기(place)의 `x`·`y` 는 그림의 왼쪽 위에서 잰 백분율입니다. 세로로 긴 그림(가로세로 비 0.9 미만)은 폭 900px 부터 그림을 왼쪽에, 이름표와 빈칸을 오른쪽에 둡니다 (`board-tall`).
 - OX 릴레이 같은 활동은 따로 만들지 않습니다. OX 는 확인 퀴즈입니다.
 - OX 문항의 단추와 풀이에 찍는 표시는 ○·× 이고(`MARK`), 단추의 이름(`aria-label`)은 `MARK_LABEL` 의 말입니다 (15절).
 - 카드에 실린 그림은 폭 390px 휴대폰에서 짧은 변이 96px 이상입니다. 출처 표시는 카드마다 찍지 않고 활동 아래에 한 번 모아 찍습니다 (만든 이, 이용 조건과 그 안내 페이지 링크. 6절).
@@ -544,7 +546,7 @@ npm run build:site # astro build 만 (1단계). 그림·PDF·PPTX 와 산출물 
 | 낱말 | 차시표 순서로 이 차시보다 뒤에 오는 차시의 `terms.new[].term` 이 이 차시의 `childStrings()` 에 나오면 **알림** (이 판에서는 실패가 아니다). 따로 낱말 목록을 두지 않는다. 글자만 같은 다른 말("가야 합니다"의 가야)은 `checks/terms-allow.txt` 에 적어 뺀다 (한 줄에 하나, 그 낱말이 든 짧은 구절. `#` 뒤는 주석). |
 | 표현 | 15절의 금지 표현, 다른 회사의 서비스 이름 (업데이트 소식의 `title`·`body` 도 본다). 교실에서 해 본 듯한 말(`teacherStrings()` 의 "가장 많", "대부분", "항상", "N분 안에")과, `scored()` 가 false 인 차시의 퀴즈·카드·웹 활동에 나오는 피해 낱말(사망, 희생, 학살, 전사, 고문, 끌려 …)은 알림. `childStrings()`·`teacherStrings()` 의 곧은 따옴표(' ")도 알림이고 굽은 따옴표로 고친 글을 함께 찍는다 (출처 칸, 주소, `code` 로 묶은 글, 사실의 근거 구절은 뺀다). |
 | 그림 | SVG 에 `<script`, `on…=` 속성, `<foreignObject`, 바깥 주소, `javascript:` 주소, 링크 주소(`href`)를 바꿔 쓰는 `<set>`·`<animate>`, 사진(png·jpeg·gif·webp)이 아닌 `data:` 주소가 없다. 파일이 1MB 를 넘지 않는다. 출처의 제목(`credit.title`)이 그림 파일 확장자로 끝나면(파일 이름을 그대로 적은 것) 실패, 제목 안에 파일 이름이 섞여 있으면 알림. (바로 가기(심볼릭 링크)인 그림 파일은 로더가 받지 않는다. 묶음 밖의 파일이 사이트에 실린다.) |
-| 전개도 | `assets.papercraft.module` 의 파일이 있고 `sheets().length + 1` 이 명세의 `pages` 와 같다. `sheets(texts.map(() => '<i>&'))`(명세의 `texts` 와 같은 개수로 부른다. 모듈은 제 차시의 `texts` 개수에 맞춰 쓴 코드다)의 결과에 `<i>` 가 그대로 나오면 실패 (`xmlText()` 를 거치지 않은 것이다). `texts` 가 비어 있으면 이 검사는 건너뛴다. SVG 뿌리가 7절의 꼴이다. |
+| 전개도 | `assets.papercraft.module` 의 파일이 있고 `sheets().length + 1` 이 명세의 `pages` 와 같다. `sheets(texts.map(() => '<i>&'), 그림마다 글이 '<i>&' 인 pictures)`(명세의 `texts` 와 같은 개수로 부른다. 모듈은 제 차시의 `texts` 개수에 맞춰 쓴 코드다)의 결과에 `<i>` 가 그대로 나오면 실패 (`xmlText()` 를 거치지 않은 것이다). `texts` 가 비어 있으면 이 검사는 건너뛴다. SVG 뿌리가 7절의 꼴이다. |
 | 검수 기록 | 12·13절. 초안에 지금 내용의 베끼기 검사 기록이 없으면(`reviewState(id).originality` 가 pass 가 아니면) 알림, `--push` 를 주면 실패. 차시표의 베끼기 검사 기록(`registryOriginality()`)도 같다. `--push` 는 두 곳에서만 붙인다: 기본 가지의 CI(배포 워크플로 포함)와, `TEXTBOOK_STORE` 가 있는 컴퓨터의 `.githooks/pre-push`. PR 의 CI 와 비공개 자료가 없는 기여자의 컴퓨터에서는 붙이지 않는다 (13절). 기준 가지(`--base origin/main`)에서 공개되어 있던 차시의 사실이 바뀌었는데 `corrections` 가 늘지 않았으면 실패. 기준 가지에서 공개되어 있던 묶음의 명세가 없어졌거나 draft 로 바뀌었어도 실패 (종이에 박힌 주소가 사라진다). 초안마다 "공개까지 남은 것"(검수·사실 확인·먼저 공개할 앞 묶음)을 한 줄 알림으로 찍는다. |
 
 `checks/outputs.mjs` 가 빌드 뒤에 보는 것: `visibleLessons()` 의 차시마다 페이지가 있는 자료 가운데 준비된 것의 미리보기 그림(`thumbFile(id, kind)`)이 있고 폭 480px·60KB 이하의 JPEG 인가 (10절. 없으면 실패), 공개 빌드의 dist 에 초안이 없는가(html 에 `data-draft` 가 없고, `dist/<id>/`·`dist/media/<id>/`·`dist/files/<id>/` 의 묶음이 모두 `visibleLessons()` 에 있다. 주소 목록을 `lessonPaths()` 로 만들지 않은 페이지가 있으면 여기에서 걸립니다), 파일마다 `printJobs()` 의 쪽수와 쪽 크기(A4, 7절 조건 5), 파일 크기(PDF 하나 5MB, PPTX 하나 20MB, 사이트 전체 1000MB 까지), 산출물(html, pdf 글자, pptx)에 `localhost`·`127.0.0.1` 이 없는가(공개 빌드), dist 의 html 이 사이트 밖 주소를 부르지 않는가(script·link·img·iframe·font), 초안의 PDF 에 `SITE.draftNotice` 가 있고 `SITE.aiNotice` 가 없는가, 공개된 차시의 PDF 에 안내 페이지 주소가 있는가 (PDF 의 글은 7절의 규칙으로 읽고 견준다: 조각을 그대로 이어 붙이고 빈칸을 뺀다), `/media/` 그림이 `object-fit: contain` 으로 그려지는가, pptx 안의 그림이 원본 파일과 가로세로 비율이 같고(±1%) 자르기 값이 0 인가 (8절), 차시표의 `focus` 가 dist 의 html 에 실리지 않았는가. dist 의 자리는 `distDir()` 로 얻는다 (10절).

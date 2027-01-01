@@ -403,6 +403,8 @@ export const Assets = so({
     steps: z.array(Text).min(2).max(8),
     /** 도안 위에 찍는 문장 (예: 차례 카드). 쓰임과 순서는 모듈이 정한다. 모듈 안에 문장을 적지 않는다. */
     texts: z.array(Text).max(8).default([]),
+    /** 도안 위에 찍는 사진과 그림 (예: 사진 팻말). 쓰임과 순서는 모듈이 정하고, 출처는 모듈이 그 조각 위에 찍는다. 쓰지 않는 도안은 적지 않는다. */
+    media: z.array(MediaRef).min(1).max(12).optional(),
     /** 만든 뒤 해 보기 */
     try_it: z.array(Text).default([]),
     /** 만들고 나서 생각해 볼 질문 */
@@ -592,6 +594,7 @@ export function mediaUses(l: LessonData): RefAt<MediaUse>[] {
   l.quiz.items.forEach((q, i) => add(['quiz', 'items', i, 'media'], q.media, 'quiz'));
   const a = l.assets;
   if (a.coloring.state === 'ready') add(['assets', 'coloring', 'media'], a.coloring.media, 'asset:coloring');
+  if (a.papercraft.state === 'ready') a.papercraft.media?.forEach((ref, i) => add(['assets', 'papercraft', 'media', i], ref, 'asset:papercraft'));
   if (a.cards.state === 'ready') a.cards.cards.forEach((c, i) => add(['assets', 'cards', 'cards', i, 'media'], c.media, 'asset:cards'));
   if (a.web_activity.state === 'ready') {
     const act = a.web_activity.activity;
@@ -604,8 +607,8 @@ export function mediaUses(l: LessonData): RefAt<MediaUse>[] {
 
 /** 이 그림을 이 자리에 쓸 수 없는 까닭. 쓸 수 있으면 undefined */
 export function mediaUseProblem(m: Media, use: MediaUse): string | undefined {
-  if (!m.factual && use !== 'slide') return `지어낸 그림(${m.id})은 수업 화면의 곁그림으로만 씁니다 (title·question·points·closing 장). 그림 한 장(picture)·견주기(compare)·단계(steps)·낱말(term)·활동(activity) 장과 학습지·퀴즈·카드·컬러링·웹 활동에는 실물 사진이나 사실을 그린 도해를 씁니다`;
-  if (m.person && use.startsWith('asset:')) return `실제 사람이 나오는 그림(${m.id})은 카드·컬러링·웹 활동에 쓰지 않습니다`;
+  if (!m.factual && use !== 'slide') return `지어낸 그림(${m.id})은 수업 화면의 곁그림으로만 씁니다 (title·question·points·closing 장). 그림 한 장(picture)·견주기(compare)·단계(steps)·낱말(term)·활동(activity) 장과 학습지·퀴즈·카드·컬러링·페이퍼크래프트·웹 활동에는 실물 사진이나 사실을 그린 도해를 씁니다`;
+  if (m.person && use.startsWith('asset:')) return `실제 사람이 나오는 그림(${m.id})은 카드·컬러링·페이퍼크래프트·웹 활동에 쓰지 않습니다`;
   if (use === 'asset:coloring' && m.credit.licence !== 'original' && m.change !== 'traced') return `컬러링 도안은 직접 그렸거나(original) 본떠 그린(change: traced) 선 그림이어야 합니다 (${m.id})`;
   return undefined;
 }

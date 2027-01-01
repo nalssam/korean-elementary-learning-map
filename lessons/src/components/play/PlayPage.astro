@@ -48,6 +48,8 @@ const ratios = chips.flatMap((c) => (c.media ? [ratio(c.media)] : []));
 const boxH = ratios.length ? Math.ceil(PIC_MIN / Math.min(1, ...ratios)) : 0;
 const boxW = ratios.length ? Math.ceil(PIC_MIN * Math.max(1, ...ratios)) : 0;
 const stack = boxW > SIDE_MAX;
+// 세로로 긴 그림(지도)에 이름표를 놓는 활동은 넓은 화면에서 그림을 왼쪽에 크게, 이름표와 빈칸을 오른쪽에 둔다 (board-tall).
+const tall = act.kind === 'place' && ratio(act.media) < 0.9;
 const boardStyle = ratios.length ? `--box-w:${boxW}px;--box-h:${boxH}px` : undefined;
 
 // 카드를 부르는 이름과 고른 뒤의 안내. 활동마다 놓는 곳의 이름이 다르다.
@@ -57,7 +59,7 @@ const boardStyle = ratios.length ? `--box-w:${boxW}px;--box-h:${boxH}px` : undef
 const WORDS = {
   sort: { noun: '카드', tray: '넣을 카드', how: '카드를 누른 다음 넣을 상자를 눌러 봅시다. 끌어서 옮겨도 됩니다.', touch: '카드를 누르면 넣을 상자가 바로 아래에 나옵니다.', prompt: '넣을 상자를 눌러 봅시다.', ask: '어느 상자에 넣을까요?' },
   match: { noun: '카드', tray: '짝 카드', how: '카드를 누른 다음 짝이 되는 빈칸을 눌러 봅시다. 끌어서 옮겨도 됩니다.', touch: '카드를 누르면 짝이 되는 빈칸이 바로 아래에 나옵니다.', prompt: '짝이 되는 빈칸을 눌러 봅시다.', ask: '어느 것과 짝이 될까요?' },
-  place: { noun: '이름표', tray: '이름표', how: '이름표를 누른 다음 그림의 번호나 아래 빈칸을 눌러 봅시다. 끌어서 옮겨도 됩니다.', touch: '이름표를 누르면 놓을 번호가 바로 아래에 나옵니다.', prompt: '놓을 번호를 눌러 봅시다.', ask: '몇 번 자리에 놓을까요?' },
+  place: { noun: '이름표', tray: '이름표', how: '이름표를 누른 다음 그림의 번호나 빈칸을 눌러 봅시다. 끌어서 옮겨도 됩니다.', touch: '이름표를 누르면 놓을 번호가 바로 아래에 나옵니다.', prompt: '놓을 번호를 눌러 봅시다.', ask: '몇 번 자리에 놓을까요?' },
   order: { noun: '카드', tray: '', how: '카드를 누른 다음 옮겨 갈 자리의 카드를 눌러 봅시다. 화살표 단추로 한 칸씩 옮겨도 됩니다.', touch: '', prompt: '옮겨 갈 자리의 카드를 눌러 봅시다.', ask: '옮겨 갈 자리의 카드를 눌러 봅시다.' },
 } as const;
 const words = WORDS[act.kind];
@@ -70,7 +72,7 @@ const targets: { id: string; label: string; sr: string }[] =
 ---
 <StudentLayout lesson={lesson} asset="web_activity" heading={wa.title} lead={wa.instructions}>
   {act.kind !== 'order' ? (
-    <play-board class:list={['board', `board-${act.kind}`, { 'board-stack': stack }]} style={boardStyle} data-kind={act.kind} data-scored={String(isScored)} data-seed={seed} data-noun={words.noun} data-prompt={words.prompt} data-total={chips.length}>
+    <play-board class:list={['board', `board-${act.kind}`, { 'board-stack': stack, 'board-tall': tall }]} style={boardStyle} data-kind={act.kind} data-scored={String(isScored)} data-seed={seed} data-noun={words.noun} data-prompt={words.prompt} data-total={chips.length}>
       <p class="board-how"><span class="how-mouse">{words.how}</span><span class="how-touch">{words.touch}</span></p>
 
       {act.kind === 'place' && (

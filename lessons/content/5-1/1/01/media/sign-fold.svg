@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="t">
+<title id="t">둘째. 점선 세 곳을 접고 풀칠 자리를 뒷면에 붙여 세모기둥으로 세운 팻말.</title>
+<g font-family="Pretendard, 'Noto Sans KR', sans-serif">
+
+<rect x="1.5" y="1.5" width="477" height="357" rx="16" fill="#fbfaf6" stroke="#e4dfd3" stroke-width="3"/>
+<path d="M110,296 L144,80 H344 L310,296 Z" fill="#ffffff" stroke="#132c3d" stroke-width="3" stroke-linejoin="round"/>
+<path d="M310,296 L344,80 L392,258 Z" fill="#e7eaec" stroke="#132c3d" stroke-width="3" stroke-linejoin="round"/>
+<path d="M150,220 l44.8,-69.4 l22.4,22.4 l38.4,-47 l54.4,94.1 Z" fill="#cfe3de" stroke="#132c3d" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="136" y="277.7" font-size="38" font-weight="700" text-anchor="start" fill="#132c3d">가</text>
+</g>
+</svg>

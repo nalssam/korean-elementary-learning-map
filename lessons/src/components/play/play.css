@@ -319,6 +319,16 @@ html:not(.js) .q { padding-bottom: var(--s6); margin-bottom: var(--s6); border-b
 .place-pic .media figcaption { margin-top: var(--s1); }
 /* 넓은 화면에서 그림이 화면보다 커지지 않게: 그림과 그 아래의 이름표가 함께 보인다 (번호 판은 board.ts 의 layoutPicture 가 그림을 따라간다) */
 @media (min-width: 900px) { .place-pic .media img { width: auto; max-width: 100%; max-height: calc(var(--view-h) * 0.5); } }
+/* 세로로 긴 그림(지도): 넓은 화면에서는 그림이 왼쪽 단에 머물고, 이름표와 빈칸이 오른쪽 단에서 올라간다.
+   그림은 마지막 줄(1fr)까지 걸쳐, 오른쪽이 짧아져도 남는 높이가 상자 사이로 벌어지지 않는다. */
+@media (min-width: 900px) {
+  .board-tall { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: var(--s5); }
+  .board-tall > * { grid-column: 2; }
+  .board-tall > .board-how { grid-column: 1 / -1; }
+  .board-tall > .place-pic { grid-area: 2 / 1 / 9 / 2; position: sticky; top: var(--s4); align-self: start; margin-bottom: 0; }
+  .board-tall .place-pic .media img { max-height: calc(var(--view-h) * 0.82); margin-inline: auto; }
+  .board-tall .tray-drop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .place-layer { position: absolute; display: none; }
 .place-layer.is-ready { display: block; }
 .marker { position: absolute; left: clamp(22px, var(--x), calc(100% - 22px)); top: clamp(22px, var(--y), calc(100% - 22px)); display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 3px solid var(--navy); border-radius: 50%; background: var(--card); color: var(--navy); font: inherit; font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; }

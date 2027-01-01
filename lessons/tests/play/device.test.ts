@@ -106,6 +106,28 @@ test('넓은 화면에서도 이름표를 놓는 그림이 화면보다 커지�
   }
 });
 
+test('세로로 긴 그림(board-tall): 넓은 화면에서 그림은 왼쪽에, 이름표는 오른쪽에 나란히 보이고 내려도 그림이 남는다', { skip }, async () => {
+  for (const [width, height] of [[1024, 768], [1280, 900], [1920, 1080]] as const) {
+    const { page, done } = await open(`/${CARE}/play/`, { width, height });
+    // 본보기의 그림은 가로로 길다. 세로로 긴 그림으로 바꿔 끼워 잰다
+    await page.evaluate(async () => {
+      document.querySelector('play-board')!.classList.add('board-tall');
+      const img = document.querySelector<HTMLImageElement>('.place-pic img')!;
+      img.removeAttribute('width'); img.removeAttribute('height');
+      img.src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 774" width="560" height="774"><rect width="560" height="774" fill="#ddd"/></svg>')}`;
+      await img.decode();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    const at = `${width}×${height}`, pic = page.locator('.place-pic img');
+    const img = (await pic.boundingBox())!, tray = (await page.locator('.tray').boundingBox())!;
+    assert.ok(img.x + img.width <= tray.x, `${at}: 그림과 이름표가 겹치거나 위아래로 놓였습니다`);
+    assert.ok(img.height >= height * 0.5, `${at}: 그림이 작습니다 (${Math.round(img.height)}px)`);
+    assert.ok(tray.y + 100 <= height, `${at}: 이름표가 첫 화면 밖에 있습니다`);
+    assert.equal(await over(page), 0, `${at}: 가로 넘침`);
+    await done();
+  }
+});
+
 test('카드를 고른 채 휴대폰을 눕히고 세워도 화면이 넘치지 않고, 안내 칸이 고른 카드 바로 아래를 따라간다 (740×360 ↔ 360×740)', { skip }, async () => {
   const { page, done } = await open(`/${SCORED}/play/`, { touch: true, ...LYING });
   // 안내 칸 위에 보이는 줄에 고른 카드가 있고, 꼭지가 그 카드의 폭 안을 가리킨다

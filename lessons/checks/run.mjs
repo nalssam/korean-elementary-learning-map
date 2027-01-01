@@ -370,12 +370,13 @@ async function checkPapercraft({ lesson, sec, loc }) {
     if (typeof sheets !== 'function') throw new Error('기본 내보내기에 sheets(texts) 가 없습니다');
   } catch (e) { sec.fail('전개도', `${rel(file)}: 모듈을 불러오지 못했습니다 (${e.message})`); return; }
   let probe;
-  try { probe = sheets(a.texts.map(() => '<i>&')); } catch (e) { sec.fail('전개도', `${rel(file)}: sheets() 가 멈췄습니다 (${e.message})`); return; }
+  const pictures = (a.media ?? []).map(() => ({ src: '/x.jpg', alt: '<i>&', credit: '<i>&' }));
+  try { probe = sheets(a.texts.map(() => '<i>&'), pictures); } catch (e) { sec.fail('전개도', `${rel(file)}: sheets() 가 멈췄습니다 (${e.message})`); return; }
   if (!Array.isArray(probe)) { sec.fail('전개도', `${rel(file)}: sheets() 는 쪽의 목록을 돌려줍니다`); return; }
   if (probe.length + 1 !== a.pages) sec.fail('전개도', at(loc, 'assets.papercraft.pages', `전개도 ${probe.length}쪽과 만드는 법 1쪽을 더하면 ${probe.length + 1}쪽입니다. pages 를 ${probe.length + 1} 로 고칩니다 (지금 ${a.pages})`));
   probe.forEach((s, i) => {
     const svg = String(s?.svg ?? '');
-    if (a.texts.length > 0 && svg.includes('<i>')) sec.fail('전개도', `${rel(file)}: ${i + 1}쪽 SVG 에 명세의 글이 xmlText() 를 거치지 않고 들어갑니다. texts 를 넣는 자리를 xmlText() 로 감쌉니다`);
+    if (svg.includes('<i>')) sec.fail('전개도', `${rel(file)}: ${i + 1}쪽 SVG 에 명세의 글이 xmlText() 를 거치지 않고 들어갑니다. texts 와 사진의 설명·출처를 넣는 자리를 xmlText() 로 감쌉니다`);
     const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
     const attr = (n) => new RegExp(`\\s${n}="([^"]*)"`).exec(root)?.[1];
     const ok = attr('xmlns') === 'http://www.w3.org/2000/svg' && attr('viewBox') === '0 0 190 249' && attr('width') === '190mm' && attr('height') === '249mm'

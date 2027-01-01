@@ -6,16 +6,17 @@
 // 실제 크기(100%)로 찍혀야 조각이 서로 맞는다. 인쇄 틀(PrintLayout, Sheet)은 그대로 쓴다.
 import PrintLayout from '#src/components/print/PrintLayout.astro';
 import Sheet from '#src/components/print/Sheet.astro';
-import { lessonPaths, loadLesson, printJobs, sheetFooter } from '#lib/content.ts';
+import { creditShort, getMedia, lessonPaths, loadLesson, mediaRoute, printJobs, sheetFooter } from '#lib/content.ts';
 import { footReserve } from '#src/components/print/layout.ts';
 import { keepParticle } from '#lib/site.ts';
-import { textWidth } from '../../../../../generators/papercraft/net.ts';
+import { href } from '#src/lib/url.ts';
+import { textWidth, type Picture } from '../../../../../generators/papercraft/net.ts';
 
 export function getStaticPaths() { return lessonPaths('papercraft'); }
 
 /** 전개도 모듈의 꼴. sheets 는 계약(7절)이 정한 것이고, preview 는 이 페이지가 더 받는 선택 내보내기다. */
 interface PapercraftModule {
-  sheets(texts: string[]): { title: string; sub: string; svg: string }[];
+  sheets(texts: string[], pictures: Picture[]): { title: string; sub: string; svg: string }[];
   /** 만드는 법 쪽의 그림 SVG (viewBox 를 가진 한 장, 그림의 이름까지 담는다). 없으면 그림을 싣지 않는다. */
   preview?(): string;
 }
@@ -29,7 +30,12 @@ const pc = lesson.assets.papercraft;
 if (pc.state !== 'ready') throw new Error(`${lesson.id}: 페이퍼크래프트가 ready 가 아닌데 페이지를 만들려 합니다`);
 const mod = modules[`/generators/papercraft/modules/${pc.module}.ts`]?.default;
 if (!mod) throw new Error(`${lesson.id}: 전개도 모듈 generators/papercraft/modules/${pc.module}.ts 가 없습니다 (assets.papercraft.module 을 확인합니다)`);
-const sheets = mod.sheets(pc.texts);
+// 도안 위에 찍는 사진 (명세의 media). 주소와 출처는 여기에서 풀어 주고, 자리와 크기는 모듈이 정한다.
+const pictures: Picture[] = (pc.media ?? []).map((ref) => {
+  const m = getMedia(lesson, ref);
+  return { src: href(mediaRoute(lesson, ref)), alt: m.alt, credit: creditShort(m) };
+});
+const sheets = mod.sheets(pc.texts, pictures);
 if (sheets.length + 1 !== job.pages) {
   throw new Error(`${lesson.id}: 전개도 ${sheets.length}쪽과 만드는 법 1쪽을 합해 ${sheets.length + 1}쪽인데 명세의 assets.papercraft.pages 는 ${job.pages} 입니다. pages 를 고칩니다 (맞는 값: ${sheets.length + 1})`);
 }
