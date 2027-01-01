@@ -1,0 +1,13 @@
+# 컬러링 도안의 본보기. 칸마다 윗줄의 주석을 읽고 이 차시의 글로 바꿉니다.
+schema_version: 1
+id: 5-2/1/01
+kind: coloring
+# 자료 카드와 인쇄물에 찍히는 이름 (30자까지)
+title: 색칠하며 살펴보기
+status: draft
+body:
+  # 차시 명세의 그림 id. 이 자료에만 쓰는 그림은 add/media/ 에 두고 media 에 적습니다
+  media: stone
+  look_for:
+    - 돌이 몇 개인지 세어 봅시다.
+  facts: [f1]

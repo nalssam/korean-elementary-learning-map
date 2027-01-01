@@ -1,0 +1,1596 @@
+# 5학년 2학기 1단원 2차시 — 초안(draft).
+# 차시 번호·쪽수·성취기준은 차시표(content/registry.yaml)에 있습니다.
+# 가운데 활동은 하나입니다: 모둠이 떠난 자리를 만들고, 옆 모둠의 자리를 읽고, 봉투를 열어 놓친 것을 찾습니다.
+# 1차시에서 익힌 방법(눈으로 본 것 → 아는 것 → 짐작한 것)을 그대로 씁니다. 학습지의 이름표도 같습니다.
+# 집의 이름은 막집 하나만 씁니다. 다른 이름을 쓰는 출처가 있다는 것은 교사 메모에서 한 번만 밝힙니다.
+# 아무도 보지 못한 것(자루, 집의 생김새, 기둥 자리)은 점선으로 그리고 짐작이라고 적습니다.
+schema_version: 1
+id: 5-2/1/02
+title: 떠난 자리에 무엇이 남았을까?
+tagline: 종이 막집을 세웠다가 거두고, 옆 모둠이 떠난 자리를 읽습니다. 남은 것으로 구석기 사람들의 생활을 짐작합니다.
+status: draft
+reviews:
+  - kind: fact
+    by: ai:사실대조
+    date: 2026-12-28
+    result: pass
+    seal: cd956be7682c
+    note: 사실 대조표를 끝까지 읽고 사실 26개의 문장이 두 확인자의 확인 문장과 같은지 견줌. 1차 지적(기둥 자리, 슴베찌르개, 남은 것)을 고친 뒤 다시 보고 통과
+  - kind: voice
+    by: ai:다듬기
+    date: 2026-12-28
+    result: pass
+    seal: cd956be7682c
+    note: 수업 순서대로 읽어 1차 지적 18건과 재검수 지적 7건을 고친 뒤 통과. 수업 단계 제목의 꼴은 1차시와 맞추려고 그대로 둠
+  - kind: print
+    by: ai:화면인쇄
+    date: 2026-12-28
+    result: pass
+    seal: cd956be7682c
+    note: 수업 화면 22장, PPTX(LibreOffice), 인쇄물 7쪽, 안내·퀴즈·웹 활동을 휴대폰과 컴퓨터 너비에서 봄. 종이 막집은 실제로 오려 보지 않음
+corrections: []
+
+objectives:
+  - 떠난 자리에 남은 것을 보고, 그곳에서 무엇을 했는지 까닭을 들어 짐작한다.
+  - 구석기 사람들이 뗀석기를 쓰고 사냥과 채집을 하며 옮겨 다녔다고 설명한다.
+  - 나무와 가죽, 먹을거리가 유적에 거의 남지 않은 까닭을 말한다.
+
+prepare:
+  - item: 떠난 자리 봉투 (종이 막집 하나, 살림 카드 열 장, 땅 종이 한 장)
+    qty: 모둠마다 1벌. 수업 전에 만들어 둡니다. 교사가 만들면 한 벌에 10분쯤, 6모둠이면 1시간쯤으로 어림합니다. 아침 활동 시간에 모둠이 한 벌씩 만들면 15분쯤, 교사 메모의 짧은 길을 따르면 모두 25분쯤으로 어림합니다.
+  - item: 봉투 (A4 종이가 접히지 않고 들어가는 것)
+    qty: 모둠마다 1장
+  - item: 30cm 자
+    qty: 모둠마다 1개
+
+sensitivity:
+  level: none
+
+terms:
+  new:
+    - term: 구석기 시대
+      meaning: 사람들이 돌을 깨뜨려 만든 도구를 쓰던 아주 오랜 옛날.
+      facts: [f1]
+    - term: 뗀석기
+      meaning: 돌을 깨뜨리거나 떼어 내어 만든 도구.
+      facts: [f3]
+    - term: 주먹도끼
+      meaning: 돌을 내리쳐 날을 세운, 손에 쥐고 쓰는 큰 뗀석기.
+      facts: [f7]
+    - term: 막집
+      meaning: 잠깐 머물려고 간단하게 지은 집.
+      facts: [f16]
+    - term: 채집
+      meaning: 열매나 풀뿌리 같은 것을 찾아서 따거나 캐어 모으는 일.
+      facts: [f19]
+
+facts:
+  - id: f1
+    claim: 구석기 시대는 사람들이 돌을 깨뜨려 만든 도구(뗀석기)를 쓰며 살던 때로, 신석기 시대가 시작되기 전까지를 말한다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 구석기시대
+        url: https://encykorea.aks.ac.kr/Article/E0005842
+        quote: 인류가 처음으로 나타난 시기부터 약 1만년 전에 신석기시대가 시작되기 전까지 돌을 깨뜨려 도구를 만들어 사용하던 시기.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대(舊石器時代)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0001
+        quote: 구석기 시대는 인류가 돌을 깨뜨려서 석기를 만들기 시작한 지난 330만 년 전부터, 갱신세가 끝나고 신석기 시대가 시작되는 1만 2천 년 전까지의 시기를 말한다.
+        accessed: "2026-12-25"
+      - name: 한국어기초사전 (국립국어원)
+        title: 구석기 시대
+        url: https://krdict.korean.go.kr/m/kor/searchResult?nation=kor&nationCode=&mainSearchWord=%EA%B5%AC%EC%84%9D%EA%B8%B0%20%EC%8B%9C%EB%8C%80
+        quote: 돌을 깨뜨려서 도구를 만들어 쓰던 가장 오래 전의 석기 시대.
+        accessed: "2026-12-25"
+      - name: 국가유산포털 (국가유산청)
+        title: 공주 석장리 유적
+        url: https://www.heritage.go.kr/heri/cul/culSelectDetail.do?pageNo=1_1_1_1&ccbaCpno=1333403340000
+        quote: 구석기시대란 인류가 돌을 깨뜨려 도구로 사용하고 사냥이나 물고기잡이, 식물채집을 통해 생활한 문화단계를 말하는데, 인류가 태어나 1만년 전까지의 시기로 보고 있다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 65a22f4ecb8b
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 65a22f4ecb8b
+  - id: f3
+    claim: 뗀석기는 사람이 돌을 되풀이해 깨뜨리거나 다듬어 만든 도구여서 생김새에 규칙이 있고, 저절로 깨진 돌에서는 그런 규칙이 보이지 않는다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 뗀석기[舊石器時代打製石器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0147
+        quote: 뗀석기는 자갈돌이나 모난 돌 등의 원석을 인위적으로 반복해 깨뜨리거나 다듬어서 부피를 줄여 가며 가공한 유물을 말한다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 석기
+        url: https://encykorea.aks.ac.kr/Article/E0028366
+        quote: 사람이 만든 석기는 일정한 행위가 반복된 결과로서 정형성을 띠지만, 자연 작용으로 깨진 것은 일회성 또는 우연이어서 규칙성이 관찰되지 않는다.
+        accessed: "2026-12-25"
+      - name: 표준국어대사전 (국립국어원)
+        title: 뗀-석기
+        url: https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=%EB%97%80%EC%84%9D%EA%B8%B0
+        quote: 구석기 시대에, 돌을 깨서 만든 돌연장.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: a7c5aaee99f6
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: a7c5aaee99f6
+  - id: f4
+    claim: 뗀석기를 만드는 가장 기초적인 방법은 한 손에 망칫돌을 들고 다른 손에 든 돌을 내리쳐 깨뜨리는 직접떼기이다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 직접떼기[直接打擊]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0119
+        quote: 돌망치를 이용한 직접떼기야말로 가장 기초적인 뗀석기 제작 방법이다. 망치로 쓸 돌을 한 손에 들고 다른 손에 든 몸돌의 한 점을 내리쳐 깬다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 “이른 시기의 석기 제작 기술 ‘직접 떼기’”
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29943
+        quote: ‘직접 떼기’는 돌과 돌을 직접 부딪쳐 깨뜨려가며 뗀석기를 만드는 방법을 말합니다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 “이른 시기의 석기 제작 기술 ‘직접 떼기’”
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29943
+        quote: 그래서 직접 떼기로 만든 석기는 대부분 크기가 크고, 만들어진 형태도 거친 편입니다. 찍개와 주먹도끼가 이 방법으로 만들어진 대표적인 석기입니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 8e1b8fcf49d1
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 8e1b8fcf49d1
+  - id: f5
+    claim: 우리나라에서 뗀석기를 만드는 데 가장 널리 쓴 돌은 규암과 석영 종류이고, 유적 가까이에 있는 강돌을 주워서 쓴 경우가 많다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 돌감[石材]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0143
+        quote: 한국 구석기 시대 전 시간에 걸쳐 뗀석기 제작에 가장 널리 쓰인 암석은 규암과 맥석영이다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 한국의 구석기 문화(韓國의 舊石器文化)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0198
+        quote: 유적 부근 지역의 강돌을 채집하여 사용하는 경우가 많다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 선사·고대관 구석기실 소개
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?showHallId=760&showroomCode=DM0002
+        quote: 돌감은 주변에서 쉽게 구할 수 있는 석영암이나 규암을 사용했습니다.
+        accessed: "2026-12-25"
+      - name: 전곡선사박물관 (경기문화재단)
+        title: 유적 소개
+        url: https://jgpm.ggcf.kr/pages/remains
+        quote: 석기들은 대부분 석영이나 규암으로 만들었는데 당시의 강에서 돌감을 구하였을 것이다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 7a733a0206ed
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 7a733a0206ed
+  - id: f6
+    claim: 떨어져 나간 돌조각을 다시 맞추어 붙이면 석기를 만든 과정을 알아볼 수 있는데, 공주 석장리에서는 큰 자갈돌 하나에 조각 45점이 서로 맞았고 단양 수양개 1지구에서도 조각 18점이 서로 맞은 예가 있다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 되맞추기[接合]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0114
+        quote: 되맞추기란 제작이나 후퇴적 과정을 거치며 뗀석기에서 떨어져 나온 격지나 조각을 다시 붙이는 작업을 가리킨다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 공간 분포(空間分布)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0110
+        quote: 하나의 큰 반암 자갈돌에 모두 45점의 격지와 조각이 서로 붙어 석기 제작 과정을 복원하고
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 단양 수양개 유적
+        url: https://encykorea.aks.ac.kr/Article/E0013623
+        quote: 셰일 18점이 들어맞아 석기 제작 행위와 복원 연구에 귀중한 자료를 얻게 되었다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 645a26bd5f87
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 645a26bd5f87
+  - id: f7
+    claim: 주먹도끼는 자갈돌이나 납작한 돌, 큰 돌조각을 다른 돌로 내리쳐 날을 세운 큰 뗀석기로, 양쪽 면을 모두 떼는 것이 원칙이지만 우리나라에서 나온 것에는 한쪽 면만 다듬은 것과 손에 쥐는 쪽을 다듬지 않고 둔 것이 많다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 주먹도끼
+        url: https://encykorea.aks.ac.kr/Article/E0053231
+        quote: 구석기시대 자갈돌 또는 납작한 모난돌, 드물게는 대형 격지를 밑감으로 하여 양 면에서 격지를 떼어 만든 큰 석기.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 주먹도끼
+        url: https://encykorea.aks.ac.kr/Article/E0053231
+        quote: 손에 쥐는 부위인 밑 부분은 자연면인 상태로 그냥 놔두는 경우가 많다는 점도 다르다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 ‘주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29836
+        quote: 구석기시대 사람들은 좋은 돌을 찾아낸 다음, 돌의 양면을 다른 돌로 내리쳐 날카로운 날을 만들었습니다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 수양개Ⅰ지구 발굴유물
+        url: https://www.danyang.go.kr/suyanggae/1171
+        quote: 주먹도끼의 기술형태학적 특성은 석기의 양면이 모두 떼어낸 것을 원칙으로 한다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 국내에서 확인되는 주먹도끼의 경우에는 한쪽 면만을 가공한 경우가 많으며 석기 표면에는 손잡이 부분을 중심으로 자연면이 많이 남아 있는 경우가 많습니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: a17edf8178c8
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: a17edf8178c8
+  - id: f8
+    claim: 주먹도끼는 사냥을 하고 잡은 짐승을 자르거나 가죽, 나무, 뼈를 손질하는 여러 가지 일에 쓴 것으로 짐작하고, 이름 그대로 도끼로 쓰지는 않았을 것으로 본다.
+    sources:
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 주먹도끼는 사냥, 도살, 가죽이나 나무, 뼈 가공 등을 위한 작업에 쓰인 것으로 보입니다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 상황에 따라 여러 가지 기능을 복합적으로 수행한 것으로 추정하고 있습니다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 주먹 도끼[兩面石器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0165
+        quote: 다만 ‘주먹 도끼’가 문자 그대로의 기능을 하지는 않았을 듯하다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 주먹 도끼[兩面石器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0165
+        quote: 최근의 현미경 조사와 실험 고고학적 조사 결과에 따르면 주먹 도끼는 부엌용 칼과 같은 기능을 하였을 것으로 보인다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: e7adcd9de41d
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: e7adcd9de41d
+  - id: f9
+    claim: 국립중앙박물관이 가진 석기 가운데 연천 전곡리의 주먹도끼 한 점은 길이가 23.6cm, 경기도 파주의 찍개 한 점은 너비가 11.7cm, 경기도 광주의 슴베찌르개 한 점은 길이가 5.1cm이다.
+    sources:
+      - name: 국립중앙박물관
+        title: 주먹도끼 (신수51599)
+        url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=31578173
+        quote: 길이 23.6cm
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 찍개 (신수19088)
+        url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=9035
+        quote: 길이 9.6cm, 너비 11.7cm, 두께 6.7cm
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 슴베찌르개 (신수29500)
+        url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=124402
+        quote: 길이 5.1cm, 너비 1.9cm
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 전체 길이는 23.6cm로 현재까지 전곡리에서 확인된 주먹도끼 가운데 가장 큽니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 4a2bfe625f7f
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 4a2bfe625f7f
+  - id: f10
+    claim: 찍개는 자갈돌의 가장자리 일부를 떼어 거친 날을 세운 뗀석기이고, 국립중앙박물관은 이른 구석기 시대에 찍개와 주먹도끼 같은 석기로 고기를 자르고 뼈를 부수거나 열매를 다듬었다고 설명한다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 찍개[斷面器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0168
+        quote: 찍개는 원마도가 높은 자갈돌의 가장자리 일부분을 외면이나 양면으로 가공하여 비교적 거친 날을 완성한 석기다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 선사·고대관 구석기실 소개
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?showHallId=760&showroomCode=DM0002
+        quote: 이른 구석기시대 고기를 자르고 뼈를 부수거나 열매를 다듬기 위해 찍개와 주먹도끼 같은 단순한 석기를 사용했다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 2a14531d7b8f
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 2a14531d7b8f
+  - id: f11
+    claim: 긁개는 돌에서 떼어 낸 조각(격지)의 가장자리를 잔손질하여 날을 세운 뗀석기로, 짐승 가죽이나 나무를 다듬는 데 쓴 것으로 짐작한다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 긁개[削器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0139
+        quote: 긁개는 격지나 돌날의 가장자리에 고른 잔손질을 연속으로 베풀어서 만든 연모다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 수어 동영상 ‘9.긁개’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0506000000.do?catCustomType=post&catId=11804&schM=view&arcId=12352
+        quote: 긁개는 몸돌에서 떼어 낸 격지의 가장자리를 잔손질하여 날로 만든 석기입니다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 수어 동영상 ‘9.긁개’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0506000000.do?catCustomType=post&catId=11804&schM=view&arcId=12352
+        quote: 날의 각도, 모양, 사용 흔적 등을 볼 때 주로 나무나 동물 가죽을 다듬는 데 사용되었을 것으로 생각됩니다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 긁개[削器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0139
+        quote: 사냥한 짐승을 해체하거나, 가죽, 뼈 등 다양한 재료를 손질하는 데 사용했던 것으로 추정되며, 손잡이를 달아서 사용했을 가능성도 있다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 17cc49be1f03
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 17cc49be1f03
+  - id: f12
+    claim: 슴베찌르개는 자루에 끼우거나 묶는 좁은 부분(슴베)이 있는 뾰족한 뗀석기로, 약 4만 년 전 무렵부터 썼다고 적은 곳이 많지만 그보다 이른 때부터 썼다고 보는 연구자도 있다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 슴베찌르개[剝片尖頭器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0158
+        quote: 슴베찌르개는 자루에 끼우거나 묶을 수 있는 슴베가 있으면서 끝이 뾰족하고 날이 날카로운 찌르개를 말한다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 슴베찌르개[剝片尖頭器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0158
+        quote: 슴베찌르개는 후기 구석기 시대를 대표하는 석기로 4만 년 전 이후부터 출현한다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 찌르개
+        url: https://encykorea.aks.ac.kr/Article/E0068723
+        quote: 슴베찌르개는 42,000년 전부터 후기 구석기시대가 끝나는 무렵까지 존속하여 한국의 후기 구석기문화를 대표하는 석기인데
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 선사·고대관 구석기실 소개
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?showHallId=760&showroomCode=DM0002
+        quote: 약 4만 년 전부터는 슴베찌르개라는 석기를 창끝에 끼워 사냥했다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 슴베찌르개[剝片尖頭器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0158
+        quote: 고양 도내동 출토 슴베찌르개와 대전 용호동 출토 슴베찌르개를 근거로 중기 구석기 시대부터 슴베찌르개를 사용했다고 보는 연구자도 있다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 구석기시대
+        url: https://encykorea.aks.ac.kr/Article/E0005842
+        quote: 이 석기는 아마도 중기구석기시대에 시작되어 후기구석기시대에 지속적으로 나타나는 석기이며 후기구석기공작을 특징짓는 도구이다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: cb54b2f4cf71
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: cb54b2f4cf71
+  - id: f13
+    claim: 국립중앙박물관은 슴베찌르개를 긴 나무 막대에 이어 사냥하는 창날로 썼다고 설명하지만, 단양 수양개 6지구에서 나온 슴베찌르개의 쓴 자국을 살핀 연구는 찌르기보다 자르는 데 썼다고 보았다.
+    sources:
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 ‘쓰임새에 따라 만들었던, 늦은 시기의 석기’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29838
+        quote: 슴베찌르개는 긴 나무 막대와 연결해 사냥용 창날로 사용한 석기입니다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘슴베찌르개’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=140596
+        quote: 석기의 크기와 형태로 볼 때 자루에 끼워 창처럼 사용했을 것으로 생각됩니다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 단양 수양개 유적
+        url: https://encykorea.aks.ac.kr/Article/E0013623
+        quote: 돌날을 이용하여 제작한 슴베찌르개는 73점으로 8가지 형식으로 분류되며, 쓴자국 분석 결과 찌르는 기능보다는 자르는 기능이 있음이 밝혀졌다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 슴베찌르개[剝片尖頭器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0158
+        quote: 슴베찌르개는 측면의 날을 칼로 사용하거나 톱니날을 가공구로 활용하기도 하였다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 7767e1af8a7e
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 7767e1af8a7e
+  - id: f14
+    claim: 우리나라의 구석기 시대 동굴 유적은 2023년에 쓴 글을 기준으로 북한과 남한을 합쳐 44곳이 확인되었고, 단양 금굴은 약 70만 년 전부터 여러 때에 걸쳐 사람이 살았던 동굴로 소개된다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 동굴 유적(舊石器時代洞窟遺蹟)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0186
+        quote: 현재 북한에서 25곳, 남한에서 19곳 모두 44곳의 동굴 유적이 확인되었다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 단양 금굴 구석기 유적
+        url: https://encykorea.aks.ac.kr/Article/E0013622
+        quote: 이 유적은 우리나라에서 가장 이른 시기(약 70만 년 전)부터 3000년 전까지 사람이 살았던 석회암동굴 유적으로 해발 135m 높이에 있다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 금굴유적
+        url: https://www.danyang.go.kr/suyanggae/1175
+        quote: 이 유적은 전기 구석기 시대(약 70만년전)부터 청동기 시대(약 3천년 전)까지의 선사시대의 전 시대에 걸친 우리나라 선사문화의 '표준유적'이다.
+        accessed: "2026-12-25"
+      - name: 국가유산포털 (국가유산청)
+        title: 단양 금굴 유적
+        url: https://www.khs.go.kr/cha/SearchKindOpenapiDt.do?ccbaKdcd=23&ccbaAsno=0001020000000&ccbaCtcd=33
+        quote: 당시 사람들이 여러시기에 걸쳐 고루 살았던 흔적이 잘 나타나고 있는 유적이다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: d168e4781feb
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: d168e4781feb
+  - id: f15
+    claim: 구석기 사람들은 동굴과 바위 그늘에서도 살았지만 한데에서 더 많이 지낸 것으로 보이고, 우리나라 구석기 유적은 석회암 지대를 빼면 거의 모두 한데에 있다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 한데 유적[野外遺蹟]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0188
+        quote: 구석기 시대 사람들은 동굴 또는 비바람을 가릴 수 있는 자연을 이용하기도 했으나, 한데에서 더 많이 생활했던 것으로 보인다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 한데 유적[野外遺蹟]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0188
+        quote: 석회암 지대(그리고 청원 두루봉과 제주 생수궤 등)를 제외하면 전국의 거의 모든 지역에서 구석기 유적은 한데에 있다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 구석기시대 사람들의 생활상
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_03_02.do
+        quote: 기후가 추워지면 동굴이나 바위그늘 같은 곳을 찾아 생활하다가 풍부한 먹거리를 찾아 이동하면서 들판이나 강가에 막집이나 움집을 짓고 머물며 살았음을 발굴을 통해 여러 유적에서 확인되었습니다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 상시 바위그늘유적
+        url: https://www.danyang.go.kr/suyanggae/1176
+        quote: 상시유적은 3개의 바위그늘로 이루어져 있는데 1바위그늘은 구석기시대 유적이며
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 18c6205aeca0
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 18c6205aeca0
+  - id: f16
+    claim: 들판에 지은 막집은 옮겨 다니며 살기 좋게 쉽게 세우고 거두는 집이었는데 썩기 쉬운 재료로 지어 집터가 확인된 예가 많지 않고, 지금 석장리 유적에 서 있는 막집은 이해를 돕기 위해 다시 지은 것이다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 집자리[舊石器時代住居址]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0187
+        quote: 구석기 시대의 집은 주변에서 얻을 수 있는 재료를 이용해서 만들며, 이동 생활을 위해 설치와 해체가 간단한 방식으로 짓는다는 점이 특징적이다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 집자리[舊石器時代住居址]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0187
+        quote: 구석기 시대의 집터가 확인된 사례는 그렇게 많지 않은데, 썩기 쉬운 유기질 물질을 사용한 데다가 들판에 지은 막집은 유기된 후에 다양한 퇴적 작용을 받아 보존되기 어렵다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 석장리구석기유적지
+        url: https://www.gongju.go.kr/sjnmuseum/sub02_05_02.do
+        quote: 현재 이해의 편의를 위해 1지구에는 막집 2채를 2지구에는 1채를 복원했습니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 4255b46d579c
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 4255b46d579c
+  - id: f17
+    claim: 공주 석장리에서는 기둥을 세우고 화덕을 만든 집자리가 나왔는데, 이 집자리가 약 2만 8천 년 전의 것이라는 설명과 약 2만 5천~3만 년 전의 것이라는 설명이 있다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 공주 석장리 유적
+        url: https://encykorea.aks.ac.kr/Article/E0004479
+        quote: 기둥을 세워 움막집을 짓고, 화덕을 만들어 불을 피운 것이 확인되었다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 공주 석장리 유적
+        url: https://encykorea.aks.ac.kr/Article/E0004479
+        quote: 화덕에서 나온 재를 방사선 탄소연대측정을 한 결과 2만 8000년 전으로 밝혀짐에 따라
+        accessed: "2026-12-25"
+      - name: 국가유산포털 (국가유산청)
+        title: 공주 석장리 유적
+        url: https://www.heritage.go.kr/heri/cul/culSelectDetail.do?pageNo=1_1_1_1&ccbaCpno=1333403340000
+        quote: 후기 구석기층의 집자리에서는 숯이 발견되었는데, 이것으로 연대측정을 한 결과 약 2만 5천년에서 3만 년전의 집터임이 확인되어
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 석기시대 생활개관
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_03_01.do
+        quote: 주거지 내부에서는 화덕자리가 조사되었는데, 화덕은 둥그스럼한 자갈돌 7개를 둘러 놓았습니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 6d3c38feb6f8
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 6d3c38feb6f8
+  - id: f18
+    claim: 화덕자리와 숯이 나온 것으로 구석기 사람들이 불을 피웠음을 알 수 있고, 그 불로 음식을 익히고 추위를 막았을 것으로 짐작한다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 두루봉동굴 유적
+        url: https://encykorea.aks.ac.kr/Article/E0016980
+        quote: 집터 가운데에는 뜸숯이 출토되는 화덕자리가 놓여 있었다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 두루봉동굴 유적
+        url: https://encykorea.aks.ac.kr/Article/E0016980
+        quote: 불을 이용한 조리행위가 있었던 것으로 해석된다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 석기시대 생활개관
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_03_01.do
+        quote: 석장리인들은 불을 이용하여 요리를 하고, 추위도 막았던 것으로 추측됩니다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 동굴 주거지
+        url: https://encykorea.aks.ac.kr/Article/E0016310
+        quote: 동굴집터에는 굴 입구 쪽에 화덕을 만드는 것이 일반적인 현상으로, 난방뿐 아니라 맹수의 침입을 막는데도 사용하였다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 20b34d6f265e
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 20b34d6f265e
+  - id: f19
+    claim: 구석기 사람들은 짐승을 사냥하고 나무 열매나 뿌리를 채집해 먹었으며, 먹을거리를 찾아 옮겨 다니며 살았다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 구석기시대
+        url: https://encykorea.aks.ac.kr/Article/E0005842
+        quote: 구석기시대 동안 고인류들은 채집과 사냥을 하고 살았으며 이동성생활을 하였던 시기이다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 ‘거칠지만 쓰기에 충분했던, 이른 시기의 석기’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29942
+        quote: 구석기시대 사람들은 작은 집단으로 이동 생활을 했습니다. 그리고 강 근처의 언덕이나 동굴에서 머물며 먹을거리를 찾아 다녔습니다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 석기시대 생활개관
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_03_01.do
+        quote: 구석기인들은 주로 나무열매나 뿌리 등을 채집하거나 동물을 잡아서 먹고 살았는데
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 전기 구석기 시대(前期舊石器時代)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0003
+        quote: 전기 구석기인들은 사냥과 채집으로 식량을 조달하였는데, 계절에 따라 사냥감을 쫓으며 일정한 지역을 순환하는 생활을 하였다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 871de5bd01c5
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 871de5bd01c5
+  - id: f20
+    claim: 청주 두루봉 2굴의 사슴 이빨을 조사한 연구는 그곳 사람들이 9월과 10월에 사슴을 가장 많이 사냥했다고 보았고, 단양 상시 바위 그늘의 사슴뼈를 조사한 연구는 그곳을 주로 가을에서 겨울까지 썼다고 보았다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 두루봉동굴 유적
+        url: https://encykorea.aks.ac.kr/Article/E0016980
+        quote: 사슴이빨의 분석연구에서는 제2굴 사람들이 9·10월에 가장 많이 사슴을 사냥했던 것으로 나타났다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 두루봉동굴 유적
+        url: https://encykorea.aks.ac.kr/Article/E0016980
+        quote: 1,670일의 기간을 철에 따라 조금씩 살고 갔음이 식물상과 사슴이빨의 분석으로 밝혀졌다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 상시 바위그늘유적
+        url: https://www.danyang.go.kr/suyanggae/1176
+        quote: 사슴뼈 화석을 조사하여 나이를 가늠하고 사냥한 계절을 추정해 본 결과 주로 가을에서 겨울에 걸쳐 생활 근거지로 이용된 것으로 밝혀졌다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 60f84256afd3
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 60f84256afd3
+  - id: f22
+    claim: 나무나 가죽으로 만든 도구도 많았을 것으로 짐작하지만 돌보다 쉽게 삭아 남은 것이 아주 드물고, 식물 뿌리나 열매 같은 먹을거리도 쉽게 썩는다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 전기 구석기 시대(前期舊石器時代)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0003
+        quote: 나무나 가죽 같은 유기질 물질을 이용하여 제작된 도구도 많았을 것으로 추정된다. 다만 이러한 물질은 돌보다 쉽게 삭아 없어지는 특성 때문에 남은 경우가 아주 드물다.
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 석기
+        url: https://encykorea.aks.ac.kr/Article/E0028366
+        quote: 이 밖에 나무나 뼈, 뿔 등으로 만든 도구도 있었지만 석기만큼 오래 보존되지 못하였다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 식량 채집(食糧採集)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0185
+        quote: 거의 모든 한데 유적의 식물 뿌리나 씨앗, 열매, 줄기 같은 식물성 자원은 쉽게 썩는다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 8b05551b6b91
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 8b05551b6b91
+  - id: f27
+    claim: 단양 수양개 1지구의 후기 구석기 시대 흙층에서는 석기를 만든 자리 50곳이 나왔고, 그곳 석기의 돌감은 대부분 약 1.5km 떨어진 산제골에서 가져온 것으로 밝혀졌다.
+    sources:
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 단양 수양개 유적
+        url: https://encykorea.aks.ac.kr/Article/E0013623
+        quote: 하류로 약 1.5km 떨어진 산제골에서 가져다가 50군데의 석기 제작소를 중심으로 석기를 제작하였음이 밝혀졌다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 수양개Ⅰ지구 발굴유물
+        url: https://www.danyang.go.kr/suyanggae/1171
+        quote: 석기제작과정을 복원 할 수 있는 석기제작소 50곳과 27,000여점의 많은 유물이 출토되었다.
+        accessed: "2026-12-25"
+      - name: 수양개선사유물전시관 (단양군)
+        title: 수양개Ⅰ지구 발굴유물
+        url: https://www.danyang.go.kr/suyanggae/1171
+        quote: 석기의 암질은 95%이상이 셰일(shale 판암)이며, 이 암질은 수양개에서 약1.5km 떨어진 산제골에서 가져온 것으로 확인되었다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 2a55b70e2388
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 2a55b70e2388
+  - id: f29
+    claim: 옛사람이 한 일은 직접 볼 수 없어서, 학자들은 도구에 남은 쓴 자국을 살피거나 나온 물건을 비슷한 방법으로 다시 만들어 보며 어떻게 만들고 썼는지 짐작한다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 민족지 고고학(舊石器時代民族誌考古學)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0009
+        quote: 고고학 자료를 남긴 사람들의 행위는 직접 관찰할 수 없다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 쓴 자국 연구[使用痕硏究]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0230
+        quote: 쓴 자국 연구는 선사 시대 사람들이 도구를 사용하는 과정에서 도구 표면에 형성되는 다양한 흔적들을 관찰하고, 실험 및 민족지 고고학 자료를 바탕으로 선사 시대 도구의 사용 방법, 작업 재료, 사용 정도 등을 분석
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 실험 고고학(舊石器時代實驗考古學)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0010
+        quote: 과거 인간의 기술과 문화 등을 이해하기 위해 실제 유적에서 출토된 유물이나 유구를 최대한 유사한 기술로 재현하고
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 석기
+        url: https://encykorea.aks.ac.kr/Article/E0028366
+        quote: 석기에 남아 있는 쓴자국을 연구하여 구석기인의 생활상을 복원하는 데 한 걸음 더 다가가고 있다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 44514e81b6b4
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 44514e81b6b4
+  - id: f30
+    claim: 우리나라에서 이른 시기의 뗀석기를 만든 사람의 뼈는 아직 발견되지 않았고, 구석기 사람들이 어떤 모습으로 무리를 이루어 살았는지도 자세히는 알 수 없다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 한국의 구석기 문화(韓國의 舊石器文化)
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0198
+        quote: 초기에 속하는 구석기 유물의 연대적인 범위는 호모 에렉투스 단계에 속하지만, 인류 화석이 발견된 적은 없다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 구석기 유적의 발굴
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_05_01.do
+        quote: 그러나 공동체 조직의 구체적인 모습은 잘 알 수 없습니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: b6e2f311964f
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: b6e2f311964f
+  - id: f31
+    claim: 돌을 갈아 만든 도구는 구석기 시대에도 있었지만 본격적으로 쓴 것은 신석기 시대부터이고, 뗀석기는 신석기 시대와 청동기 시대 유적에서도 나온다.
+    sources:
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 간석기[舊石器時代磨製石器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0135
+        quote: 간석기가 처음 사용된 것은 신석기 시대가 아니라 구석기 시대지만, 간 도끼와 같은 간석기를 본격적으로 사용한 것은 신석기 시대부터였다.
+        accessed: "2026-12-25"
+      - name: 한국고고학사전 (국립문화유산연구원)
+        title: 구석기 시대 뗀석기[舊石器時代打製石器]
+        url: https://dka.nrich.go.kr/wiki/index.php/700-0147
+        quote: 뗀석기는 반드시 구석기 시대에만 한정되는 것이 아니라 신석기나 청동기 시대 유적에서도 여전히 발견되며
+        accessed: "2026-12-25"
+      - name: 한국민족문화대백과사전 (한국학중앙연구원)
+        title: 구석기시대
+        url: https://encykorea.aks.ac.kr/Article/E0005842
+        quote: 후기구석기시대에 이미 갈아서 도끼를 만든 것이 보이는데
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 35636abbc55d
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 35636abbc55d
+  - id: f36
+    claim: 국립중앙박물관은 구석기 시대 사람들이 작은 무리를 지어 옮겨 다니며 살았다고 설명하고, 석장리박물관은 석장리 집자리에 8~10명쯤 살았을 것으로 짐작한다.
+    sources:
+      - name: 국립중앙박물관
+        title: 구석기실 전시품 ‘거칠지만 쓰기에 충분했던, 이른 시기의 석기’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0201030100.do?schM=view&showHallId=760&relicId=29942
+        quote: 구석기시대 사람들은 작은 집단으로 이동 생활을 했습니다.
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 석기시대 생활개관
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_03_01.do
+        quote: 그 안에 살던 사람의 수는 8~10명 정도로 추정되고 있는데
+        accessed: "2026-12-25"
+      - name: 석장리박물관 (공주시)
+        title: 구석기 유적의 발굴
+        url: https://www.gongju.go.kr/sjnmuseum/sub03_05_01.do
+        quote: 석장리의 집자리유적이 8~10명 정도의 인원이 살았을 것으로 추정되고 있는 점
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 6e7157b77e35
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: 6e7157b77e35
+  - id: f47
+    claim: 연천 전곡리에서 나온 길이 23.6cm의 주먹도끼 한 점은 강자갈이 아니라 큰 돌조각으로 만든 것이고, 국립중앙박물관은 이것을 지금까지 전곡리에서 확인된 주먹도끼 가운데 가장 크다고 소개한다.
+    sources:
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 강자갈을 이용해서 만든 것이 아니라 대형의 박편을 이용하여 만들었습니다.
+        accessed: "2026-12-25"
+      - name: 국립중앙박물관
+        title: 큐레이터 추천 소장품 ‘연천 전곡리 주먹도끼’
+        url: https://www.museum.go.kr/MUSEUM/contents/M0501000000.do?schM=view&relicRecommendId=166331
+        quote: 전체 길이는 23.6cm로 현재까지 전곡리에서 확인된 주먹도끼 가운데 가장 큽니다.
+        accessed: "2026-12-25"
+    checks:
+      - by: ai:검증자A
+        date: 2026-12-28
+        verdict: confirmed
+        seal: aaf8c8eb092a
+      - by: ai:검증자B
+        date: 2026-12-28
+        verdict: confirmed
+        seal: aaf8c8eb092a
+
+media:
+  - id: cave-mouth
+    kind: photo
+    file: media/cave-mouth.jpg
+    alt: 회색과 갈색이 섞인 바위 절벽 아래쪽에 위가 뾰족하고 아래가 넓은 굴 입구가 있고, 안은 어두워서 보이지 않는다. 왼쪽에 작고 어두운 구멍이 하나 더 있고, 위쪽 바위에도 작은 구멍이 보인다. 앞쪽 땅은 평평하며 풀이 조금 나 있다.
+    caption: 단양 금굴의 입구
+    credit:
+      holder: 국가유산청 (국가유산포털)
+      title: 시도기념물 단양 금굴유적_정면
+      source_url: https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=4360918&ccbaKdcd=23&ccbaAsno=0001020000000&ccbaCtcd=33
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 사진 페이지의 ‘공공누리 유형’ 칸에 제1유형(출처표시) 표시가 있다. 원본 크기(1200 × 801)를 그대로 두고 용량을 줄이려고 다시 저장했으며 파일 속 정보는 지웠다. 사람은 나오지 않는다. 연도 표시 없음, 찍은 이도 적혀 있지 않다. 내려받은 원본의 파일 속 정보에는 찍은 날이 2016년 9월 7일로 들어 있다.
+    facts: [f14, f15]
+  - id: stone-workshop
+    kind: photo
+    file: media/stone-workshop.jpg
+    alt: 황갈색 흙바닥을 위에서 본 사진. 크고 둥근 돌 몇 개가 놓여 있고, 가운데 돌 왼쪽과 아래쪽에 회색의 모난 돌조각 수십 개가 흩어져 있다. 바닥에 흰 실이 네모나게 쳐져 있고, 위쪽에 눈금이 있는, 숫자 4처럼 생긴 흰 표지와 글자판이 놓여 있다.
+    caption: 단양 수양개 유적에서 땅을 파서 찾아낸 자리
+    credit:
+      holder: 국가유산청 (국가유산포털)
+      title: 석기제작소 (사적 단양 수양개 유적)
+      source_url: https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=1626289&ccbaKdcd=13&ccbaAsno=0003980000000&ccbaCtcd=33
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 사진 페이지의 ‘공공누리 유형’ 칸에 제1유형(출처표시) 표시가 있다. 크기는 원본(796 × 523) 그대로 두고 다시 저장했다. 눈금이 있는 흰 표지는 발굴 사진에 놓는 방향과 길이 표지로 보이지만 페이지에 설명은 없다. 오른쪽 위 모서리에 사람의 옷이나 신발로 보이는 것이 조금 걸려 있으나 누구인지 알 수 없다. 연도 표시 없음, 찍은 이도 적혀 있지 않다.
+    facts: [f6, f27]
+  - id: refitted-stone
+    kind: photo
+    file: media/refitted-stone.jpg
+    alt: 검은 바탕에 놓인 옅은 갈색 돌덩이. 크고 작은 조각 여러 개가 맞붙어 한 덩이를 이룬다. 조각 사이에 금이 보이고, 조각이 없는 빈자리가 어둡게 뚫려 있다. 왼쪽 위 조각에 흰 글씨가 희미하게 있다.
+    caption: 흩어진 돌조각을 다시 맞춘 것
+    credit:
+      holder: 국가유산청 (국가유산포털)
+      title: 단양 수양개 유적 출토부합유물
+      source_url: https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=1626301&ccbaKdcd=13&ccbaAsno=0003980000000&ccbaCtcd=33
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 사진 페이지의 ‘공공누리 유형’ 칸에 제1유형(출처표시) 표시가 있다. 크기는 원본(750 × 532) 그대로 두고 다시 저장했다. 이 사진의 돌이 f6 의 18점짜리인지는 페이지에 적혀 있지 않다. 연도 표시 없음, 찍은 이도 적혀 있지 않다.
+    facts: [f6]
+  - id: chopper
+    kind: photo
+    file: media/chopper.jpg
+    alt: 갈색 돌 한 점. 왼쪽은 겉면이 둥글고 매끈하며, 오른쪽은 크게 떨어져 나가 거친 속이 드러나 있다. 떨어져 나간 쪽의 가장자리가 들쭉날쭉하다. 왼쪽 위에도 조금 떨어져 나간 자리가 있다.
+    caption: 돌로 만든 도구 · 너비 11.7cm
+    credit:
+      holder: 국립중앙박물관
+      title: 찍개 (신수19088)
+      source_url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=9035
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 소장품 페이지에 공공누리 제1유형(출처표시) 표시가 있다. 경기도 파주시에서 나온 것이다. 박물관이 올린 사진 ssu019088-000-90000.jpg(원본 3000 × 2255)에서 배경을 잘라 냈다. 폭 1600px 로 줄이고 파일 속 정보는 지웠다. 연도 표시 없음.
+    change: cropped
+    facts: [f9, f10]
+  - id: hand-axe-front
+    kind: photo
+    file: media/hand-axe-front.jpg
+    alt: 황갈색 돌 한 점. 위로 갈수록 좁아지고, 가운데보다 조금 아래가 가장 넓으며, 아래 끝은 다시 모나게 좁아진다. 겉면에 넓적하게 떨어져 나간 자국이 여러 개 있고, 자국과 자국이 만나는 곳에 선처럼 솟은 모서리가 보인다. 가장자리는 들쭉날쭉하다.
+    caption: 돌로 만든 도구, 앞면 · 길이 23.6cm
+    credit:
+      holder: 국립중앙박물관
+      title: 주먹도끼 (신수51599)
+      source_url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=31578173
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 소장품 페이지에 공공누리 제1유형(출처표시) 표시가 있다. 박물관이 올린 사진 ssu051599-000-90000.jpg(원본 2248 × 3000)에서 배경을 잘라 냈다. 높이 1600px 로 줄이고 파일 속 정보는 지웠다. hand-axe-back 과 같은 비율로 줄여 둘을 나란히 놓고 견줄 수 있다. ‘앞면’은 박물관이 붙인 이름이 아니라 우리가 붙인 말이다. 연도 표시 없음.
+    change: cropped
+    facts: [f7, f9, f47]
+  - id: tanged-point
+    kind: photo
+    file: media/tanged-point.jpg
+    alt: 짙은 갈색 돌 한 점. 가운데보다 조금 아래가 가장 넓고, 위와 아래로 갈수록 좁아진다. 위쪽 끝은 조금 떨어져 나간 것처럼 뭉툭하고, 아래쪽 끝은 좁게 모여 있다. 양옆 가장자리에 작게 떨어져 나간 자국이 촘촘하다.
+    caption: 돌로 만든 도구 · 길이 5.1cm
+    credit:
+      holder: 국립중앙박물관
+      title: 슴베찌르개 (신수29500)
+      source_url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=124402
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 소장품 페이지에 공공누리 제1유형(출처표시) 표시가 있다. 경기도 광주에서 나온 것이다. 박물관이 올린 사진 ssu029500-00-00.jpg(원본 3000 × 2000)에서 오른쪽 아래의 번호표와 배경을 잘라 냈다. 줄이지 않았고(1010 × 1515) 파일 속 정보는 지웠다. 연도 표시 없음.
+    change: cropped
+    facts: [f9, f12]
+  - id: rebuilt-hut
+    kind: photo
+    file: media/rebuilt-hut.jpg
+    alt: 마른 풀을 여러 층으로 엮어 덮은 고깔 모양의 집. 앞쪽에 좁고 어두운 문이 뚫려 있고, 아래 둘레에 둥근 돌이 놓여 있다. 집 앞에 ‘공주 석장리 1호’라고 쓴 이름표가 있고, 뒤쪽 비탈에 멧돼지 모형이 서 있다.
+    caption: 요즘 다시 지어 본 막집 (공주 석장리 유적)
+    credit:
+      holder: 국가유산청 (국가유산포털)
+      title: 공주 석장리 유적_막집 모형1호 (촬영년도 2015년)
+      source_url: https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=6347572&ccbaKdcd=13&ccbaAsno=0003340000000&ccbaCtcd=34
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 사진 페이지의 ‘공공누리 유형’ 칸에 제1유형(출처표시) 표시가 있다. 원본(4000 × 2667)을 폭 1600px 로 줄이고 파일 속 정보는 지웠다. 제목에 ‘모형’이라고 적혀 있다. 사람은 나오지 않는다. 찍은 이는 적혀 있지 않다.
+    facts: [f16]
+  - id: scrapers
+    kind: photo
+    file: media/scrapers.jpg
+    alt: 옅은 바탕에 놓인 회색 돌 세 점. 왼쪽 것은 위아래가 뾰족한 나뭇잎 모양, 가운데 것은 위가 뾰족한 세모 모양, 오른쪽 것은 길쭉한 모양이다. 가운데 돌은 아래쪽이 부러진 것처럼 들쭉날쭉하고, 오른쪽 돌은 왼쪽 가장자리에 작게 떨어져 나간 자국이 줄지어 있다.
+    caption: 단양 수양개에서 나온 석기 세 점
+    credit:
+      holder: 국가유산청 (국가유산포털)
+      title: 긁개류 (사적 단양 수양개 유적)
+      source_url: https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=1626303&ccbaKdcd=13&ccbaAsno=0003980000000&ccbaCtcd=33
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 사진 페이지의 ‘공공누리 유형’ 칸에 제1유형(출처표시) 표시가 있다. 크기는 원본(750 × 530) 그대로 두고 다시 저장했다. 크기를 재는 자가 함께 찍혀 있지 않아 실제 크기는 알 수 없다. 쪽 제목은 ‘긁개류’뿐이고 세 점이 저마다 무엇인지, 수양개의 어느 지구에서 나왔는지는 적혀 있지 않다. 연도 표시 없음, 찍은 이도 적혀 있지 않다.
+    facts: [f11]
+  # 여기부터는 우리가 그린 그림 (stone-sizes 는 박물관 사진의 윤곽을 본떴다)
+  - id: knapping
+    kind: diagram
+    file: media/knapping.svg
+    alt: 둥근 망칫돌이 큰 돌의 가장자리로 내려오는 그림. 큰 돌의 모서리에 떨어져 나간 자리가 있고, 그 옆에 모난 돌조각 두 개가 있다.
+    caption: 돌을 내리쳐 조각을 떼는 모습
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f4]
+  - id: stone-sizes
+    kind: drawing
+    file: media/stone-sizes.svg
+    alt: 눈금이 있는 자 옆에 돌 도구 세 점을 나란히 세운 그림. 왼쪽 주먹도끼는 23.6cm로 가장 크고, 가운데 찍개는 너비가 11.7cm, 오른쪽 슴베찌르개는 5.1cm로 가장 작다.
+    caption: 유물 사진의 윤곽을 본떠 같은 자로 견준 그림
+    credit:
+      holder: 국립중앙박물관
+      title: 주먹도끼 (신수51599), 찍개 (신수19088), 슴베찌르개 (신수29500)
+      source_url: https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=31578173
+      licence: KOGL-1
+      checked: "2026-12-25"
+      note: 소장품 사진 세 장의 윤곽과 밝고 어두운 곳을 본떠 그렸다. source_url 은 주먹도끼의 페이지이다. 찍개는 https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=9035, 슴베찌르개는 https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?schM=view&searchId=search&relicId=124402 이고, 세 페이지 모두 공공누리 제1유형(출처표시) 표시가 있다. 크기는 박물관이 적은 길이와 너비에 맞추었다.
+    change: traced
+    facts: [f9]
+  - id: handle-guess
+    kind: diagram
+    file: media/handle-guess.svg
+    alt: 뾰족한 돌의 좁은 뒷부분이 긴 자루에 끼워진 그림. 돌은 이어진 선으로, 자루는 점선으로 그렸고 자루에 ‘나무 자루 (짐작)’이라고 적혀 있다.
+    caption: 점선은 짐작해서 그린 것
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f12, f22]
+  - id: camp-stand
+    kind: diagram
+    file: media/camp-stand.svg
+    alt: 칸이 그려진 땅 종이 위에 뾰족한 종이 막집이 서 있다. 그 둘레의 칸에 가죽, 나무 열매, 돌 도구, 화덕 돌, 숯, 돌조각, 나무 막대 그림 카드가 한 장씩 놓여 있고, 땅 종이의 오른쪽 끝에 강이 있다.
+    caption: 머무는 동안의 모습 (한 가지 보기)
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f16]
+  - id: camp-mark
+    kind: diagram
+    file: media/camp-mark.svg
+    alt: 땅 종이 위에 막집의 기둥 틀만 서 있고, 틀이 닿은 네 곳에 동그라미가 그려져 있다. 벗긴 덮개는 화살표를 따라 옆에 놓여 있다.
+    caption: 덮개를 벗기고 동그라미를 그리는 모습
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f16]
+  - id: camp-left
+    kind: diagram
+    file: media/camp-left.svg
+    alt: 막집이 사라진 땅 종이. 동그라미 네 개와 돌 도구, 화덕 돌, 숯, 돌조각 카드만 남아 있고 나머지 칸은 비어 있다.
+    caption: 떠난 뒤의 모습 (한 가지 보기)
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f16, f22]
+  - id: seokjang-site
+    kind: diagram
+    file: media/seokjang-site.svg
+    alt: 집터를 위에서 본 그림. 가운데에 둥근 돌 일곱 개를 둘러 놓은 화덕이 있고 그 안에 검은 숯이 있다. 둘레에 짐작해서 그린 기둥 자리가 점선 동그라미로 여러 개 그려져 있다.
+    caption: 공주 석장리 집터를 간추려 그린 그림
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+      note: 석장리박물관의 설명(기둥을 세우고 움막을 쳤다, 둥근 자갈돌 일곱 개를 둘러 놓은 화덕)을 읽고 새로 그렸다. 기둥 자리가 나왔다는 말은 읽은 글에 없어 점선으로 그렸다. 숯은 집자리에서 나왔다고 적혀 있고, 화덕 안에 둔 것은 짐작이다.
+    facts: [f17, f18]
+  - id: living-places
+    kind: diagram
+    file: media/living-places.svg
+    alt: 그림 세 칸. 첫째 칸은 바위 언덕에 뚫린 동굴, 둘째 칸은 위쪽 바위가 앞으로 나와 그늘을 만든 곳, 셋째 칸은 물가의 평평한 땅에 점선으로 그린 막집이다.
+    caption: 구석기 사람들이 살던 곳
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f15, f16]
+  - id: deer-months
+    kind: diagram
+    file: media/deer-months.svg
+    alt: 3월부터 다음 해 2월까지 열두 달을 늘어놓은 표. 두루봉 2굴은 ‘많이 사냥한 달’인 9월과 10월이, 상시 바위 그늘은 ‘주로 머문 계절’인 9월부터 2월까지가 칠해져 있다.
+    caption: 사슴의 이빨과 뼈로 짐작한 달과 계절
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+      note: 상시 바위 그늘의 ‘가을에서 겨울까지’는 9월부터 2월까지로 옮겨 칠했다.
+    facts: [f20]
+  - id: gathered-food
+    kind: diagram
+    file: media/gathered-food.svg
+    alt: 가지에 매달린 둥근 나무 열매 세 개와, 잎 아래로 여러 갈래로 뻗은 뿌리를 나란히 그린 그림.
+    caption: 채집한 먹을거리를 나타낸 그림
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f19]
+  - id: hearth
+    kind: diagram
+    file: media/hearth.svg
+    alt: 둥근 돌 일곱 개를 둥글게 놓은 자리를 위에서 본 그림. 가운데에 검은 숯이 있다.
+    caption: 돌을 둘러 놓은 화덕
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+    facts: [f17, f18]
+  - id: left-site
+    kind: diagram
+    file: media/left-site.svg
+    alt: 강가의 땅을 위에서 본 그림. 왼쪽 위에 점선 동그라미 여덟 개가 둥글게 있고, 그 오른쪽에 돌을 둘러 놓은 곳과 숯이 있다. 아래쪽에는 큰 돌 두 개 둘레에 모난 돌조각이 흩어져 있고, 강가에 둥근 돌이 모여 있다.
+    caption: 여러 유적의 이야기를 한데 모아 짐작을 보태 그린 그림
+    credit:
+      holder: 몽당분필 날쌤
+      licence: original
+      note: 한 유적을 그린 것이 아니다. 석장리의 집자리와 화덕, 수양개의 석기를 만든 자리, 강돌을 주워 쓴 이야기를 한 그림에 모았다.
+    facts: [f5, f17, f18, f27]
+
+flow:
+  - phase: 도입
+    minutes: 5
+    title: 돌이 흩어진 자리 들여다보기
+    do:
+      - 표지의 동굴 사진을 띄우고 “오래전에 사람이 살다가 떠난 자리입니다”까지만 말합니다.
+      - 돌이 흩어진 자리 사진을 30초 동안 말없이 보게 하고, 보이는 것을 세 명에게 묻습니다.
+      - 학습지 1쪽 첫 표에 본 것, 아는 것, 짐작한 것을 한 줄 쓰게 합니다 (2분).
+      - 다시 맞춘 돌을 보여 주고, 돌로 도구를 만들던 자리라는 데까지 함께 갑니다.
+      - 이런 도구를 쓰던 때에 구석기 시대라는 이름을 붙여 줍니다.
+    ask:
+      - q: 모난 돌조각은 어디에 모여 있나요?
+        listen_for: 큰 돌의 왼쪽과 아래쪽에 모여 있다는 말이 나오는지 듣습니다. 나오면 “왜 거기에만 있을까요?”를 이어 묻습니다.
+    uses: [slides, worksheet]
+    slides: [1, 5]
+    facts: [f1, f6, f14, f27]
+  - phase: 전개
+    minutes: 6
+    title: 돌 도구 셋을 같은 자로 견주기
+    do:
+      - 돌을 내리쳐 조각을 떼는 손놀림을 빈손으로 해 보게 합니다. 진짜 돌은 쓰지 않습니다.
+      - 지난 시간에 이름을 말하지 않은 돌 도구의 이름이 주먹도끼라고 알려 줍니다.
+      - 돌 도구 셋을 같은 자 옆에 세운 그림을 보고, 모둠의 자로 5.1cm를 재어 손가락에 대 보게 합니다.
+      - 작은 도구를 어떻게 쥐고 썼을지 묻고, 나무 자루는 왜 남아 있지 않은지로 이어 갑니다.
+    ask:
+      - q: 5.1cm짜리 도구를 맨손으로 쥐고 쓸 수 있을까요?
+        listen_for: 손을 다친다, 힘이 안 들어간다, 막대에 끼운다 같은 말이 나오면 받아 줍니다.
+      - q: 자루가 있었다면 왜 돌만 나왔을까요?
+        listen_for: 나무는 썩거나 삭는다는 말이 나오는지 듣습니다. 다음 활동에서 이 생각을 씁니다.
+    uses: [slides]
+    slides: [6, 10]
+    facts: [f3, f4, f7, f8, f9, f10, f12, f13, f22]
+  - phase: 전개
+    minutes: 16
+    title: 떠난 자리를 만들고 읽기
+    do:
+      - 세우기 (4분). 봉투를 나누어 줍니다. 기둥 틀을 세워 덮개를 씌우고, 살림 카드 일곱 장을 골라 칸에 놓게 합니다. 남은 세 장은 책상 서랍에 넣게 합니다.
+      - 떠나기 (4분). 남을 것과 사라질 것을 학습지에 ○표 한 뒤, 덮개를 벗기고 동그라미 네 개를 그리게 합니다. 막집과 사라질 카드는 봉투에 넣습니다.
+      - 읽기 (5분). 학습지와 연필만 들고 한 자리씩 옮겨, 옆 모둠의 자리에서 본 것과 짐작한 것을 적게 합니다.
+      - 봉투 열기 (3분). 읽던 자리의 봉투를 열어 놓친 것을 찾고, 학습지 2쪽의 문장을 채우게 합니다. 다 적으면 제자리로 돌아갑니다.
+    ask:
+      - q: 숯은 남을까요, 사라질까요?
+        listen_for: 떠나기에서 묻습니다. 의견이 갈리면 까닭을 한 번씩 듣고, 유적에서 숯이 나왔다고 알려 주어 남을 것에 넣게 합니다.
+      - q: 땅의 동그라미 네 개를 보고 무엇이 있었다고 짐작했나요?
+        listen_for: 읽기에서 묻습니다. “집이 있었다”에 “기둥이 닿은 자국이 네모나게 있으니까”가 붙는지 듣습니다.
+      - q: 봉투 안에 있던 것을 알아맞힌 모둠이 있나요?
+        listen_for: 알아맞힌 것보다 알 수 없던 것을 말하게 합니다. 나오지 않은 것을 없었다고 하지 않는지 봅니다.
+    uses: [papercraft, worksheet, slides]
+    slides: [11, 14]
+    tip: 동그라미보다 막집을 먼저 치우는 모둠이 있을 수 있습니다. “동그라미를 그렸나요?”를 묻고 나서 거두게 합니다. 자리를 옮길 때는 모두 같은 쪽으로 한 자리씩 갑니다.
+    facts: [f16, f17, f18, f22]
+  - phase: 전개
+    minutes: 8
+    title: 진짜 떠난 자리에서 생활 읽기
+    do:
+      - 석장리 집터 그림을 띄우고 우리 모둠의 자리와 닮은 것을 찾게 합니다.
+      - 본 것과 짐작한 것을 나누어 읽습니다.
+      - 다시 지어 본 막집과 살던 곳 세 가지를 보고, 어디에서 더 많이 지냈다고 보는지 알려 줍니다.
+      - 사슴의 이빨과 뼈로 짐작한 계절을 보고, 왜 옮겨 다녔을지 물은 뒤 채집을 배웁니다.
+    ask:
+      - q: 사람들은 왜 한곳에 머물지 않고 떠났을까요?
+        listen_for: 먹을거리가 떨어져서, 짐승을 따라가서, 추워져서처럼 까닭이 붙은 짐작을 받아 줍니다. 떠난 까닭 하나하나는 알 수 없다고 덧붙입니다.
+    uses: [slides]
+    slides: [15, 20]
+    facts: [f14, f15, f16, f17, f18, f19, f20, f36]
+  - phase: 정리
+    minutes: 5
+    title: 처음 질문에 답하기
+    do:
+      - 막집을 두고 한 문장이 맞는지 틀리는지 함께 풉니다.
+      - 학습지 2쪽 마지막 질문에 답을 쓰게 합니다 (3분). 마지막 장은 다 쓴 뒤에 띄웁니다.
+      - 두 명의 답을 듣고, 아직 모르는 것이 있다는 말로 마칩니다.
+    uses: [quiz, worksheet, slides]
+    slides: [21, 22]
+    facts: [f16, f22, f30]
+
+slides:
+  - layout: title
+    title: 떠난 자리에 무엇이 남았을까?
+    subtitle: 사람이 살다가 떠난 자리를 읽어 봅시다
+    media: cave-mouth
+    notes: “오래전에 사람이 살다가 떠난 자리입니다. 오늘은 떠난 자리를 읽어 봅시다”까지만 말합니다. 사진은 단양 금굴의 입구이고, 약 70만 년 전부터 여러 때에 걸쳐 사람이 살았던 동굴로 소개됩니다. 이 이야기는 18번 장에서 합니다.
+    facts: [f14]
+  - layout: picture
+    title: 무엇이 보이나요?
+    media: stone-workshop
+    caption: 땅을 파서 찾아낸 자리를 위에서 본 모습
+    notes: 30초 동안 말없이 보게 합니다. 세 명에게 보이는 것을 묻고 칠판에 그대로 적습니다. 도구라는 말이 나오면 “무엇을 보고 그렇게 생각했나요?”로 받습니다. 흰 실과 숫자 4처럼 생긴 표지는 땅을 파서 조사하는 사람들이 놓은 것으로 보인다고 알려 줍니다.
+    facts: [f27]
+  - layout: question
+    kicker: 첫 짐작
+    title: 여기에서 누가 무엇을 했을까요?
+    hint: 학습지 1쪽 첫 표에 한 줄로 적어 봅시다.
+    media: stone-workshop
+    notes: 2분을 줍니다. 지난 시간처럼 눈으로 본 것, 아는 것(~하니까), 짐작한 것의 차례로 씁니다. 막막해하면 “모난 돌조각이 어디에 모여 있나요?”를 묻습니다. 맞고 틀림은 말하지 않습니다.
+    facts: [f27]
+  - layout: points
+    title: 흩어진 돌조각을 다시 맞추었습니다
+    points:
+      - 한 덩이에서 떨어져 나온 조각들입니다.
+      - 조각을 맞추면 도구를 만든 과정이 보입니다.
+      - 그래서 도구를 만들던 자리라고 짐작합니다.
+    media: refitted-stone
+    notes: 앞 사진과 같은 수양개 유적에서 나온 것입니다. 이 덩이가 몇 조각인지는 사진 설명에 적혀 있지 않습니다. 조각 수를 물으면 다른 예를 들어 줍니다. 수양개 1지구에서는 18점이, 공주 석장리에서는 45점이 서로 맞은 예가 있습니다. 수양개 1지구에서는 석기를 만든 자리가 50곳 나왔습니다.
+    facts: [f6, f27]
+  - layout: term
+    term: 구석기 시대
+    example: 앞에서 본 자리는 구석기 시대 사람들이 남긴 것입니다.
+    media: [chopper]
+    notes: 그때 살던 사람들을 이제부터 구석기 사람들이라고 부른다고 말합니다. 언제인지 물으면 신석기 시대가 시작되기 전까지라고 답하고, 신석기 시대는 다음 시간에 배운다고 덧붙입니다. 사진은 경기도 파주에서 나온 돌 도구입니다.
+    facts: [f1, f9, f27]
+  - layout: term
+    term: 뗀석기
+    example: 한 손에 망칫돌을 들고 돌을 내리쳐 뗀석기를 만듭니다.
+    media: [knapping]
+    notes: 망칫돌은 망치처럼 쓰는 돌이라고 말해 줍니다. 빈손으로 내리치는 시늉을 해 보게 합니다. 진짜 돌을 깨 보자고 하면 조각이 튀어 눈과 손을 다칠 수 있다고 말합니다. 저절로 깨진 돌과 어떻게 가리는지 물으면, 사람이 되풀이해 깨뜨린 돌은 생김새에 규칙이 있다고 답합니다. 떨어져 나온 조각도 버리기만 한 것이 아닙니다. 조각의 가장자리를 다듬어 만든 긁개가 있습니다. 돌을 갈아 쓰지 않았느냐고 물으면 안내 페이지의 ‘아이들이 물을 만한 것’에 있는 답을 씁니다.
+    facts: [f3, f4, f11, f31]
+  - layout: points
+    title: 이 도구의 이름은 주먹도끼입니다
+    points:
+      - 지난 시간에 본 돌 도구도 주먹도끼입니다.
+      - 잡은 짐승을 자르고 가죽과 나무를 손질하는 데 썼다고 짐작합니다.
+      - 이름과 달리 도끼로 쓰지는 않았을 것으로 봅니다.
+    media: hand-axe-front
+    notes: 겉면에서 떨어져 나간 자국을 하나씩 손가락으로 따라가며 세어 봅니다. 사진의 주먹도끼는 연천 전곡리에서 확인된 것 가운데 가장 큽니다. 모든 주먹도끼가 이만하다고 말하지 않습니다. 우리나라에서 나온 주먹도끼에는 한쪽 면만 다듬은 것도 많습니다.
+    facts: [f7, f8, f47, 01/f12]
+  - layout: picture
+    title: 같은 자로 재면 이만큼 다릅니다
+    media: stone-sizes
+    caption: 유물 사진의 윤곽을 본떠 그린 그림
+    notes: 모둠의 자로 23.6cm와 5.1cm를 재어 손과 손가락에 대 보게 합니다. 찍개는 자갈돌의 가장자리를 떼어 거친 날을 세운 도구입니다. 이름을 모두 외우게 하지 않습니다. 도구마다 쓰임이 하나로 정해져 있었다고도 말하지 않습니다.
+    facts: [f9, f10]
+  - layout: question
+    kicker: 손에 대 보면
+    title: 이 작은 도구는 어떻게 쥐고 썼을까요?
+    hint: 길이가 5.1cm입니다. 짝에게 생각을 말해 봅시다.
+    media: tanged-point
+    notes: 짝끼리 30초 이야기한 뒤 두 명에게 듣습니다. 막대에 끼운다는 말이 나오면 “그 막대는 무엇으로 만들었을까요?”를 묻고 다음 장으로 넘어갑니다.
+    facts: [f9, f12]
+  - layout: points
+    title: 나무 자루는 어디로 갔을까요?
+    points:
+      - 슴베찌르개에는 자루에 끼우는 좁은 부분이 있습니다.
+      - 나무는 돌보다 쉽게 삭아 거의 남지 않습니다.
+      - 그래서 자루는 짐작해서 점선으로 그렸습니다.
+    media: handle-guess
+    notes: 삭는다는 말이 어려우면 오래되어 썩은 것처럼 부스러지는 것이라고 풀어 줍니다. 자루에 끼우는 좁은 부분을 슴베라고 합니다. 앞 사진의 도구는 슴베가 뚜렷하지 않아 그림에는 잘 보이게 그렸습니다. 국립중앙박물관은 사냥하는 창날로 썼다고 설명합니다. 수양개 6지구의 것을 살핀 연구는 찌르기보다 자르는 데 썼다고 보았습니다. “무엇이 남고 무엇이 사라질까요?”를 남겨 두고 활동으로 넘어갑니다.
+    facts: [f12, f13, f22]
+  - layout: activity
+    title: 잠깐 머물 막집을 세워 봅시다
+    instructions:
+      - 기둥 틀 둘을 끼워 땅 종이에 세웁니다.
+      - 덮개를 씌웁니다.
+      - 살림 카드 일곱 장을 골라 칸에 놓습니다.
+      - 남은 세 장은 책상 서랍에 넣습니다.
+    minutes: 4
+    materials: [종이 막집, 살림 카드, 땅 종이]
+    media: [camp-stand]
+    notes: 막집은 잠깐 머물려고 간단하게 지은 집이라고 말해 줍니다. 화덕은 불을 피우려고 돌을 둘러 놓은 곳입니다. 화덕을 집 안에 둘지 밖에 둘지, 도구를 어디에서 만들지 모둠이 정하게 합니다. 카드는 한 칸에 한 장씩, 기둥이 닿지 않는 칸에 놓습니다. 화덕을 집 안에 두고 싶은 모둠은 화덕 돌 카드를 가운데쯤의 칸에 먼저 놓고, 그 칸이 집의 한가운데에 오게 세웁니다. 카드를 고르다 다투면 한 사람이 한두 장씩 고르게 합니다. 고르지 않은 세 장이 봉투에 섞이면 뒤에서 무엇이 사라졌는지 알 수 없으니, 꼭 따로 치우게 합니다. 이 집의 생김새는 여러 짐작 가운데 하나입니다.
+    facts: [f16, f17]
+  - layout: activity
+    title: 이제 이곳을 떠납니다
+    instructions:
+      - 남을지 사라질지 학습지 1쪽에 표시합니다.
+      - 덮개를 벗깁니다.
+      - 기둥이 닿은 네 곳에 동그라미를 그립니다.
+      - 막집과 사라질 카드를 봉투에 넣습니다.
+    minutes: 4
+    materials: [학습지, 연필, 봉투]
+    media: [camp-mark]
+    notes: “아주 오랜 시간이 흐른 뒤 누군가 이 땅을 판다면 무엇이 나올까요?”를 묻고 시작합니다. ○표에 2분, 거두기에 2분입니다. 남을 카드는 놓았던 칸에 그대로 둡니다. 숯에서 의견이 갈릴 수 있습니다. 까닭을 한 번씩 듣고, 유적에서 숯이 나왔으니 남을 것에 넣자고 정합니다. 가죽이나 나무 막대를 남기려는 모둠에는 “나무 자루는 어디로 갔나요?”를 다시 묻습니다. 동그라미를 그렸는지 확인하고 나서 틀을 거두게 합니다. 동그라미는 기둥을 세웠던 자국을 나타냅니다.
+    facts: [f16, f17, f18, f22]
+  - layout: activity
+    title: 옆 모둠이 떠난 자리를 읽어 봅시다
+    instructions:
+      - 학습지와 연필만 들고 옆 모둠의 자리로 갑니다.
+      - 땅에 보이는 것을 학습지 2쪽 지도에 적습니다.
+      - 그곳에서 무엇을 했는지 짐작해 표에 적습니다.
+      - 봉투는 아직 열지 않습니다.
+    minutes: 5
+    materials: [학습지, 연필]
+    media: []
+    notes: 옮기는 데 1분, 지도에 2분, 표에 2분입니다. 카드 이름만 옮겨 적으면 “그래서 여기에서 무엇을 했을까요?”를 묻습니다. 카드가 두 장뿐인 자리도 그대로 읽게 합니다. 발굴은 땅속에 묻힌 것을 찾아 파내는 일이라고 알려 줍니다.
+  - layout: question
+    kicker: 봉투 열기
+    title: 우리가 놓친 것은 무엇일까요?
+    hint: 나오지 않았다고 해서 없었던 것일까요?
+    media: camp-left
+    notes: 읽던 자리의 봉투를 열어 봅니다. 막집과 사라진 카드가 들어 있습니다. 놓친 것과 그 까닭을 학습지 2쪽의 문장에 적습니다. 남은 것만 보고는 알 수 없는 일이 있었다는 데까지 갑니다. 다 적으면 봉투에서 꺼낸 막집과 카드를 봉투에 다시 넣고 제자리로 돌아가게 합니다. 땅에 남은 카드는 다음 장에서 견주게 그대로 둡니다. 수업이 끝나면 그 카드와 서랍에 넣어 둔 세 장도 봉투에 넣게 합니다.
+    facts: [f22]
+  - layout: picture
+    title: 진짜 떠난 자리도 읽어 봅시다
+    media: seokjang-site
+    caption: 공주 석장리 집터 · 기둥 자리와 숯이 놓인 곳은 짐작
+    notes: 우리 모둠의 자리와 닮은 것을 찾게 합니다. 기둥을 세우고 화덕을 만든 집터입니다. 점선 동그라미는 기둥을 세웠다는 설명을 읽고 짐작해서 그린 것입니다. 우리 모둠의 동그라미와 수가 달라도 됩니다. 땅에서 나온 것은 집터와 화덕, 숯입니다. 약 2만 8천 년 전의 것이라는 설명과 약 2만 5천~3만 년 전의 것이라는 설명이 있습니다. 석장리박물관은 이곳의 화덕에 둥근 자갈돌 일곱 개가 둘려 있었다고 설명합니다.
+    facts: [f17, f18]
+  - layout: compare
+    title: 이 자리에서 무엇을 알 수 있나요?
+    left:
+      label: 눈으로 본 것
+      points:
+        - 돌을 둥글게 놓은 곳이 있다.
+        - 숯이 나왔다.
+    right:
+      label: 짐작한 것
+      points:
+        - 피운 불로 음식을 익히고 추위를 막았다.
+        - 사람들이 이곳에 머물며 지냈다.
+    media: seokjang-site
+    notes: 왼쪽 문장은 그림에서 가리키게 하고, 오른쪽 문장은 “무엇을 알고 있어서 그렇게 짐작했나요?”를 묻습니다. 점선 동그라미는 눈으로 본 것이 아니라 짐작해서 그린 것이라고 말해 줍니다. 기둥을 세워 집을 지었다는 것은 이곳을 조사한 사람들의 설명이라고 알려 줍니다. 몇 명이 살았는지 물으면 석장리박물관은 8~10명쯤으로 짐작한다고 답합니다.
+    facts: [f17, f18, f36]
+  - layout: term
+    term: 막집
+    example: 막집은 쉽게 세우고 거둘 수 있어 옮겨 다니며 살기 좋았습니다.
+    media: [rebuilt-hut]
+    notes: 사진은 요즘 사람들이 이해를 돕기 위해 다시 지어 본 집입니다. 발굴에서 나온 것은 집터와 화덕이지 이 지붕이 아닙니다. 썩기 쉬운 재료로 지어서 집터가 확인된 예가 많지 않습니다. “우리 모둠은 막집을 거두는 데 얼마나 걸렸나요?”를 묻습니다.
+    facts: [f16, f17]
+  - layout: picture
+    title: 구석기 사람들은 어디에서 살았을까요?
+    media: living-places
+    caption: 한데는 가리지 않은 바깥입니다. 여기에서 더 많이 지냈다고 봅니다.
+    notes: 바위 그늘은 바위벽이 움푹 들어가 비바람을 가려 주는 곳입니다. 우리나라 구석기 유적은 석회암 지대를 빼면 거의 모두 한데에 있습니다. 표지에서 본 동굴이 단양 금굴이고, 여러 때에 걸쳐 사람이 살았던 곳으로 소개된다고 말해 줍니다.
+    facts: [f14, f15, f16]
+  - layout: picture
+    title: 사슴의 이빨과 뼈로 짐작한 계절
+    media: deer-months
+    caption: 사슴의 이빨과 뼈를 조사해 짐작한 것입니다.
+    notes: 칠한 칸을 함께 읽습니다. 두루봉 2굴에서는 9월과 10월에 사슴을 가장 많이 사냥했다고 보고, 상시 바위 그늘은 주로 가을에서 겨울까지 썼다고 봅니다. 상시 바위 그늘은 몇 월인지까지는 알려져 있지 않아 가을과 겨울 여섯 달을 모두 칠했습니다. “사람들은 왜 한곳에 머물지 않고 떠났을까요?”를 묻습니다. 떠난 까닭 하나하나는 알 수 없습니다.
+    facts: [f19, f20]
+  - layout: term
+    term: 채집
+    example: 짐승을 사냥하고 열매와 뿌리를 채집하며 옮겨 다녔습니다.
+    media: [gathered-food]
+    notes: 먹을거리를 찾아 옮겨 다니며 살았다고 정리합니다. 열매와 뿌리는 쉽게 썩어 유적에 잘 남지 않는다는 것을 활동과 이어 줍니다. 누가 사냥하고 누가 채집했는지 물으면 “남은 것에서 그것을 알 수 있을까요?”로 되묻습니다.
+    facts: [f19, f22]
+  - layout: quiz
+    item: 4
+    notes: 맞으면 머리 위로 동그라미, 틀리면 가위표를 만들게 합니다. 까닭은 “우리 모둠이 막집을 어떻게 거두었나요?”로 되짚습니다. 이어서 학습지 2쪽 마지막 질문에 3분 동안 답을 쓰게 하고, 다 쓴 뒤에 다음 장을 띄웁니다.
+    facts: [f16]
+  - layout: closing
+    title: 떠난 자리에 무엇이 남았을까?
+    points:
+      - 돌 도구와 돌조각, 화덕과 숯, 집터와 짐승 뼈가 남았습니다.
+      - 나무와 가죽, 먹을거리는 거의 사라졌습니다.
+      - 어떤 모습으로 무리 지어 살았는지는 아직 잘 모릅니다.
+    media: [hand-axe-front, stone-workshop, hearth]
+    notes: 아이들의 답을 두 개 듣고 이 장과 견주게 합니다. 학자들도 도구에 남은 쓴 자국을 살피거나 비슷하게 만들어 보며 짐작한다고 말해 줍니다. 다음 시간에는 신석기 시대로 간다고 알립니다.
+    facts: [f6, f17, f18, f20, f22, f27, f29, f30]
+
+worksheet:
+  title: 떠난 자리에 무엇이 남았을까?
+  subtitle: 눈으로 본 것 · 아는 것 · 짐작한 것
+  print:
+    per: student
+    sides: duplex
+  pages:
+    - heading: 돌이 흩어진 자리
+      blocks:
+        - type: figure
+          media: stone-workshop
+          width: half
+        - type: prompt
+          text: 이 자리에서 누가 무엇을 했을까요? 한 줄로 적어 봅시다.
+        - type: table
+          columns: [눈으로 본 것, 아는 것 (~하니까), 짐작한 것]
+          rows:
+            - ["", "", ""]
+        - type: prompt
+          text: 우리 모둠이 놓은 카드는 아주 오랜 뒤에 어떻게 될까요? 놓은 카드에만 ○표 해 봅시다.
+        - type: columns
+          columns:
+            - - type: table
+                columns: [놓은 카드, 남는다, 사라진다]
+                rows:
+                  - [돌 도구, "", ""]
+                  - [나무 열매, "", ""]
+                  - [화덕 돌, "", ""]
+                  - [가죽, "", ""]
+                  - [돌조각, "", ""]
+            - - type: table
+                columns: [놓은 카드, 남는다, 사라진다]
+                rows:
+                  - [뿌리, "", ""]
+                  - [숯, "", ""]
+                  - [나무 막대, "", ""]
+                  - [망칫돌, "", ""]
+                  - [고기, "", ""]
+        - type: prompt
+          text: 시간이 남으면 가장 망설인 카드 하나와 그렇게 정한 까닭을 적어 봅시다.
+        - type: lines
+          count: 2
+    - heading: 옆 모둠이 떠난 자리
+      blocks:
+        - type: prompt
+          text: 땅에 보이는 것을 발굴 지도에 적어 봅시다. 카드는 이름을 쓰고, 동그라미는 그대로 그립니다.
+        - type: table
+          columns: [칸, ㄱ, ㄴ, ㄷ, ㄹ]
+          rows:
+            - ["1", "", "", "", ""]
+            - ["2", "", "", "", ""]
+            - ["3", "", "", "", ""]
+            - ["4", "", "", "", ""]
+            - ["5", "", "", "", ""]
+        - type: prompt
+          text: 이곳에서 무엇을 했을까요? 한 가지를 짐작해 적고, 시간이 남으면 하나 더 적어 봅시다.
+        - type: table
+          columns: [눈으로 본 것, 아는 것 (~하니까), 짐작한 것]
+          rows:
+            - ["", "", ""]
+            - ["", "", ""]
+        - type: prompt
+          text: 봉투를 열어 보고 문장을 채워 봅시다.
+        - type: sentence_frame
+          frame: 우리가 놓친 것은 ___이다. 이것은 ___ 남지 않았다.
+        - type: prompt
+          text: 구석기 사람들이 떠난 자리에는 무엇이 남았을까요? 그것을 보고 어떻게 살았다고 짐작하나요?
+        - type: lines
+          count: 3
+  guide:
+    - where: 1쪽 첫 표
+      text: "정해진 답이 없습니다. 한 가지 예는 눈으로 본 것 ‘큰 돌 옆에 모난 돌조각이 많다’, 아는 것 ‘돌을 내리치면 조각이 튀니까’, 짐작한 것 ‘여기에서 돌을 깨뜨렸다’입니다."
+    - where: 1쪽 남는다, 사라진다
+      text: 돌 도구, 화덕 돌, 돌조각, 숯, 망칫돌은 남고, 나무 열매, 가죽, 뿌리, 나무 막대, 고기는 사라진다고 봅니다. 놓지 않은 카드는 비워 둡니다.
+    - where: 1쪽 망설인 카드
+      text: 숯을 고르는 아이가 많을 수 있습니다. 까닭이 붙어 있으면 받아 줍니다.
+    - where: 2쪽 발굴 지도
+      text: 카드의 이름과 동그라미 네 개가 땅 종이와 같은 칸에 있는지 봅니다. ‘집’이라고 적었으면 그것은 본 것인지 짐작한 것인지 묻습니다.
+    - where: 2쪽 짐작 표
+      text: 정해진 답이 없습니다. 한 가지 예는 ‘동그라미 네 개가 네모나게 있다, 기둥을 세우면 자국이 남으니까, 여기에 집이 있었다’입니다.
+    - where: 2쪽 놓친 것
+      text: 앞 칸에는 봉투에 든 것(예. 가죽, 막집)을, 뒤 칸에는 ‘쉽게 썩어서’나 ‘쉽게 삭아서’ 같은 까닭을 적으면 됩니다. 놓친 것이 없으면 봉투에 든 것 하나를 골라 적게 합니다.
+    - where: 2쪽 마지막 질문
+      text: 돌 도구나 돌조각, 화덕과 숯, 집터나 기둥 자리, 짐승의 이빨과 뼈 가운데 하나 이상이 들어가고, 그것에서 끌어낸 생활(도구 만들기, 불 피우기, 사냥과 채집, 집을 짓고 옮겨 다니기)이 이어지면 됩니다.
+  facts: [f16, f17, f18, f19, f20, f22, f27]
+
+quiz:
+  items:
+    - type: choice
+      q: 큰 돌 옆에 모난 돌조각 수십 개가 흩어져 있습니다. 무엇을 하던 자리라고 짐작하나요?
+      choices:
+        - 돌로 도구를 만들던 자리
+        - 곡식을 심어 가꾸던 자리
+        - 무덤을 만들던 자리
+      answer: 1
+      media: stone-workshop
+      explain: 돌을 내리치면 조각이 떨어집니다. 조각을 다시 맞추면 만든 과정도 보입니다.
+      facts: [f4, f6, f27]
+    - type: choice
+      q: 구석기 시대의 나무 도구가 아주 드물게 나오는 까닭은 무엇인가요?
+      choices:
+        - 나무로는 도구를 만들지 않아서
+        - 나무가 돌보다 쉽게 삭아서
+        - 나무 도구를 모두 불에 태워서
+      answer: 2
+      explain: 나무와 가죽은 쉽게 삭습니다. 나오지 않았다고 없었던 것은 아닙니다.
+      facts: [f22]
+    - type: short
+      q: 돌을 깨뜨리거나 떼어 내어 만든 도구를 무엇이라고 하나요?
+      answer: 뗀석기
+      explain: 주먹도끼, 긁개, 슴베찌르개가 모두 뗀석기입니다.
+      facts: [f3, f7, f11, f12]
+    - type: ox
+      q: 막집은 한곳에 오래 머물려고 튼튼하게 지은 집이다.
+      answer: false
+      explain: 막집은 쉽게 세우고 거두는 집이라 옮겨 다니며 살기 좋았습니다.
+      facts: [f16]
+    - type: choice
+      q: 유적에서 화덕과 숯이 나왔습니다. 이것을 보고 무엇을 알 수 있나요?
+      choices:
+        - 그곳에 몇 명이 살았는지
+        - 그곳에서 어떤 말을 썼는지
+        - 그곳에서 불을 피웠다는 것
+      answer: 3
+      explain: 숯은 나무가 불에 타고 남은 것입니다. 그래서 불을 피웠음을 알 수 있습니다.
+      facts: [f18]
+
+assets:
+  papercraft:
+    state: ready
+    title: 종이 막집과 떠난 자리
+    module: makjip-camp
+    pages: 3
+    print:
+      per: group
+      paper: A4 180g 이상 두꺼운 종이 (1쪽)
+      materials: [가위, 풀, 자, 볼펜, 연필]
+      note: 실제 크기(100%)로 인쇄합니다. 페이지에 맞추기를 켜면 카드가 땅 종이의 칸에 맞지 않을 수 있습니다. 1쪽만 두꺼운 종이에 뽑고 2쪽과 3쪽은 보통 종이에 뽑습니다. 2쪽 땅 종이에는 연필로 동그라미를 그리므로 반마다 새로 뽑습니다. 막집과 카드는 다시 쓸 수 있습니다.
+    steps:
+      - 1쪽의 조각을 자르는 선을 따라 오립니다. 문과 가위집도 오립니다. 2쪽 땅 종이는 오리지 않습니다.
+      - 자를 대고 볼펜으로 덮개의 접는 선을 꾹 눌러 금을 긋습니다.
+      - 그림이 찍힌 쪽이 바깥으로 오게 접는 선을 접습니다.
+      - 빗금 친 풀칠 칸에 풀을 발라, 같은 글자가 찍힌 면의 뒤쪽에 붙입니다. 뾰족한 막집 덮개가 됩니다.
+      - 기둥 틀 1의 위쪽 가위집에 기둥 틀 2의 아래쪽 가위집을 맞추어 끝까지 끼웁니다. 풀은 바르지 않습니다.
+    # 땅 종이 아래의 ‘떠날 때’에 찍는 세 문장
+    texts:
+      - 덮개를 벗깁니다.
+      - 기둥이 닿은 네 곳에 연필로 동그라미를 그립니다.
+      - 막집과 사라질 카드를 봉투에 넣습니다.
+    try_it:
+      - 땅 종이에 기둥 틀을 세우고 막집 덮개를 씌워 봅시다.
+      - 살림 카드 일곱 장을 골라 놓고 싶은 칸에 놓아 봅시다.
+      - 땅 종이 아래에 적힌 차례대로 이곳을 떠나 봅시다.
+      - 옆 모둠의 자리로 가서 무엇을 하던 곳인지 짐작해 봅시다.
+    reflect:
+      - 동그라미 네 개만 보고도 집이 있었다고 말할 수 있나요? 무엇을 알고 있어서 그렇게 짐작했나요?
+    facts: [f16, f17, f18, f22]
+  coloring:
+    state: planned
+    idea: 주먹도끼의 윤곽과 떼어 낸 자국을 선으로 옮긴 그림. 자국마다 다른 색을 칠하고, 돌을 적어도 몇 번 내리쳤을지 자국을 세어 적는다.
+  making_kit:
+    state: planned
+    idea: 찰흙 되맞추기. 찰흙 덩이에서 조각을 떼어 다른 모둠에 넘기고, 넘겨받은 모둠은 조각을 다시 맞추며 떼어 낸 차례를 짐작한다.
+  escape:
+    state: planned
+    idea: 발굴 천막. 떠난 자리 지도에서 기둥 자리와 화덕, 돌조각이 놓인 칸을 읽으면 자물쇠 번호가 되고, 눈으로 본 것만 적은 쪽지를 골라야 마지막 상자가 열린다.
+  virtual3d:
+    state: skip
+    reason: 막집의 짜임은 종이 모형을 세우고 거두며 익힙니다. 주먹도끼를 돌려 보는 화면은 실제로 잰 입체 자료가 있어야 사실대로 만들 수 있습니다.
+  web_activity:
+    state: ready
+    title: 무엇을 하던 자리일까
+    instructions: 이름표를 알맞은 자리에 놓고, 까닭을 읽어 봅시다.
+    activity:
+      kind: place
+      media: left-site
+      spots:
+        - label: 집을 세운 자리
+          x: 26.7
+          y: 34
+          why: 기둥을 세우면 땅에 기둥 자리가 남기도 합니다. 둥글게 늘어서 있으니 집이 있었다고 짐작합니다.
+        - label: 불을 피운 자리
+          x: 59.2
+          y: 42
+          why: 둘러 놓은 돌 안에 숯이 있습니다. 숯은 나무가 불에 타고 남은 것입니다.
+        - label: 도구 만든 자리
+          x: 53.1
+          y: 73.2
+          why: 돌을 내리치면 모난 조각이 떨어집니다. 조각이 모여 있으니 여기에서 도구를 만들었다고 짐작합니다.
+        - label: 돌을 줍던 자리
+          x: 69
+          y: 70.4
+          why: 유적 가까이의 강돌을 주워 도구를 만든 경우가 많습니다. 그래서 강가에서 돌을 주웠다고 짐작합니다.
+      facts: [f4, f5, f6, f17, f18, f27]
+  cards:
+    state: ready
+    title: 낱말 카드
+    print:
+      per: group
+      paper: A4 120g 이상 (양면 인쇄가 되는 두께)
+      materials: [가위]
+    cards:
+      - front: 구석기 시대
+        media: stone-workshop
+        facts: [f1]
+      - front: 뗀석기
+        media: chopper
+        facts: [f3, f10]
+      - front: 주먹도끼
+        media: hand-axe-front
+        facts: [f7]
+      - front: 긁개
+        back: 떼어 낸 돌조각의 가장자리를 다듬어 날을 세운 뗀석기.
+        media: scrapers
+        facts: [f11]
+      - front: 슴베찌르개
+        back: 자루에 끼우는 좁은 부분이 있는 뾰족한 뗀석기.
+        media: tanged-point
+        facts: [f12]
+      - front: 막집
+        media: rebuilt-hut
+        facts: [f16]
+      - front: 화덕
+        back: 불을 피우려고 돌을 둘러 놓은 곳.
+        media: hearth
+        facts: [f17, f18]
+      - front: 채집
+        media: gathered-food
+        facts: [f19]
+    games:
+      - name: 뜻 듣고 낱말 맞히기
+        how: 한 사람이 뒷면의 풀이를 읽으면 나머지가 앞면의 낱말을 맞힙니다.
+      - name: 두 장으로 한 문장
+        how: 카드를 엎어 놓고 두 장을 뒤집습니다. 두 낱말이 모두 들어간 문장을 말하면 카드를 가져갑니다. 문장이 맞는지는 모둠이 함께 정합니다.
+
+misconceptions:
+  - belief: 구석기 사람들은 모두 동굴에서 살았다.
+    response: 동굴과 바위 그늘에서도 살았지만 한데에서 더 많이 지낸 것으로 보인다고 말해 줍니다. 우리나라 구석기 유적은 석회암 지대를 빼면 거의 모두 한데에 있습니다.
+  - belief: 나무나 가죽으로 만든 도구는 나오지 않았으니 없었다.
+    response: 나무와 가죽은 돌보다 쉽게 삭는다고 말해 줍니다. 봉투에 넣은 카드를 다시 보여 주며 “이것은 없었던 것인가요, 남지 않은 것인가요?”를 묻습니다.
+  - belief: 유적에 서 있는 막집은 그때 집이 그대로 남은 것이다.
+    response: 요즘 사람들이 이해를 돕기 위해 다시 지은 집이라고 말해 줍니다. 땅에서 나온 것은 집터와 화덕, 숯입니다.
+  - belief: 뗀석기는 아무렇게나 깨진 돌이다.
+    response: 사람이 되풀이해 깨뜨리거나 다듬은 돌은 생김새에 규칙이 있다고 말해 줍니다. 주먹도끼 사진에서 떨어져 나간 자국을 함께 세어 보면 좋습니다.
+
+assessment:
+  look_for: "① 발굴 지도와 ‘눈으로 본 것’ 칸에 땅에서 가리킬 수 있는 것만 적었는가 ② 짐작한 것이 본 것과 이어지고 ‘~하니까’가 붙어 있는가 ③ 마지막 답에 남은 것과 그것에서 끌어낸 생활이 함께 있는가. ①②③이 모두 되면 잘함, ①과 ② 가운데 하나 이상이 되면 보통, ①과 ② 둘 다 되지 않으면 노력 요함으로 봅니다. 노력 요함인 아이에게는 봉투를 닫은 채 땅 종이를 다시 보여 주고 “무엇이 보이나요?”부터 묻습니다."
+  where: 학습지 2쪽
+
+teacher_notes:
+  - title: 오늘 쓰는 사진과 그림 (교사만)
+    body:
+      - 표지는 단양 금굴의 입구입니다. 돌이 흩어진 자리와 다시 맞춘 돌은 단양 수양개 유적의 사진입니다. 국가유산포털에는 앞 사진의 제목이 ‘석기제작소’로 적혀 있습니다.
+      - 주먹도끼는 연천 전곡리, 찍개는 경기도 파주, 슴베찌르개는 경기도 광주에서 나온 것입니다. 모두 국립중앙박물관 소장품입니다. 주먹도끼는 강자갈이 아니라 큰 돌조각으로 만든 것이고, 전곡리에서 확인된 주먹도끼 가운데 가장 크다고 소개됩니다.
+      - 석장리 집터 그림은 박물관의 설명을 읽고 간추려 그렸습니다. 기둥 자리가 나왔다는 말은 읽은 설명에 없습니다. 기둥을 세웠다는 설명을 보고 짐작해서 그렸습니다. 숯을 화덕 안에 둔 것도 짐작입니다. 웹 활동의 그림은 한 유적이 아니라 여러 유적의 이야기를 한데 모아 짐작을 보태 그린 것입니다.
+      - 막집 사진의 풀로 엮은 지붕은 요즘 다시 지으며 만든 것입니다. 이런 지붕이 석장리에서 나온 것은 아닙니다.
+      - 석장리의 집을 다른 이름으로 부르는 자료도 있습니다. 오늘은 막집 하나로만 부릅니다.
+  - title: 아이들이 물을 만한 것
+    body:
+      - "“얼마나 오래전인가요?” 석장리 집터를 두고는 약 2만 8천 년 전이라는 설명과 약 2만 5천~3만 년 전이라는 설명이 있습니다. 단양 금굴은 약 70만 년 전부터 사람이 살았던 동굴로 소개됩니다."
+      - "“고기를 먹었으면 뼈는요?” 뼈가 남은 유적도 있습니다. 두루봉 2굴의 사슴 이빨과 상시 바위 그늘의 사슴뼈가 그 예입니다. 살림 카드의 고기는 뼈를 뺀 고기로 봅니다."
+      - "“몇 명이 함께 살았나요?” 석장리박물관은 석장리 집터에 8~10명쯤 살았을 것으로 짐작합니다. 국립중앙박물관은 작은 무리를 지어 옮겨 다녔다고 설명합니다. 어떤 모습으로 무리를 이루었는지는 자세히 알 수 없습니다."
+      - "“그때 사람의 뼈도 나왔나요?” 우리나라에서 이른 시기의 뗀석기를 만든 사람의 뼈는 아직 발견되지 않았습니다."
+      - "“돌을 갈아서 쓰지는 않았나요?” 돌을 갈아 만든 도구는 구석기 시대에도 있었지만, 본격적으로 쓴 것은 신석기 시대부터입니다. 거꾸로 뗀석기는 신석기 시대와 청동기 시대 유적에서도 나옵니다."
+  - title: 출처마다 다르게 말하는 것
+    body:
+      - 슴베찌르개의 쓰임. 국립중앙박물관은 긴 나무 막대에 이어 사냥하는 창날로 썼다고 설명합니다. 수양개 6지구에서 나온 것의 쓴 자국을 살핀 연구는 찌르기보다 자르는 데 썼다고 보았습니다. 아이가 “자르는 데 썼다”고 해도 받아 줍니다.
+      - 슴베찌르개를 쓰기 시작한 때. 약 4만 년 전 무렵부터라고 적은 곳이 많지만 더 이르게 보는 연구자도 있습니다. 묻지 않으면 먼저 꺼내지 않습니다.
+      - 주먹도끼의 생김새. 양쪽 면을 모두 떼는 것이 원칙이라고 하지만, 우리나라에서 나온 것에는 한쪽 면만 다듬은 것과 손에 쥐는 쪽을 다듬지 않은 것이 많습니다.
+      - 옛사람이 한 일은 직접 볼 수 없습니다. 학자들은 도구에 남은 쓴 자국을 살피거나 비슷한 방법으로 다시 만들어 보며 짐작합니다.
+  - title: 미리 할 일
+    body:
+      - 페이퍼크래프트 1쪽을 두꺼운 종이에 모둠 수만큼 뽑아 막집을 만들고 살림 카드 열 장을 오립니다. 기둥 틀은 빼서 납작하게, 덮개는 접힌 채로 봉투에 넣습니다. 카드는 네모 칸이 붙어 있어 가로로 길게 자른 뒤 하나씩 자르면 빠릅니다.
+      - 2쪽 땅 종이는 보통 종이에 뽑아 오리지 않고 봉투에 함께 넣습니다. 반마다 한 장씩 새로 씁니다.
+      - 아이들이 만들 때는 한 사람이 덮개, 두 사람이 기둥 틀, 나머지가 카드를 맡습니다. 걸리는 시간은 준비물에 있습니다.
+      - 살림 카드 열 장 가운데 다섯 장(돌 도구, 화덕 돌, 돌조각, 숯, 망칫돌)은 남고, 다섯 장(나무 열매, 가죽, 뿌리, 나무 막대, 고기)은 사라집니다. 일곱 장을 고르므로 어느 모둠이든 남는 카드가 두 장은 나옵니다.
+  - title: 짧은 길
+    body:
+      - 전날 시간이 없으면 막집은 하나만 만들어 교탁에서 세우고 거두는 모습을 보여 줍니다. 모둠에는 살림 카드와 땅 종이, 봉투를 주고, 집을 세우고 싶은 곳에 동그라미 네 개를 그리게 합니다. 걸리는 시간은 준비물에 있습니다.
+      - 수업 시간이 모자라면 19번 장(사슴의 이빨과 뼈)을 건너뛰고, 확인 퀴즈는 다음 시간 시작에 풉니다. 19번 장을 건너뛰면 “사람들은 왜 한곳에 머물지 않고 떠났을까요?”는 20번 장에서 묻고, 마지막 장에서 짐승 뼈가 남은 유적도 있다고 말해 줍니다. 봉투를 여는 3분은 줄이지 않습니다. 이 활동에서 배울 것이 거기에 있습니다.
+      - 웹 활동 ‘무엇을 하던 자리일까’는 다음 시간 시작에 쓰거나 과제로 낼 수 있습니다.

@@ -1,0 +1,74 @@
+---
+// 급히 내린 자료의 주소에 놓이는 안내 한 장 (content/withheld.yaml, docs/CONTRACT.md 3·5절).
+// 종이에 박힌 QR 과 적어 둔 주소가 404 가 되지 않게 하려는 것이다. 어느 주소에 놓을지는 withheldRoutes() 만 정한다.
+//
+// - 파일 이름이 [...withheld] 라 모든 주소에 맞지만 차례는 맨 끝이다. 실리는 자료의 주소는 [semester]/[unit]/[bundle]/ 아래의 페이지가 가져가고,
+//   이 파일은 withheldRoutes() 가 준 주소만 만든다. 목록이 비었거나 미리 보기 빌드이면 한 장도 없고, 다른 없는 주소는 그대로 404 로 간다.
+// - 내린 자료의 것은 제목도 싣지 않는다. 어느 차시의 무엇인지는 주소와 차시표에서만 얻는다. 목록에 적은 까닭(reason)도 싣지 않는다.
+// - 아이가 QR 로 들어와도 읽도록 짧고 크게 쓰고, 누를 것은 '첫 화면으로' 하나다. 머리와 바닥글에 링크가 많은 SiteLayout 을 쓰지 않는 까닭이다.
+// - 수업 화면의 주소를 교실 TV 에 띄웠을 때도 이 안내가 나온다. 그래서 kind 는 1600px 부터 글씨가 커지는 site 다 (student 는 커지지 않는다).
+// - checks/outputs.mjs 가 data-withheld 로 이 안내를 알아본다. 떼면 빌드가 멈춘다.
+import { courseLine, dateLabel, withheldRoutes } from '#lib/content.ts';
+import { ASSET_LABEL, ASSET_ROUTE, hasQr } from '#lib/site.ts';
+import type { RoutedKind } from '#lib/site.ts';
+import Base from '#src/layouts/Base.astro';
+import { href } from '#src/lib/url.ts';
+
+export function getStaticPaths() {
+  return withheldRoutes().map(({ route, date }) => ({ params: { withheld: route.slice(1, -1) }, props: { route, date } }));
+}
+
+interface Props {
+  /** 내린 자료의 주소 (base 없음). "/5-2/1/01/", "/5-2/1/01/quiz/", "/5-2/1/01/test/teacher/" */
+  route: string;
+  /** 내린 날 "2027-01-10" */
+  date: string;
+}
+const { route, date } = Astro.props;
+const [semester, unit, bundle, sub, part] = route.split('/').filter(Boolean);
+const kind = (Object.keys(ASSET_ROUTE) as RoutedKind[]).find((k) => ASSET_ROUTE[k] === sub);
+// 아이가 QR 로 여는 화면(확인 퀴즈, 웹 활동 …)인가. 그 아래의 인쇄용·교사용 주소는 교사가 연다.
+const child = kind !== undefined && part === undefined && hasQr(kind);
+const day = dateLabel(date);
+---
+<Base title="확인하는 동안 내렸습니다" description={`확인하는 동안 내렸습니다 (${day}). 고치면 업데이트에 알립니다.`} kind="site" noindex>
+  <main class="wh" data-withheld>
+    <div class="wh-box">
+      <p class="wh-where">{courseLine(`${semester}/${unit}/${bundle}`)}{kind && <Fragment> <span class="wh-kind">{ASSET_LABEL[kind]}</span></Fragment>}</p>
+      <h1 class="wh-title">확인하는 동안 내렸습니다 <span class="wh-date">(<time datetime={date}>{day}</time>)</span></h1>
+      <div class="wh-text">
+        <p>고치면 업데이트에 알립니다.</p>
+        {child && <p class="wh-do">선생님께 이 화면을 보여 주세요.</p>}
+      </div>
+      <a class="wh-go" href={href('/')}>첫 화면으로</a>
+    </div>
+  </main>
+</Base>
+
+<style>
+  /* 폭은 본문 글씨의 36배다. 교실 TV 에서 글씨가 커지면 상자도 함께 넓어진다. 맨 아래 문구도 같은 폭에 맞춘다. */
+  .wh, .wh ~ :global(.site-notice) { max-width: calc(var(--fs-md) * 36); }
+  /* 상자 하나뿐인 화면이다. 상자는 가운데에, 맨 아래 문구(여백까지 7rem 안쪽)는 화면 아래에 놓는다.
+     휴대폰의 100vh 는 주소 줄이 접혔을 때의 높이다. svh 를 모르는 브라우저(아이패드 15.3, 크롬 107 까지)에서는 맨 아래 문구만 조금 내려간다. */
+  .wh { display: grid; align-content: center; min-height: calc(100vh - 7rem); margin: 0 auto; padding: var(--s4) var(--s4) 0; }
+  @supports (height: 1svh) { .wh { min-height: calc(100svh - 7rem); } }
+  .wh-box { display: grid; gap: var(--s3); padding: var(--s6); border-radius: var(--radius); background: var(--box-yellow); color: var(--navy); }
+  .wh-where { margin: 0; font-size: var(--fs-md); font-weight: 700; line-height: 1.4; }
+  /* 자료 이름('웹 활동')과 날짜는 줄 끝에서 갈라지지 않는다 */
+  .wh-kind, .wh-date { white-space: nowrap; }
+  .wh-title { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-heading); letter-spacing: -0.02em; }
+  .wh-date { font-size: var(--fs-lg); font-weight: 700; letter-spacing: 0; }
+  .wh-text { font-size: var(--fs-lg); line-height: 1.5; }
+  .wh-text p { margin: 0; }
+  .wh-do { font-weight: 800; }
+  .wh-go {
+    display: flex; align-items: center; justify-content: center; justify-self: start; min-width: 10em; min-height: var(--btn); margin-top: var(--s4); padding: var(--s2) var(--s5);
+    border: 3px solid var(--navy); border-radius: var(--radius-sm); background: var(--navy); color: var(--card);
+    font-size: var(--fs-lg); font-weight: 800; line-height: var(--lh-tight); text-align: center; text-decoration: none;
+  }
+  .wh-go:hover { background: var(--card); color: var(--navy); }
+  @media (max-width: 599.98px) {
+    .wh-box { padding: var(--s5); }
+    .wh-go { justify-self: stretch; }
+  }
+</style>

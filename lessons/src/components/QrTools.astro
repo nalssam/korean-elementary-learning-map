@@ -1,0 +1,53 @@
+---
+// QR 곁의 단추 줄 하나: 주소 복사 · QR 그림 저장 · 보내기 (보내기는 그 기능이 있는 기기에서만 보인다).
+// 함께 쓰는 컴포넌트다. 자료 카드의 QR 창, 수업 화면의 QR 창, 함께하기 대기 화면이 쓴다. 쓰는 법은 src/lib/qr-tools.ts 의 머리에 있다.
+// 스크립트가 돌지 않으면 누를 수 없는 단추라서 숨은 채로 그리고, bindQrTools() 나 setQrTools() 가 드러낸다.
+// 단추의 보이는 말은 '복사했습니다'로 바뀌어도 읽히는 이름은 늘 '주소 복사: <이름표>'다. 바뀐 것은 role=status 가 한 번만 알린다.
+interface Props {
+  /** 온전한 주소 (absoluteUrl()). 브라우저에서 정해지는 주소면 비워 두고 setQrTools() 로 채운다 */
+  url?: string;
+  /** 저장할 그림의 이름. 예: downloadName(id, '확인퀴즈_QR', 'png') */
+  file?: string;
+  /** 무엇의 주소인지. 예: "확인 퀴즈" */
+  label: string;
+}
+const { url, file, label } = Astro.props;
+---
+<div class="qrt" data-qr-tools data-url={url} data-file={file} data-label={label} data-pagefind-ignore hidden>
+  <button type="button" class="qrt-btn" data-qrt="copy"><span class="qrt-now" aria-hidden="true">주소 복사</span><span class="qrt-said" aria-hidden="true">복사했습니다</span><span class="visually-hidden">주소 복사: <span data-qrt="label">{label}</span></span></button>
+  <button type="button" class="qrt-btn" data-qrt="save"><span class="qrt-now" aria-hidden="true">QR 그림 저장</span><span class="qrt-said" aria-hidden="true">내려받습니다</span><span class="visually-hidden">QR 그림 저장: <span data-qrt="label">{label}</span></span></button>
+  <button type="button" class="qrt-btn" data-qrt="share" hidden><span aria-hidden="true">보내기</span><span class="visually-hidden">보내기: <span data-qrt="label">{label}</span></span></button>
+  <p class="qrt-note visually-hidden" data-qrt="note" role="status"></p>
+  <textarea class="qrt-field" data-qrt="field" rows="2" aria-label="주소" readonly hidden></textarea>
+</div>
+
+<script>
+  import { bindQrTools } from '../lib/qr-tools.ts';
+  bindQrTools();
+</script>
+
+<style is:global>
+  /* 무게를 :where() 로 0 에 두어 쓰는 쪽의 class 하나로 바꿀 수 있게 한다. 으뜸 단추가 아니라서 색을 채우지 않는다. */
+  :where(.qrt) { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); font-size: var(--fs-sm); }
+  /* 쓰는 쪽이 display 를 바꾸어도 hidden 이 늘 이긴다 */
+  .qrt[hidden], .qrt [hidden] { display: none !important; }
+  :where(.qrt-btn) {
+    position: relative; display: inline-grid; place-items: center; min-height: var(--tap); padding: 0 1em;
+    border: 1px solid var(--gray); border-radius: var(--radius-sm); background: var(--card); color: var(--navy);
+    font: inherit; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer;
+  }
+  :where(.qrt-btn:hover) { border-color: var(--teal); color: var(--teal); }
+  /* 앞의 말과 뒤의 말을 한자리에 겹쳐 둔다. 단추의 넓이는 늘 긴 말의 넓이라 바뀌어도 옆 단추가 밀리지 않는다. */
+  :where(.qrt-now, .qrt-said) { grid-area: 1 / 1; }
+  :where(.qrt-said), :where(.qrt-btn[data-said]) .qrt-now { visibility: hidden; }
+  :where(.qrt-btn[data-said]) { border-color: var(--teal); background: var(--teal-soft); color: var(--navy); }
+  :where(.qrt-btn[data-said]) .qrt-said { visibility: visible; }
+  /* 복사가 막힌 브라우저에서만 보이는 안내와 주소 */
+  :where(.qrt-note) { flex: 1 0 100%; margin: 0; font-weight: 700; text-align: center; }
+  /* 글씨가 16px 보다 작은 칸을 누르면 아이폰이 화면을 키운다 */
+  :where(.qrt-field) {
+    flex: 1 0 100%; min-width: 0; padding: var(--s2) var(--s3); border: 2px solid var(--navy); border-radius: var(--radius-sm);
+    background: var(--card); color: var(--navy); font: inherit; font-size: max(1rem, 1em); line-height: 1.5; resize: none;
+  }
+  @media print { .qrt { display: none; } }
+</style>

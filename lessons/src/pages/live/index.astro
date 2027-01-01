@@ -1,0 +1,66 @@
+---
+// 함께하기의 첫 화면 (/live/). 검색에 나오는 사이트 화면이다.
+// 교사가 5초 안에 알아보게 한다: 큰 색 상자 셋(실시간 퀴즈·바로 투표·의견 모으기)에 '시작하기' 단추가 하나씩 있고,
+// 학생은 참여 코드 여섯 글자를 넣어 들어간다. 그 아래에 쓰는 차례 세 줄.
+// 코드 넣기는 스크립트 없이도 된다 (form 이 /live/join/?code=… 로 보낸다).
+// 서버 설정 없이 빌드한 사이트는 연습 모드로 돈다. 다른 기기와 이어지지 않는다는 것을 여기에서도 알린다.
+import { CODE_LENGTH } from '#lib/live/code.ts';
+import { LIVE_COPY, MODES, MODE_LABEL } from '#lib/live/model.ts';
+import ModeArt from '#src/components/live/ModeArt.astro';
+import { MODE_TEXT } from '#src/components/live/copy.ts';
+import { SERVER } from '#src/components/live/env.ts';
+import '#src/components/live/live.css';
+import SiteLayout from '#src/layouts/SiteLayout.astro';
+import { href } from '#src/lib/url.ts';
+
+// 실제로 이 차례대로 하므로 번호를 붙인다
+const how = [
+  ['선생님이 방을 만듭니다', '교실 TV에 교사 화면을 띄우고 무엇을 물을지 고릅니다. 참여 코드와 QR 코드가 크게 나옵니다.'],
+  ['학생이 QR 코드로 들어옵니다', '휴대폰이나 태블릿으로 QR 코드를 찍고 별명을 정합니다. 로그인이 없습니다.'],
+  ['함께 풀고 결과를 바로 봅니다', '답하는 대로 TV에 수가 올라갑니다. 끝나면 결과를 내려받고 방을 닫습니다.'],
+] as const;
+---
+<SiteLayout title="함께하기" current="live" description="QR 코드로 들어와 함께 푸는 실시간 퀴즈, 바로 투표, 의견 모으기. 로그인 없이 별명만 정하고, 방을 닫으면 별명·답·의견이 모두 지워집니다.">
+  <div class="lv-home">
+    <header class="lv-home-head">
+      <h1 class="lv-home-title">함께하기</h1>
+      <p class="lv-home-lead">학생이 QR 코드로 들어와 함께 풉니다. TV에는 교사 화면을, 학생 손에는 큰 단추를 둡니다.</p>
+    </header>
+
+    {!SERVER && <p class="lv-banner">{LIVE_COPY.practice}</p>}
+
+    <ul class="lv-boxes">
+      {MODES.map((mode, i) => (
+        <li>
+          <section class="lv-box" data-tone={i} aria-labelledby={`live-${mode}`}>
+            <ModeArt mode={mode} />
+            <h2 class="lv-box-title" id={`live-${mode}`}>{MODE_LABEL[mode]}</h2>
+            <p class="lv-box-text">{MODE_TEXT[mode]}</p>
+            <a class="lv-btn lv-btn-primary" href={`${href('/live/host/')}?mode=${mode}`}>시작하기<span class="visually-hidden">: {MODE_LABEL[mode]}</span></a>
+          </section>
+        </li>
+      ))}
+    </ul>
+
+    <div class="lv-home-row">
+      <section class="lv-panel" aria-labelledby="live-enter">
+        <h2 class="lv-panel-title" id="live-enter">참여 코드로 들어가기</h2>
+        <form class="lv-enter" action={href('/live/join/')} method="get">
+          <label class="visually-hidden" for="live-code">참여 코드 {CODE_LENGTH}글자</label>
+          <input class="lv-input lv-input-code" id="live-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength={CODE_LENGTH + 2} placeholder="코드 6글자" required />
+          <button type="submit" class="lv-btn lv-btn-primary">들어가기</button>
+        </form>
+        <p class="lv-note">선생님 화면에 보이는 {CODE_LENGTH}글자를 넣습니다. 별명만 정하면 됩니다.</p>
+      </section>
+
+      <section class="lv-panel" aria-labelledby="live-how">
+        <h2 class="lv-panel-title" id="live-how">이렇게 씁니다</h2>
+        <ol class="lv-how">
+          {how.map(([title, text]) => <li><span><strong>{title}</strong>{text}</span></li>)}
+        </ol>
+      </section>
+    </div>
+
+    <p class="lv-note">이름이나 전화번호를 받지 않습니다. 학생은 별명만 쓰고, 방을 닫으면 그 방의 별명·답·의견이 모두 지워집니다.</p>
+  </div>
+</SiteLayout>

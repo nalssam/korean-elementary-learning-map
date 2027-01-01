@@ -1,0 +1,21 @@
+---
+// 웹 활동을 다 맞힌 뒤에 여는 상자: 결과 한 줄과 다음에 할 일. 처음에는 숨어 있고 board.ts 가 연다 (data-end).
+// 점수를 보여 주는 차시(scored)에서만 초록 상자로 크게 보인다. 조심해 다루는 차시에서는 축하하지 않고 흰 카드에 같은 한 줄만 적는다 (9절).
+interface Props {
+  scored: boolean;
+  text: string;
+  /** 이 차시 확인 퀴즈의 주소. 문항이 없으면 비운다. */
+  quiz?: string;
+}
+const { scored, text, quiz } = Astro.props;
+---
+<section class:list={['result-box', 'board-end', scored ? 'is-all' : 'is-plain']} data-end hidden>
+  <p class="result-text">
+    {scored && <svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5 10.5 15.5 16.5 9" /></svg>}
+    <span>{text}</span>
+  </p>
+  <div class="result-actions">
+    {quiz && <a class="btn btn-primary" href={quiz}>확인 퀴즈 풀러 가기</a>}
+    <button type="button" class:list={['btn', quiz ? 'btn-quiet' : 'btn-primary']} data-again>다시 해 보기</button>
+  </div>
+</section>

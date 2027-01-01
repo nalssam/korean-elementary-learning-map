@@ -1,0 +1,15 @@
+---
+// 확인 퀴즈의 문항이 보고 답하게 하는 그림 (명세의 quiz.items[].media). 문항과, 끝 화면의 '다시 읽어 볼 문제'에 싣는다.
+// 그림의 이름표(caption)는 찍지 않는다: 답이 적혀 있을 수 있다. 출처는 그림 바로 아래에 찍는다.
+// 끝 화면(review)에서는 같은 화면의 '그림 출처'(PlayCredits.astro)에 모아 있으므로 찍지 않는다.
+// 비율(--ar)을 미리 적어 두어, 그림이 늦게 와도 보기의 자리가 밀리지 않는다. 자르지 않는다. 높이는 play.css 의 --pic-h 가 화면마다 정한다.
+import Media from '#src/components/Media.astro';
+import { mediaFile } from '#lib/content.ts';
+import type { Lesson } from '#schema/lesson.ts';
+import { pictureRatio } from './picture.ts';
+
+interface Props { lesson: Lesson; id: string; review?: boolean }
+const { lesson, id, review = false } = Astro.props;
+const ar = Math.round(pictureRatio(mediaFile(lesson, id)) * 1000) / 1000;
+---
+<div class:list={['q-pic', { 'is-review': review }]} style={`--ar:${ar}`}><Media lesson={lesson} id={id} caption={false} credit={!review} frame={false} /></div>

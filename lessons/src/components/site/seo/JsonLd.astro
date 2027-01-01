@@ -1,0 +1,10 @@
+---
+// 구조화 데이터(JSON-LD) 한 덩어리 또는 여러 덩어리를 <script type="application/ld+json"> 으로 찍는다 (lib/seo.ts 의 jsonLd()).
+// head 칸에 놓는다. 글 안의 `<` 는 \u003c 로 바꿔 </script> 로 닫히는 일이 없게 한다.
+import { jsonLdText } from '#lib/seo.ts';
+
+interface Props { data: unknown | unknown[] }
+const { data } = Astro.props;
+const blocks = Array.isArray(data) ? data : [data];
+---
+{blocks.map((b) => <script type="application/ld+json" set:html={jsonLdText(b)} />)}

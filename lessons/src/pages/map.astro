@@ -1,0 +1,88 @@
+---
+// 배움 지도 (/map/, R67). 스물두 단원을 네 갈래로 나누고 학년의 차례로 늘어놓은 다음, 앞에서 배운 것과 다음에 배울 것을 잇는다.
+// 왼쪽은 지도(줄은 갈래, 칸은 학년), 오른쪽은 고른 단원의 안내다. 좁은 화면에서는 지도 아래에 안내가 온다.
+// 상자는 모두 안내로 가는 링크(#u-5-2-1)다. 스크립트가 없으면 안내 스물두 개가 지도 아래에 차례대로 보이고 링크가 그 자리로 간다.
+// 스크립트가 있으면 고른 단원의 안내만 보이고, 지도에서 이어진 단원에 표를 달고 선을 긋는다. 저장하거나 보내는 것은 없다.
+// 자료는 content/learning-map.yaml 과 차시표다. 이 페이지에서 새로 짓지 않는다.
+import { loadLearningMap, mapUnits, semesterLabel, standardSummary } from '#lib/content.ts';
+import { gradeTone } from '#lib/site.ts';
+import SiteLayout from '#src/layouts/SiteLayout.astro';
+import { href } from '#src/lib/url.ts';
+import LearningLinks from '#src/components/site/LearningLinks.astro';
+import PageHead from '#src/components/site/PageHead.astro';
+import { mapAnchor } from '#src/components/site/book.ts';
+import { standardCode } from '#src/components/site/format.ts';
+import '#src/components/site/map.css';
+
+const { strands } = loadLearningMap();
+const units = mapUnits().filter((u) => u.strand);
+const GRADES = ['3', '4', '5', '6'];
+const at = (strand: string, grade: string) => units.filter((u) => u.strand === strand && u.semester.startsWith(grade));
+---
+<SiteLayout title="배움 지도" description="초등 사회 3학년부터 6학년까지의 단원이 성취기준으로 어떻게 이어지는지 보여 줍니다. 단원을 고르면 앞에서 배운 것과 다음에 배울 것이 나옵니다." current="map">
+  <PageHead kicker="3~6학년 사회" title="배움 지도">
+    단원을 누르면 앞에서 배운 것과 다음에 배울 것이 나옵니다.
+  </PageHead>
+  {units.length === 0 ? <p class="mp-empty">아직 지도에 올린 단원이 없습니다.</p> : (
+    <div class="mp" id="map">
+      <div class="mp-board">
+        <svg class="mp-lines" aria-hidden="true"></svg>
+        <ul class="mp-grades" aria-hidden="true">{GRADES.map((g) => <li data-tone={gradeTone(`${g}-1`)}>{g}학년</li>)}</ul>
+        {strands.map((s) => (
+          <section class="mp-strand" aria-labelledby={`strand-${s.id}`}>
+            <div class="mp-strand-head">
+              <h2 class="mp-strand-title" id={`strand-${s.id}`}>{s.title}</h2>
+              <p class="mp-strand-note">{s.note}</p>
+            </div>
+            <div class="mp-row">
+              {GRADES.map((g) => (
+                <ul class:list={['mp-cell', { 'is-empty': at(s.id, g).length === 0 }]}>
+                  {at(s.id, g).map((u) => (
+                    <li>
+                      <a class="mp-unit" href={`#${mapAnchor(u.key)}`} data-unit={mapAnchor(u.key)} data-tone={gradeTone(u.semester)}>
+                        <span class="mp-unit-where">{semesterLabel(u.semester)} {u.unit.no}단원</span>
+                        <span class="mp-unit-name">{u.unit.title}</span>
+                        <span class="mp-unit-mark"></span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <div class="mp-panels">
+        {units.map((u) => (
+          <section class="mp-panel" id={mapAnchor(u.key)} aria-labelledby={`${mapAnchor(u.key)}-t`} tabindex="-1">
+            <div class="mp-panel-head" data-tone={gradeTone(u.semester)}>
+              <p class="mp-panel-where">{semesterLabel(u.semester)} {u.unit.no}단원</p>
+              <h2 class="mp-panel-title" id={`${mapAnchor(u.key)}-t`}>{u.unit.title}</h2>
+              <ul class="mp-codes">
+                {u.unit.standards.map((code) => <li><span class="mp-code">{standardCode(code)}</span> {standardSummary(code)}</li>)}
+              </ul>
+              <a class="mp-go" href={href(`/${u.key}/`)}>단원 자료 보기</a>
+            </div>
+            <LearningLinks standards={u.unit.standards} to="map" />
+            <p class="mp-back"><a href="#map">지도로 돌아가기</a></p>
+          </section>
+        ))}
+      </div>
+    </div>
+  )}
+
+  <section class="mp-about" aria-labelledby="mp-about">
+    <h2 class="mp-about-title" id="mp-about">이 지도를 만든 방법</h2>
+    <ul class="dots">
+      <li>성취기준의 코드와 단원의 배치, 코드 옆의 줄여 쓴 요약은 공개 자료인 <a href="https://github.com/nalssam/korean-elementary-learning-map" rel="noopener">한국 초등 학습지도</a>에서 가져왔습니다. 요약은 교육부가 고시한 문장과 다릅니다.</li>
+      <li>단원과 단원을 잇는 선과 그 설명은 2022 개정 사회과 교육과정의 내용 체계표를 바탕으로 이 사이트가 그었습니다. 고시문에 적혀 있는 선은 아닙니다.</li>
+      <li>틀렸거나 빠진 선을 찾으면 <a href={href('/report/')}>오류 제보</a>로 알려 주세요.</li>
+    </ul>
+  </section>
+  <script>
+    import { wireMap } from '#src/components/site/map.ts';
+    const root = document.getElementById('map');
+    if (root) wireMap(root);
+  </script>
+</SiteLayout>

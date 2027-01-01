@@ -1,0 +1,33 @@
+---
+// 갈래마다의 작은 선 그림. 꾸밈이라 화면 낭독기에는 읽히지 않는다 (옆에 갈래의 이름이 글로 있다).
+//   quiz: 보기 네 칸 가운데 하나에 표시 · poll: 높이가 다른 막대 셋 · board: 겹친 의견 카드 둘
+import type { Mode } from '#lib/live/model.ts';
+
+interface Props { mode: Mode }
+const { mode } = Astro.props;
+---
+<svg class="lv-box-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  {mode === 'quiz' && (
+    <>
+      <rect x="6" y="8" width="24" height="20" rx="5" />
+      <rect x="34" y="8" width="24" height="20" rx="5" class="solid" />
+      <rect x="6" y="34" width="24" height="20" rx="5" />
+      <rect x="34" y="34" width="24" height="20" rx="5" />
+    </>
+  )}
+  {mode === 'poll' && (
+    <>
+      <path d="M6 56h52" />
+      <rect x="10" y="30" width="12" height="26" rx="3" />
+      <rect x="26" y="10" width="12" height="46" rx="3" class="solid" />
+      <rect x="42" y="38" width="12" height="18" rx="3" />
+    </>
+  )}
+  {mode === 'board' && (
+    <>
+      <rect x="6" y="8" width="34" height="26" rx="6" />
+      <path d="M14 17h18M14 25h10" />
+      <rect x="24" y="30" width="34" height="26" rx="6" class="solid" />
+    </>
+  )}
+</svg>

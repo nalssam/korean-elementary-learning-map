@@ -1,0 +1,68 @@
+---
+// 시험용 쪽: 함께 쓰는 작은 부품(QrTools.astro · qr-tools.ts · wake.ts · events.ts)을 쓰는 쪽이 쓰는 그대로 놓아 본다.
+// tests/site/parts.test.ts 가 Chromium 으로 눌러 본다.
+import Base from '#src/layouts/Base.astro';
+import Qr from '#src/components/Qr.astro';
+import QrTools from '#src/components/QrTools.astro';
+import { countAttrs } from '#src/lib/events.ts';
+
+const quiz = 'https://example.kr/5-2/1/01/quiz/';
+const play = 'https://example.kr/5-2/1/01/play/';
+---
+<Base title="시험용 작은 부품" kind="site">
+  <main class="parts">
+    <h1>시험용 작은 부품</h1>
+    <section class="box" id="built">
+      <h2>빌드할 때 그린 QR</h2>
+      <Qr url={quiz} label="확인 퀴즈 QR 코드" />
+      <QrTools url={quiz} file="5-2_1단원_1차시_확인 퀴즈_QR.png" label="확인 퀴즈" />
+    </section>
+    <section class="box" id="late">
+      <h2>나중에 그린 QR</h2>
+      <div class="spot"></div>
+      <QrTools label="함께하기" />
+    </section>
+    <section class="box" id="alone">
+      <h2>곁에 QR 이 없는 줄</h2>
+      <QrTools url={play} label="웹 활동" />
+    </section>
+    <div class="box" id="cloned"></div>
+    <template id="card"><QrTools label="자료" /></template>
+    <p><button type="button" popovertarget="pop">자료 카드의 QR 창</button> <button type="button" id="ask">대화 상자</button></p>
+    <div class="box" id="pop" popover>
+      <Qr url={play} label="웹 활동 QR 코드" />
+      <QrTools url={play} file="5-2_1단원_1차시_웹 활동_QR.png" label="웹 활동" />
+    </div>
+    <dialog class="box" id="modal">
+      <Qr url={quiz} label="확인 퀴즈 QR 코드" />
+      <QrTools url={quiz} file="확인.png" label="확인 퀴즈" />
+    </dialog>
+    <ul id="links">
+      <li><a href="#print" {...countAttrs('print', { kind: 'worksheet', lesson: '5-2/1/01' })}>인쇄 페이지 <span data-count="3">3</span></a></li>
+      <li><a href="#download" {...countAttrs('download', { kind: 'slides', lesson: '5-2/1/02-03' })}>내려받기</a></li>
+      <li><a href="#tool" {...countAttrs('tool', { tool: 'timer' })}>타이머</a></li>
+      <li><a href="#other" data-count="01 / 22">세지 않는 링크</a></li>
+      <li id="still"><a href="#still" {...countAttrs('slides', { kind: 'slides', lesson: '5-2/1/01' })}>누름을 멈춰 세우는 상자 안의 링크</a></li>
+    </ul>
+  </main>
+</Base>
+
+<script>
+  import { qrSvg } from '#src/components/live/qr.ts';
+  import { countAttrs, track } from '#src/lib/events.ts';
+  import { listenCounts } from '#src/lib/events-listen.ts';
+  import { bindQrTools, setQrTools } from '#src/lib/qr-tools.ts';
+  import { keepAwake } from '#src/lib/wake.ts';
+  Object.assign(window, { parts: { qrSvg, countAttrs, listenCounts, track, bindQrTools, setQrTools, keepAwake } });
+  document.querySelector('#ask')!.addEventListener('click', () => document.querySelector<HTMLDialogElement>('#modal')!.showModal());
+  document.querySelector('#still')!.addEventListener('click', (e) => e.stopPropagation());
+</script>
+
+<style is:global>
+  .parts { max-width: 60rem; margin: 0 auto; padding: var(--s5) var(--s4); }
+  .box { width: 20rem; max-width: 100%; margin: 0 0 var(--s5); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--navy); }
+  .box h2 { margin: 0 0 var(--s3); font-size: var(--fs-md); }
+  .box .qr { display: block; width: 100%; }
+  .box .qrt { margin-top: var(--s3); }
+  #cloned:empty { display: none; }
+</style>

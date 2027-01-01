@@ -1,0 +1,43 @@
+---
+// 함께하기로 가는 한 줄 (R62). 차시 자료실과 단원 페이지가 쓴다.
+// 노란 색 상자(R60) 하나에 한 줄 글과 단추를 둔다. 상자 위의 글은 남색, 단추는 남색 바탕이다.
+// 주소는 부르는 쪽이 LIVE_ROUTE 로 만든다 (방을 여는 교사 화면은 검색에 내놓지 않는 화면이라 색인에서도 뺀다).
+// 서버 설정 없이 빌드한 사이트에서는 다른 기기가 들어올 수 없다. 부르는 쪽의 글이 QR 코드로 들어온다고 말하므로 그 사실을 여기에서 함께 적는다.
+import { LIVE_COPY } from '#lib/live/model.ts';
+import { SERVER } from '../live/env.ts';
+
+interface Props {
+  /** 무엇을 함께 하는지 한 줄 */
+  text: string;
+  links: readonly { label: string; href: string }[];
+}
+const { text, links } = Astro.props;
+---
+<aside class="live-row" aria-label="함께하기" data-pagefind-ignore>
+  <p class="live-row-text"><strong class="live-row-name">함께하기</strong>{text}{!SERVER && <span class="live-row-practice">{LIVE_COPY.practiceSite}</span>}</p>
+  <p class="live-row-links">
+    {links.map((l) => <a class="live-row-go" href={l.href}>{l.label}</a>)}
+  </p>
+</aside>
+
+<style>
+  .live-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5);
+    margin-top: var(--s5); padding: var(--s4) var(--s5); border-radius: var(--radius); background: var(--box-yellow); color: var(--navy);
+  }
+  .live-row-text { flex: 1 1 18rem; margin: 0; font-size: var(--fs-md); line-height: 1.5; }
+  .live-row-name { display: block; font-size: var(--fs-sm); font-weight: 800; }
+  .live-row-practice { display: block; margin-top: var(--s1); font-weight: 700; }
+  .live-row-links { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; }
+  .live-row-go {
+    display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s5);
+    border: 2px solid var(--navy); border-radius: var(--radius-sm); background: var(--navy); color: var(--card);
+    font-size: var(--fs-md); font-weight: 800; text-decoration: none;
+  }
+  .live-row-go:hover { background: var(--card); color: var(--navy); }
+  @media (max-width: 599.98px) {
+    .live-row { padding: var(--s4); }
+    .live-row-links, .live-row-go { width: 100%; }
+  }
+  @media print { .live-row { display: none; } }
+</style>
